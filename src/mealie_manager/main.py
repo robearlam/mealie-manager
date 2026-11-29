@@ -4,19 +4,35 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, Depends, FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
 from jinja2 import Environment, FileSystemLoader, select_autoescape
+from starlette.middleware.sessions import SessionMiddleware
 
 from mealie_manager.clock import Clock, SystemClock
 from mealie_manager.config import Settings, load_settings
 from mealie_manager.db.session import make_engine, make_session_factory, run_migrations
-from mealie_manager.web.routes import health
+from mealie_manager.security import session_secret
+from mealie_manager.web.csrf import csrf_middleware
+from mealie_manager.web.deps import LoginRedirect, require_login
+from mealie_manager.web.routes import auth, health, pages
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 DB_FILENAME = "mealie-manager.db"
+SESSION_MAX_AGE = 30 * 24 * 3600
 
-ROUTERS: list[APIRouter] = [health.router]
+# Public routers need no session. Every other router goes in GUARDED_ROUTERS, which are
+# included with ``require_login`` so a new router is guarded by default.
+PUBLIC_ROUTERS: list[APIRouter] = [health.router, auth.router]
+GUARDED_ROUTERS: list[APIRouter] = [pages.router]
+
+
+def _login_redirect(request: Request, exc: Exception) -> Response:
+    if not isinstance(exc, LoginRedirect):
+        raise exc
+    if request.headers.get("hx-request") == "true":
+        return Response(status_code=204, headers={"HX-Redirect": exc.location})
+    return Response(status_code=303, headers={"Location": exc.location})
 
 
 @dataclass(frozen=True)
@@ -49,6 +65,20 @@ def create_app(settings: Settings | None = None, overrides: Overrides | None = N
     )
 
     app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
-    for router in ROUTERS:
+    app.add_exception_handler(LoginRedirect, _login_redirect)
+    for router in PUBLIC_ROUTERS:
         app.include_router(router)
+    for router in GUARDED_ROUTERS:
+        app.include_router(router, dependencies=[Depends(require_login)])
+
+    # Last added is outermost: the session must wrap everything else.
+    app.middleware("http")(csrf_middleware)
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=session_secret(settings.secret_key),
+        session_cookie="mm_session",
+        max_age=SESSION_MAX_AGE,
+        same_site="strict",
+        https_only=False,
+    )
     return app
