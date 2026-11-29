@@ -88,6 +88,45 @@ def test_recipe_listing_returns_pagination_envelope() -> None:
     assert [item["name"] for item in body["items"]] == ["Dish 2"]
 
 
+def test_recipe_listing_items_carry_summary_fields() -> None:
+    fake = FakeMealie()
+    fake.add_recipe("Soup", ["leek"], servings=4, org_url="https://x.test/soup")
+    fake.add_recipe("Stew", ["beef"])
+    items = _client(fake).get("/api/recipes").json()["items"]
+    assert items[0]["dateUpdated"] == "2026-01-01T00:00:00Z"
+    assert (items[0]["recipeServings"], items[0]["orgURL"]) == (4, "https://x.test/soup")
+    assert (items[1]["recipeServings"], items[1]["orgURL"]) == (0, "")
+
+
+def test_recipe_detail_returns_ingredients_with_foods() -> None:
+    fake = FakeMealie()
+    fake.add_recipe("Soup", ["2 red onions", "salt"], foods={"2 red onions": "Red Onion"})
+    body = _client(fake).get("/api/recipes/soup").json()
+    assert body["slug"] == "soup"
+    assert body["recipeIngredient"][0]["food"] == {"name": "Red Onion"}
+    assert body["recipeIngredient"][1] == {
+        "food": None,
+        "note": "salt",
+        "display": "salt",
+        "originalText": "salt",
+    }
+
+
+def test_unknown_recipe_detail_is_404() -> None:
+    assert _client(FakeMealie()).get("/api/recipes/nope").status_code == 404
+
+
+def test_update_recipe_bumps_date_updated_and_delete_removes() -> None:
+    fake = FakeMealie()
+    soup = fake.add_recipe("Soup", ["leek"])
+    before = soup.date_updated
+    fake.update_recipe(soup, ingredients=["onion"], servings=3, org_url="https://x.test/s")
+    assert soup.date_updated != before
+    assert (soup.ingredients, soup.servings, soup.org_url) == (["onion"], 3, "https://x.test/s")
+    fake.delete_recipe(soup)
+    assert fake.recipes == []
+
+
 def test_unknown_endpoint_raises_unexpected_request() -> None:
     fake = FakeMealie()
     with pytest.raises(UnexpectedRequestError):

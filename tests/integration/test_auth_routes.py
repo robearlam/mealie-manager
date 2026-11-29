@@ -162,6 +162,14 @@ def test_guarded_redirects_to_login(client: TestClient, path: str) -> None:
     assert response.headers["location"] == "/login"
 
 
+def test_plan_creation_redirects_to_login_without_session(client: TestClient) -> None:
+    set_password(client)
+    client.post("/logout")
+    response = client.post("/plans", data={"start": "2026-12-01"}, follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == "/login"
+
+
 def test_htmx_request_gets_hx_redirect(client: TestClient) -> None:
     response = client.get("/settings", headers={"HX-Request": "true"}, follow_redirects=False)
     assert response.status_code == 204

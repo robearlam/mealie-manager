@@ -15,3 +15,13 @@ URL_MUST_BE_HTTP = "Enter a URL starting with http:// or https://"
 ENTER_API_KEY = "Enter the API key"
 NO_CONNECTION_SAVED = "No Mealie connection saved"
 CONNECTION_SAVED = "Connection saved"
+
+# Plan form (F03). The PRD gives the first; the rest follow its style.
+CHOOSE_AT_LEAST_ONE_MEAL = "Choose at least one meal"
+DAYS_RANGE = "Must be between 1 and 14"
+PEOPLE_RANGE = "Must be between 1 and 12"
+INVALID_DATE = "Enter a valid date"
+NEXT_DAY_LUNCH_NEEDS_LUNCH = "Next day's lunch needs lunch selected"
+CHOOSE_LEFTOVERS = "Choose where leftovers go"
+MEALIE_NOT_CONNECTED = "Connect Mealie in Settings first"
+NO_RECIPE_SLOT = "No recipe — find more or leave empty"

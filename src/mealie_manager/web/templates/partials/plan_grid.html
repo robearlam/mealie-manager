@@ -1,0 +1,26 @@
+<section id="plan-grid">
+  <h2 data-testid="plan-heading">{{ plan.start.isoformat() }} to {{ plan.end.isoformat() }}, {{ plan.people }} {{ "person" if plan.people == 1 else "people" }}</h2>
+  <table class="plan-grid" data-testid="plan-grid">
+    <thead>
+      <tr>
+        <th scope="col">Day</th>
+        {% for meal in plan.meals %}<th scope="col">{{ meal | capitalize }}</th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for day in plan.dates %}
+      <tr>
+        <th scope="row">{{ day.isoformat() }}</th>
+        {% for meal in plan.meals %}
+        {% set slot = plan.slot(day, meal) %}
+        {% if slot %}
+        <td data-label="{{ meal | capitalize }}" data-testid="slot-{{ day.isoformat() }}-{{ meal }}" data-kind="{{ slot.kind }}"{% if slot.kind == "recipe" and slot.recipe_id %} data-recipe-id="{{ slot.recipe_id }}"{% endif %}>
+          {% if slot.recipe_name %}{{ slot.recipe_name }}{% else %}{{ no_recipe_text }}{% endif %}
+        </td>
+        {% endif %}
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>

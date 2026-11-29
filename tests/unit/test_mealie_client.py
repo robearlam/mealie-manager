@@ -148,6 +148,107 @@ def test_sub_path_is_kept(base_url: str, expected: str) -> None:
     assert str(calls[0].url) == expected
 
 
+def test_list_recipes_maps_summaries_and_asks_for_100() -> None:
+    fake = FakeMealie()
+    for index in range(3):
+        fake.add_recipe(f"Dish {index}", ["x"])
+    with _client(fake) as client:
+        page = client.list_recipes(1)
+    assert (page.page, page.total_pages) == (1, 1)
+    assert [item.name for item in page.items] == ["Dish 0", "Dish 1", "Dish 2"]
+    assert page.items[0].date_updated == "2026-01-01T00:00:00Z"
+    params = fake.requests[-1].url.params
+    assert (params["page"], params["perPage"], params["orderBy"]) == ("1", "100", "dateUpdated")
+
+
+def test_list_recipes_reports_total_pages() -> None:
+    fake = FakeMealie()
+    for index in range(101):
+        fake.add_recipe(f"Dish {index}", ["x"])
+    with _client(fake) as client:
+        assert client.list_recipes(1).total_pages == 2
+        assert len(client.list_recipes(2).items) == 1
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"total_pages": 1},
+        {"items": "x", "total_pages": 1},
+        {"items": []},
+        {"items": [], "total_pages": "1"},
+        {"items": [{"slug": "a", "name": "A"}], "total_pages": 1},
+        {"items": [{"id": "1", "name": "A"}], "total_pages": 1},
+        {"items": [{"id": "1", "slug": "a"}], "total_pages": 1},
+        {"items": ["x"], "total_pages": 1},
+    ],
+)
+def test_list_recipes_malformed_body_is_api_error(body: dict[str, object]) -> None:
+    client, _ = _scripted(httpx.Response(200, json=body))
+    with pytest.raises(MealieApiError):
+        client.list_recipes(1)
+
+
+def test_get_recipe_maps_detail() -> None:
+    fake = FakeMealie()
+    fake.add_recipe(
+        "Soup",
+        ["2 red onions", "salt"],
+        servings=4,
+        org_url="https://x.test/soup",
+        foods={"2 red onions": "Red Onion"},
+    )
+    with _client(fake) as client:
+        detail = client.get_recipe("soup")
+    assert (detail.slug, detail.name, detail.servings) == ("soup", "Soup", 4)
+    assert detail.org_url == "https://x.test/soup"
+    assert [(line.food_name, line.text) for line in detail.ingredients] == [
+        ("Red Onion", "2 red onions"),
+        (None, "salt"),
+    ]
+
+
+def test_get_recipe_zero_servings_and_empty_url_become_none() -> None:
+    fake = FakeMealie()
+    fake.add_recipe("Soup", [])
+    with _client(fake) as client:
+        detail = client.get_recipe("soup")
+    assert (detail.servings, detail.org_url, detail.ingredients) == (None, None, ())
+
+
+def test_get_recipe_text_falls_back_through_display_and_original() -> None:
+    body = {
+        "id": "1",
+        "slug": "a",
+        "name": "A",
+        "recipeIngredient": [
+            {"food": None, "note": "", "display": "1 cup rice", "originalText": "x"},
+            {"food": {"name": None}, "note": None, "display": None, "originalText": "beans"},
+            "junk",
+        ],
+    }
+    client, _ = _scripted(httpx.Response(200, json=body))
+    detail = client.get_recipe("a")
+    assert [(line.food_name, line.text) for line in detail.ingredients] == [
+        (None, "1 cup rice"),
+        (None, "beans"),
+        (None, ""),
+    ]
+
+
+def test_get_recipe_unknown_slug_is_404_api_error() -> None:
+    with _client(FakeMealie()) as client, pytest.raises(MealieApiError) as info:
+        client.get_recipe("nope")
+    assert info.value.status == 404
+
+
+@pytest.mark.parametrize("body", [{"slug": "a", "name": "A"}, {"id": "1", "slug": "a"}])
+def test_get_recipe_missing_identity_is_api_error(body: dict[str, str]) -> None:
+    client, _ = _scripted(httpx.Response(200, json=body))
+    with pytest.raises(MealieApiError):
+        client.get_recipe("a")
+
+
 @pytest.mark.parametrize(
     ("version", "major"),
     [("v2.8.0", 2), ("2.8.0", 2), ("v10.0.0", 10), ("v1.12.0", 1), ("nightly", None), ("", None)],

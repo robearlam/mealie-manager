@@ -1,8 +1,8 @@
 """In-memory fake of the Mealie v2 API behind an ``httpx.MockTransport``.
 
-Registered so far: ``GET /api/app/about`` (T001) and ``GET /api/recipes`` with pagination
-(T003). The task that adds a ``MealieClient`` method adds the matching handler here, together
-with its contract test.
+Registered so far: ``GET /api/app/about`` (T001), ``GET /api/recipes`` with pagination (T003)
+and ``GET /api/recipes/{slug}`` (T004). The task that adds a ``MealieClient`` method adds the
+matching handler here, together with its contract test.
 """
 
 import datetime as dt
@@ -26,6 +26,7 @@ class FakeRecipe:
     servings: int | None = None
     org_url: str | None = None
     date_updated: str = "2026-01-01T00:00:00Z"
+    foods: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -77,6 +78,7 @@ class FakeMealie:
         self.pages: dict[str, ScrapeResult] = {}
         self._failing_mealplans: set[tuple[dt.date, str]] = set()
         self._counter = 0
+        self._updates = 0
         self.transport = httpx.MockTransport(self.handle)
         self._routes: dict[tuple[str, str], Handler] = {
             ("GET", "/api/app/about"): self._about,
@@ -95,6 +97,7 @@ class FakeMealie:
         ingredients: list[str],
         servings: int | None = None,
         org_url: str | None = None,
+        foods: dict[str, str] | None = None,
     ) -> FakeRecipe:
         recipe = FakeRecipe(
             id=self._next_id("rcp"),
@@ -103,9 +106,34 @@ class FakeMealie:
             ingredients=list(ingredients),
             servings=servings,
             org_url=org_url,
+            foods=dict(foods or {}),
         )
         self.recipes.append(recipe)
         return recipe
+
+    def update_recipe(
+        self,
+        recipe: FakeRecipe,
+        *,
+        ingredients: list[str] | None = None,
+        servings: int | None = None,
+        org_url: str | None = None,
+        foods: dict[str, str] | None = None,
+    ) -> None:
+        """Change a recipe and bump its ``date_updated`` the way Mealie does."""
+        if ingredients is not None:
+            recipe.ingredients = list(ingredients)
+        if servings is not None:
+            recipe.servings = servings
+        if org_url is not None:
+            recipe.org_url = org_url
+        if foods is not None:
+            recipe.foods = dict(foods)
+        self._updates += 1
+        recipe.date_updated = f"2026-02-01T00:00:00.{self._updates:06d}Z"
+
+    def delete_recipe(self, recipe: FakeRecipe) -> None:
+        self.recipes.remove(recipe)
 
     def add_mealplan(
         self,
@@ -142,6 +170,10 @@ class FakeMealie:
         if request.headers.get("Authorization") != f"Bearer {self.api_key}":
             return httpx.Response(401, json={"detail": "Unauthorized"})
         handler = self._routes.get((request.method, request.url.path))
+        if handler is None and request.method == "GET":
+            slug = request.url.path.removeprefix("/api/recipes/")
+            if request.url.path.startswith("/api/recipes/") and slug and "/" not in slug:
+                return self._get_recipe(slug)
         if handler is None:
             raise UnexpectedRequestError(f"unexpected request: {request.method} {request.url}")
         return handler(request)
@@ -154,7 +186,14 @@ class FakeMealie:
         page = max(1, int(request.url.params.get("page", "1")))
         start = (page - 1) * per_page
         items = [
-            {"id": r.id, "slug": r.slug, "name": r.name}
+            {
+                "id": r.id,
+                "slug": r.slug,
+                "name": r.name,
+                "dateUpdated": r.date_updated,
+                "recipeServings": r.servings if r.servings is not None else 0,
+                "orgURL": r.org_url or "",
+            }
             for r in self.recipes[start : start + per_page]
         ]
         body = {
@@ -163,5 +202,28 @@ class FakeMealie:
             "total": len(self.recipes),
             "total_pages": -(-len(self.recipes) // per_page),
             "items": items,
+        }
+        return httpx.Response(200, content=json.dumps(body))
+
+    def _get_recipe(self, slug: str) -> httpx.Response:
+        recipe = next((r for r in self.recipes if r.slug == slug), None)
+        if recipe is None:
+            return httpx.Response(404, json={"detail": {"message": "Not found"}})
+        body = {
+            "id": recipe.id,
+            "slug": recipe.slug,
+            "name": recipe.name,
+            "dateUpdated": recipe.date_updated,
+            "recipeServings": recipe.servings if recipe.servings is not None else 0,
+            "orgURL": recipe.org_url or "",
+            "recipeIngredient": [
+                {
+                    "food": {"name": recipe.foods[text]} if text in recipe.foods else None,
+                    "note": text,
+                    "display": text,
+                    "originalText": text,
+                }
+                for text in recipe.ingredients
+            ],
         }
         return httpx.Response(200, content=json.dumps(body))

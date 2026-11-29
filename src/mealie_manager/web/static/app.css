@@ -31,6 +31,57 @@ main {
   padding: 1rem;
 }
 
+fieldset {
+  margin: 0 0 1rem;
+}
+
+fieldset label {
+  display: block;
+}
+
+[role="alert"] {
+  color: #b42318;
+  margin-left: 0.5rem;
+}
+
+.plan-grid {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.plan-grid th,
+.plan-grid td {
+  padding: 0.5rem;
+  border: 1px solid #d9dee3;
+  text-align: left;
+  vertical-align: top;
+}
+
+@media (max-width: 639px) {
+  .plan-grid thead {
+    display: none;
+  }
+
+  .plan-grid,
+  .plan-grid tbody,
+  .plan-grid tr,
+  .plan-grid th,
+  .plan-grid td {
+    display: block;
+  }
+
+  .plan-grid tr {
+    margin-bottom: 1rem;
+    border: 1px solid #d9dee3;
+    border-radius: 0.5rem;
+  }
+
+  .plan-grid td::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+  }
+}
+
 @media (min-width: 640px) {
   main {
     max-width: 60rem;

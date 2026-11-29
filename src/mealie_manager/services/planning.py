@@ -1,0 +1,97 @@
+"""Plan creation and viewing (F03)."""
+
+import datetime as dt
+import secrets
+from dataclasses import dataclass
+
+from sqlalchemy.orm import Session
+
+from mealie_manager.clock import Clock
+from mealie_manager.db.repositories import PlanRepository
+from mealie_manager.domain.models import MEAL_ORDER, PlanRequest
+from mealie_manager.domain.slots import build_slots
+from mealie_manager.services.library import LibraryService
+
+
+@dataclass(frozen=True, slots=True)
+class SlotView:
+    date: dt.date
+    meal: str
+    kind: str
+    recipe_id: str | None
+    recipe_name: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class PlanView:
+    id: int
+    start: dt.date
+    days: int
+    people: int
+    meals: tuple[str, ...]
+    leftovers: str
+    status: str
+    slots: tuple[SlotView, ...]
+
+    @property
+    def end(self) -> dt.date:
+        return self.start + dt.timedelta(days=self.days - 1)
+
+    @property
+    def dates(self) -> tuple[dt.date, ...]:
+        return tuple(self.start + dt.timedelta(days=offset) for offset in range(self.days))
+
+    def slot(self, day: dt.date, meal: str) -> SlotView | None:
+        for item in self.slots:
+            if item.date == day and item.meal == meal:
+                return item
+        return None
+
+
+class PlanService:
+    """Create a draft plan with one empty slot per (day, meal)."""
+
+    def __init__(self, session: Session, library: LibraryService, clock: Clock) -> None:
+        self._session = session
+        self._library = library
+        self._clock = clock
+        self._plans = PlanRepository(session)
+
+    def create(self, request: PlanRequest) -> int:
+        """Refresh the recipe cache, then store the plan and return its id (F03)."""
+        self._library.refresh()
+        seed = request.seed if request.seed is not None else secrets.randbits(32)
+        chosen = set(request.meals)
+        meals = [meal for meal in MEAL_ORDER if meal in chosen]
+        plan_id = self._plans.add(
+            created_at=self._clock.now(),
+            start=request.start,
+            days=request.days,
+            people=request.people,
+            meals=[meal.value for meal in meals],
+            leftovers=request.leftovers.value,
+            seed=seed,
+            slots=build_slots(request.start, request.days, meals),
+        )
+        self._session.commit()
+        return plan_id
+
+    def get(self, plan_id: int) -> PlanView | None:
+        """The plan and its slots, or None when it does not exist."""
+        plan = self._plans.get(plan_id)
+        if plan is None:
+            return None
+        slots = tuple(
+            SlotView(row.date, row.meal, row.kind, row.mealie_recipe_id, row.recipe_name)
+            for row in self._plans.slots(plan_id)
+        )
+        return PlanView(
+            id=plan.id,
+            start=plan.start_date,
+            days=plan.days,
+            people=plan.people,
+            meals=tuple(plan.meals),
+            leftovers=plan.leftovers,
+            status=plan.status,
+            slots=slots,
+        )

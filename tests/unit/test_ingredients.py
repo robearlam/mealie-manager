@@ -1,0 +1,56 @@
+import pytest
+
+from mealie_manager.domain.ingredients import ingredient_key, ingredient_keys
+from mealie_manager.domain.models import IngredientLine
+
+
+def _text(text: str) -> str:
+    return ingredient_key(IngredientLine(None, text))
+
+
+def test_food_name_is_the_key() -> None:
+    assert ingredient_key(IngredientLine("  Red Onion ", "2 large onions")) == "red onion"
+
+
+def test_blank_food_name_falls_back_to_text() -> None:
+    assert ingredient_key(IngredientLine("  ", "2 cups flour")) == "flour"
+
+
+@pytest.mark.parametrize(
+    ("text", "key"),
+    [
+        ("2 cups flour", "flour"),
+        ("1 1/2 tbsp. olive oil", "olive oil"),
+        ("½ tsp salt", "salt"),
+        ("1½ cups milk", "milk"),
+        ("3 cloves garlic (minced)", "garlic"),
+        ("1-2 lb chicken", "chicken"),
+        ("1" + chr(0x2013) + "2 lb chicken", "chicken"),
+        ("2 cups of flour", "flour"),
+        ("salt", "salt"),
+        ("A pinch of Salt", "a pinch of salt"),
+        ("pinch of salt", "salt"),
+        ("1/2 cup  cane   sugar", "cane sugar"),
+        ("cane sugar", "cane sugar"),
+        ("2.5 kg potatoes", "potatoes"),
+        ("2 chopped onions", "chopped onions"),
+        ("2 eggs", "eggs"),
+    ],
+)
+def test_text_fallback(text: str, key: str) -> None:
+    assert _text(text) == key
+
+
+@pytest.mark.parametrize("text", ["", "   ", "2 cups", "(optional)", "1/2"])
+def test_nothing_left_gives_empty_key(text: str) -> None:
+    assert _text(text) == ""
+
+
+def test_keys_drop_empty_and_deduplicate() -> None:
+    lines = [
+        IngredientLine("Onion", "1 onion"),
+        IngredientLine(None, "2 onion"),
+        IngredientLine(None, "   "),
+        IngredientLine(None, "1 cup flour"),
+    ]
+    assert ingredient_keys(lines) == frozenset({"onion", "flour"})

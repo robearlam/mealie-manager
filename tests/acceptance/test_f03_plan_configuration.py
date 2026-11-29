@@ -3,8 +3,6 @@
 from datetime import date, timedelta
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import page, post_plan, slots
 
 
@@ -13,7 +11,6 @@ def _library(fake_mealie: Any, count: int) -> None:
         fake_mealie.add_recipe(f"Recipe {index}", [f"ingredient {index}"])
 
 
-@pytest.mark.skip(reason="pending: F03 plan configuration")
 def test_f03_default_start_is_tomorrow(logged_in_client, clock):
     """PRD F03: the start date defaults to tomorrow (clock is 2026-11-30)."""
     form = page(logged_in_client.get("/"))
@@ -23,7 +20,6 @@ def test_f03_default_start_is_tomorrow(logged_in_client, clock):
     assert starts[0].get("value") == "2026-12-01"
 
 
-@pytest.mark.skip(reason="pending: F03 plan configuration")
 def test_f03_five_days_of_dinner_make_five_slots(logged_in_client, fake_mealie):
     """PRD F03: days=5, start=2026-12-01, people=2, meals=[dinner] → 5 dinner slots,
     2026-12-01 to 2026-12-05."""
@@ -37,7 +33,6 @@ def test_f03_five_days_of_dinner_make_five_slots(logged_in_client, fake_mealie):
     }
 
 
-@pytest.mark.skip(reason="pending: F03 plan configuration")
 def test_f03_three_days_of_two_meals_make_six_slots(logged_in_client, fake_mealie):
     """PRD F03: days=3, people=4, meals=[breakfast, dinner] → 6 slots."""
     _library(fake_mealie, 6)
@@ -49,7 +44,6 @@ def test_f03_three_days_of_two_meals_make_six_slots(logged_in_client, fake_meali
     assert {meal for _, meal in found} == {"breakfast", "dinner"}
 
 
-@pytest.mark.skip(reason="pending: F03 plan configuration")
 def test_f03_no_meals_is_refused(logged_in_client):
     """PRD F03: meals=[] → the form refuses with `Choose at least one meal`."""
     response = post_plan(logged_in_client, meals=[])
@@ -58,7 +52,6 @@ def test_f03_no_meals_is_refused(logged_in_client):
     assert page(response).text("error-meals") == "Choose at least one meal"
 
 
-@pytest.mark.skip(reason="pending: F03 plan configuration")
 def test_f03_next_day_lunch_is_disabled_without_lunch(logged_in_client):
     """PRD F03: dinner only, and the user tries to pick "next day's lunch" → that option is
     disabled."""

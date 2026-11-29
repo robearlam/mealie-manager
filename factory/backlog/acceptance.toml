@@ -15,7 +15,7 @@ title = "F03 Plan configuration: slots for days and meals, validation, default s
 task = "T004"
 path = "tests/acceptance/test_f03_plan_configuration.py"
 milestone = "M1"
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-003"

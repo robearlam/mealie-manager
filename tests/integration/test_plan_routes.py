@@ -1,0 +1,307 @@
+import datetime as dt
+from typing import Any
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from mealie_manager.db.models import Plan, PlanSlot, RecipeCache
+from tests.acceptance.helpers import NO_RECIPE, Page, page, plan_id, post_plan, slots
+from tests.fakes.fake_mealie import FakeMealie
+
+
+def _rows(app: FastAPI, model: type[Any]) -> list[Any]:
+    with app.state.session_factory() as session:
+        found: Session = session
+        return list(found.scalars(select(model)).all())
+
+
+def _value(doc: Page, name: str) -> str | None:
+    return doc.named("input", name)[0].attrs.get("value")
+
+
+def _checked(doc: Page, name: str) -> list[str | None]:
+    return [e.attrs.get("value") for e in doc.named("input", name) if "checked" in e.attrs]
+
+
+def _radio(doc: Page, value: str) -> Any:
+    (found,) = [e for e in doc.named("input", "leftovers") if e.attrs.get("value") == value]
+    return found
+
+
+# -- GET / ---------------------------------------------------------------------------------
+
+
+def test_form_defaults(logged_in_client: TestClient) -> None:
+    doc = page(logged_in_client.get("/"))
+    assert _value(doc, "start") == "2026-12-01"
+    assert _value(doc, "days") == "7"
+    assert _value(doc, "people") == "2"
+    assert _value(doc, "seed") == ""
+    assert doc.named("input", "seed")[0].attrs["type"] == "hidden"
+    assert _checked(doc, "meals") == ["dinner"]
+    assert _checked(doc, "leftovers") == ["none"]
+    assert [e.attrs["value"] for e in doc.named("input", "meals")] == [
+        "breakfast",
+        "lunch",
+        "dinner",
+    ]
+    assert doc.has("plan-form")
+
+
+def test_rerender_keeps_other_values(logged_in_client: TestClient) -> None:
+    response = logged_in_client.get(
+        "/",
+        params={
+            "start": "2027-01-05",
+            "days": "3",
+            "people": "5",
+            "meals": ["lunch", "dinner"],
+            "leftovers": "next_day_lunch",
+        },
+    )
+    doc = page(response)
+    assert _value(doc, "start") == "2027-01-05"
+    assert (_value(doc, "days"), _value(doc, "people")) == ("3", "5")
+    assert _checked(doc, "meals") == ["lunch", "dinner"]
+    assert _checked(doc, "leftovers") == ["next_day_lunch"]
+    assert "disabled" not in _radio(doc, "next_day_lunch").attrs
+
+
+def test_unchecking_every_meal_stays_unchecked(logged_in_client: TestClient) -> None:
+    doc = page(logged_in_client.get("/", params={"start": "2026-12-01", "days": "7"}))
+    assert _checked(doc, "meals") == []
+    assert "disabled" in _radio(doc, "next_day_lunch").attrs
+
+
+def test_next_day_lunch_without_lunch_falls_back_to_none(logged_in_client: TestClient) -> None:
+    doc = page(logged_in_client.get("/", params={"meals": "dinner", "leftovers": "next_day_lunch"}))
+    assert _checked(doc, "leftovers") == ["none"]
+    assert "disabled" in _radio(doc, "next_day_lunch").attrs
+
+
+def test_bad_query_values_fall_back_to_defaults(logged_in_client: TestClient) -> None:
+    response = logged_in_client.get(
+        "/", params={"start": "nope", "days": "99", "people": "x", "leftovers": "weird"}
+    )
+    assert response.status_code == 200
+    doc = page(response)
+    assert (_value(doc, "start"), _value(doc, "days"), _value(doc, "people")) == (
+        "2026-12-01",
+        "7",
+        "2",
+    )
+    assert _checked(doc, "leftovers") == ["none"]
+
+
+def test_htmx_gets_partial_with_same_form_markup(logged_in_client: TestClient) -> None:
+    partial = logged_in_client.get("/", headers={"HX-Request": "true"})
+    full = logged_in_client.get("/")
+    assert "<html" not in partial.text
+    assert "<html" in full.text
+    assert partial.text.strip() in full.text
+
+
+def test_form_offers_htmx_rerender_on_change(logged_in_client: TestClient) -> None:
+    form = page(logged_in_client.get("/")).one("plan-form")
+    assert form.attrs["hx-get"] == "/"
+    assert form.attrs["hx-trigger"] == "change"
+    assert form.attrs["action"] == "/plans"
+    assert form.attrs["method"] == "post"
+
+
+# -- POST /plans ---------------------------------------------------------------------------
+
+
+def test_valid_post_redirects_and_stores_the_plan(
+    logged_in_client: TestClient, app: FastAPI, fake_mealie: FakeMealie
+) -> None:
+    fake_mealie.add_recipe("Soup", ["leek"])
+    response = logged_in_client.post(
+        "/plans",
+        data={
+            "start": "2026-12-01",
+            "days": "2",
+            "people": "3",
+            "meals": ["dinner", "breakfast"],
+            "leftovers": "none",
+            "seed": "99",
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    (plan,) = _rows(app, Plan)
+    assert response.headers["location"] == f"/plans/{plan.id}"
+    assert plan.start_date == dt.date(2026, 12, 1)
+    assert (plan.days, plan.people, plan.seed, plan.status) == (2, 3, 99, "draft")
+    assert plan.meals == ["breakfast", "dinner"]
+    assert plan.leftovers == "none"
+    assert plan.created_at.replace(tzinfo=dt.UTC) == dt.datetime(2026, 11, 30, tzinfo=dt.UTC)
+    stored = _rows(app, PlanSlot)
+    assert len(stored) == 4
+    assert {row.kind for row in stored} == {"empty"}
+
+
+def test_plan_page_has_one_empty_slot_per_day_and_meal_in_order(
+    logged_in_client: TestClient,
+) -> None:
+    response = post_plan(logged_in_client, days=2, meals=["dinner", "breakfast", "lunch"])
+    assert response.status_code == 200
+    assert plan_id(response) > 0
+    doc = page(response)
+    found = slots(doc)
+    assert len(found) == 6
+    assert {element.get("data-kind") for element in found.values()} == {"empty"}
+    assert all("data-recipe-id" not in element.attrs for element in found.values())
+    assert all(element.text == NO_RECIPE for element in found.values())
+    ordered = [e.testid for e in doc.elements if e.testid.startswith("slot-2026")]
+    assert ordered == [
+        f"slot-2026-12-0{day}-{meal}" for day in (1, 2) for meal in ("breakfast", "lunch", "dinner")
+    ]
+
+
+@pytest.mark.parametrize(("days", "people"), [(1, 1), (14, 12)])
+def test_boundaries_are_accepted(logged_in_client: TestClient, days: int, people: int) -> None:
+    response = post_plan(logged_in_client, days=days, people=people)
+    assert response.status_code == 200
+    assert len(slots(page(response))) == days
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "testid", "message"),
+    [
+        ("days", "0", "error-days", "Must be between 1 and 14"),
+        ("days", "15", "error-days", "Must be between 1 and 14"),
+        ("days", "abc", "error-days", "Must be between 1 and 14"),
+        ("people", "0", "error-people", "Must be between 1 and 12"),
+        ("people", "13", "error-people", "Must be between 1 and 12"),
+        ("people", "many", "error-people", "Must be between 1 and 12"),
+        ("start", "soon", "error-start", "Enter a valid date"),
+    ],
+)
+def test_invalid_field_is_refused_and_values_are_kept(
+    logged_in_client: TestClient,
+    app: FastAPI,
+    fake_mealie: FakeMealie,
+    field: str,
+    value: str,
+    testid: str,
+    message: str,
+) -> None:
+    data = {
+        "start": "2026-12-03",
+        "days": "4",
+        "people": "5",
+        "meals": ["lunch", "dinner"],
+        "leftovers": "same_meal",
+        "seed": "",
+        field: value,
+    }
+    fake_mealie.requests.clear()
+    response = logged_in_client.post("/plans", data=data)
+    assert response.status_code == 422
+    doc = page(response)
+    assert doc.text(testid) == message
+    assert _value(doc, field) == value
+    assert _checked(doc, "meals") == ["lunch", "dinner"]
+    assert _checked(doc, "leftovers") == ["same_meal"]
+    assert fake_mealie.requests == []
+    assert _rows(app, Plan) == []
+
+
+def test_unknown_meals_only_is_refused(logged_in_client: TestClient) -> None:
+    response = logged_in_client.post(
+        "/plans",
+        data={"start": "2026-12-01", "days": "1", "people": "1", "meals": ["brunch"]},
+    )
+    assert response.status_code == 422
+    assert page(response).text("error-meals") == "Choose at least one meal"
+
+
+def test_next_day_lunch_without_lunch_is_refused(logged_in_client: TestClient) -> None:
+    response = post_plan(logged_in_client, meals=["dinner"], leftovers="next_day_lunch")
+    assert response.status_code == 422
+    assert page(response).text("error-leftovers") == "Next day's lunch needs lunch selected"
+
+
+def test_unknown_leftovers_is_refused(logged_in_client: TestClient) -> None:
+    response = post_plan(logged_in_client, leftovers="sometimes")
+    assert response.status_code == 422
+    assert page(response).text("error-leftovers") == "Choose where leftovers go"
+
+
+def test_explicit_seed_is_stored_unchanged(logged_in_client: TestClient, app: FastAPI) -> None:
+    post_plan(logged_in_client, seed=4242)
+    assert [plan.seed for plan in _rows(app, Plan)] == [4242]
+
+
+def test_blank_seed_is_drawn_with_32_bits(
+    logged_in_client: TestClient, app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[int] = []
+
+    def fake_randbits(bits: int) -> int:
+        asked.append(bits)
+        return 123456
+
+    monkeypatch.setattr("mealie_manager.services.planning.secrets.randbits", fake_randbits)
+    logged_in_client.post(
+        "/plans",
+        data={"start": "2026-12-01", "days": "1", "people": "1", "meals": ["dinner"], "seed": ""},
+    )
+    assert asked == [32]
+    assert [plan.seed for plan in _rows(app, Plan)] == [123456]
+
+
+def test_post_refreshes_the_recipe_cache(
+    logged_in_client: TestClient, app: FastAPI, fake_mealie: FakeMealie
+) -> None:
+    fake_mealie.add_recipe("Soup", ["2 leeks"])
+    post_plan(logged_in_client)
+    (row,) = _rows(app, RecipeCache)
+    assert (row.name, row.ingredient_keys) == ("Soup", ["leeks"])
+
+
+def test_not_connected_creates_no_plan(authed_client: TestClient, app: FastAPI) -> None:
+    response = post_plan(authed_client)
+    assert response.status_code == 200
+    assert page(response).text("plan-status") == "Connect Mealie in Settings first"
+    assert _rows(app, Plan) == []
+
+
+def test_rejected_key_creates_no_plan(
+    logged_in_client: TestClient, app: FastAPI, fake_mealie: FakeMealie
+) -> None:
+    fake_mealie.api_key = "rotated"
+    response = post_plan(logged_in_client, days=3)
+    assert response.status_code == 200
+    doc = page(response)
+    assert doc.text("plan-status") == "Mealie rejected the API key (401)"
+    assert _value(doc, "days") == "3"
+    assert _rows(app, Plan) == []
+
+
+def test_unreachable_mealie_creates_no_plan(
+    logged_in_client: TestClient, app: FastAPI, fake_mealie: FakeMealie
+) -> None:
+    fake_mealie.base_url = "https://elsewhere.example.org"
+    response = post_plan(logged_in_client)
+    assert response.status_code == 200
+    assert (
+        page(response).text("plan-status") == "Could not reach Mealie at https://mealie.example.com"
+    )
+    assert _rows(app, Plan) == []
+
+
+# -- GET /plans/{id} -----------------------------------------------------------------------
+
+
+def test_unknown_plan_is_404(logged_in_client: TestClient) -> None:
+    assert logged_in_client.get("/plans/999").status_code == 404
+
+
+def test_plan_page_heading_names_range_and_people(logged_in_client: TestClient) -> None:
+    doc = page(post_plan(logged_in_client, days=3, people=4))
+    assert doc.text("plan-heading") == "2026-12-01 to 2026-12-03, 4 people"

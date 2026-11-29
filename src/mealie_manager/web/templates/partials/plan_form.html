@@ -1,0 +1,36 @@
+<section id="plan-form">
+  <form method="post" action="/plans" hx-get="/" hx-trigger="change" hx-include="this" hx-target="#plan-form" hx-swap="outerHTML" data-testid="plan-form">
+    <p>
+      <label for="plan-start">Start date</label>
+      <input id="plan-start" name="start" type="date" value="{{ form.start }}">
+      {% if errors.start %}<span role="alert" data-testid="error-start">{{ errors.start }}</span>{% endif %}
+    </p>
+    <p>
+      <label for="plan-days">Days</label>
+      <input id="plan-days" name="days" type="number" min="1" max="14" value="{{ form.days }}">
+      {% if errors.days %}<span role="alert" data-testid="error-days">{{ errors.days }}</span>{% endif %}
+    </p>
+    <p>
+      <label for="plan-people">People</label>
+      <input id="plan-people" name="people" type="number" min="1" max="12" value="{{ form.people }}">
+      {% if errors.people %}<span role="alert" data-testid="error-people">{{ errors.people }}</span>{% endif %}
+    </p>
+    <fieldset>
+      <legend>Meals</legend>
+      {% for meal in ["breakfast", "lunch", "dinner"] %}
+      <label for="plan-meal-{{ meal }}"><input id="plan-meal-{{ meal }}" name="meals" type="checkbox" value="{{ meal }}"{% if meal in form.meals %} checked{% endif %}> {{ meal | capitalize }}</label>
+      {% endfor %}
+      {% if errors.meals %}<span role="alert" data-testid="error-meals">{{ errors.meals }}</span>{% endif %}
+    </fieldset>
+    <fieldset>
+      <legend>Leftovers</legend>
+      {% for value, label in [("none", "No leftovers"), ("same_meal", "Same meal the next day"), ("next_day_lunch", "Next day's lunch")] %}
+      <label for="plan-leftovers-{{ value }}"><input id="plan-leftovers-{{ value }}" name="leftovers" type="radio" value="{{ value }}"{% if form.leftovers == value %} checked{% endif %}{% if value == "next_day_lunch" and not lunch_chosen %} disabled{% endif %}> {{ label }}</label>
+      {% endfor %}
+      {% if errors.leftovers %}<span role="alert" data-testid="error-leftovers">{{ errors.leftovers }}</span>{% endif %}
+    </fieldset>
+    <input name="seed" type="hidden" value="{{ form.seed }}">
+    <button type="submit">Make plan</button>
+    {% if plan_status %}<p role="status" data-testid="plan-status">{{ plan_status }}</p>{% endif %}
+  </form>
+</section>
