@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Plan {{ plan.start.isoformat() }}{% endblock %}
+{% block content %}
+<h1>Plan</h1>
+{% include "partials/plan_grid.html" %}
+{% endblock %}

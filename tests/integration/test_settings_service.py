@@ -101,6 +101,23 @@ def test_unreadable_stored_key(app: FastAPI, fake_mealie: FakeMealie, secret_key
         assert other.save(fake_mealie.base_url, fake_mealie.api_key).saved
 
 
+def test_connection_is_none_until_saved_and_when_key_unreadable(
+    app: FastAPI, fake_mealie: FakeMealie, secret_key: str
+) -> None:
+    with _session(app) as session:
+        service = _service(app, session, secret_key)
+        assert service.connection() is None
+        service.save(fake_mealie.base_url, fake_mealie.api_key)
+        connection = service.connection()
+        assert connection is not None
+        assert (connection.base_url, connection.api_key) == (
+            fake_mealie.base_url,
+            fake_mealie.api_key,
+        )
+        assert fake_mealie.api_key not in repr(connection)
+        assert _service(app, session, secret_key + "-changed").connection() is None
+
+
 def test_view_masks_key(app: FastAPI, fake_mealie: FakeMealie, secret_key: str) -> None:
     with _session(app) as session:
         service = _service(app, session, secret_key)

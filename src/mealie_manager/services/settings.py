@@ -1,6 +1,6 @@
 """Mealie connection settings: test and save (F01)."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import httpx
 from sqlalchemy.orm import Session
@@ -31,6 +31,14 @@ class ConnectionResult:
     message: str
     saved: bool = False
     key_missing: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class MealieConnection:
+    """A saved connection with its key decrypted; never render or log it."""
+
+    base_url: str
+    api_key: str = field(repr=False)
 
 
 class _KeyProblemError(Exception):
@@ -64,6 +72,17 @@ class MealieSettingsService:
             except SecretUnreadableError:
                 unreadable = True
         return MealieSettingsView(row.mealie_base_url or "", masked, unreadable)
+
+    def connection(self) -> MealieConnection | None:
+        """The saved connection, or None when nothing is saved or the key cannot be read."""
+        row = self._settings.get()
+        if not row.mealie_base_url or row.mealie_api_key_enc is None:
+            return None
+        try:
+            key = decrypt(self._secret_key, row.mealie_api_key_enc)
+        except SecretUnreadableError:
+            return None
+        return MealieConnection(row.mealie_base_url, key)
 
     def test(self, base_url: str, api_key: str) -> ConnectionResult:
         """Check the connection without writing anything (F01)."""

@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass
+from datetime import date
 from enum import StrEnum
 
 _MAJOR = re.compile(r"^v?(\d+)(?:\.|$)")
@@ -26,6 +27,9 @@ class Meal(StrEnum):
     DINNER = "dinner"
 
 
+MEAL_ORDER: tuple[Meal, ...] = (Meal.BREAKFAST, Meal.LUNCH, Meal.DINNER)
+
+
 class LeftoverMode(StrEnum):
     NEXT_DAY_LUNCH = "next_day_lunch"
     SAME_MEAL = "same_meal"
@@ -48,3 +52,63 @@ class SaveStatus(StrEnum):
     PENDING = "pending"
     SAVED = "saved"
     FAILED = "failed"
+
+
+@dataclass(frozen=True, slots=True)
+class RecipeSummary:
+    """One row of Mealie's paged recipe list."""
+
+    id: str
+    slug: str
+    name: str
+    date_updated: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class RecipePage:
+    items: tuple[RecipeSummary, ...]
+    page: int
+    total_pages: int
+
+
+@dataclass(frozen=True, slots=True)
+class IngredientLine:
+    """An ingredient as Mealie stores it: the parsed food name (if any) and the text."""
+
+    food_name: str | None
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class RecipeDetail:
+    id: str
+    slug: str
+    name: str
+    servings: int | None
+    org_url: str | None
+    date_updated: str | None
+    ingredients: tuple[IngredientLine, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Recipe:
+    """A library recipe as the planner reads it."""
+
+    id: str
+    slug: str
+    name: str
+    servings: int | None
+    org_url: str | None
+    ingredient_keys: frozenset[str]
+
+
+@dataclass(frozen=True, slots=True)
+class PlanRequest:
+    """A validated plan form (F03). ``seed`` is None until the service draws one."""
+
+    start: date
+    days: int
+    people: int
+    meals: tuple[Meal, ...]
+    leftovers: LeftoverMode
+    seed: int | None

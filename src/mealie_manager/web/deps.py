@@ -7,8 +7,11 @@ from fastapi import Depends, Request
 from jinja2 import Environment
 from sqlalchemy.orm import Session
 
+from mealie_manager.clients.mealie import MealieClient
 from mealie_manager.clock import Clock
 from mealie_manager.services.auth import AuthService
+from mealie_manager.services.library import LibraryService
+from mealie_manager.services.planning import PlanService
 from mealie_manager.services.settings import MealieSettingsService
 
 
@@ -44,6 +47,31 @@ def get_mealie_settings_service(
 
 
 MealieSettingsDep = Annotated[MealieSettingsService, Depends(get_mealie_settings_service)]
+
+
+def get_mealie_client(
+    settings: MealieSettingsDep, request: Request
+) -> Iterator[MealieClient | None]:
+    """A client for the saved connection (closed after the request), or None when not connected."""
+    connection = settings.connection()
+    if connection is None:
+        yield None
+        return
+    with MealieClient(
+        connection.base_url, connection.api_key, request.app.state.mealie_transport
+    ) as client:
+        yield client
+
+
+def get_plan_service(
+    db: Annotated[Session, Depends(get_db)],
+    client: Annotated[MealieClient | None, Depends(get_mealie_client)],
+    clock: Annotated[Clock, Depends(get_clock)],
+) -> PlanService:
+    return PlanService(db, LibraryService(db, client), clock)
+
+
+PlanServiceDep = Annotated[PlanService, Depends(get_plan_service)]
 
 
 class LoginRedirect(Exception):  # noqa: N818 - a control-flow signal, not an error

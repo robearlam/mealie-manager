@@ -2,11 +2,20 @@
 
 from types import TracebackType
 from typing import Any, Self
+from urllib.parse import quote
 
 import httpx
 
-from mealie_manager.domain.models import MealieAbout, major_version
+from mealie_manager.domain.models import (
+    IngredientLine,
+    MealieAbout,
+    RecipeDetail,
+    RecipePage,
+    RecipeSummary,
+    major_version,
+)
 
+RECIPE_PAGE_SIZE = 100
 TIMEOUT = httpx.Timeout(10.0)
 RETRY_STATUSES = {502, 503, 504}
 MIN_MAJOR_VERSION = 2
@@ -67,6 +76,48 @@ def check_version(about: MealieAbout) -> None:
         raise MealieVersionError(about.version)
 
 
+def _is_positive_int(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+def _optional_str(value: object) -> str | None:
+    return value if isinstance(value, str) and value else None
+
+
+def _identity(item: object) -> tuple[str, str, str]:
+    """Return ``(id, slug, name)`` of a recipe JSON object, or raise MealieApiError."""
+    if not isinstance(item, dict):
+        raise MealieApiError(200, "unexpected recipe shape")
+    values = [item.get(key) for key in ("id", "slug", "name")]
+    if not all(isinstance(value, str) and value for value in values):
+        raise MealieApiError(200, "recipe is missing id, slug or name")
+    recipe_id, slug, name = (str(value) for value in values)
+    return recipe_id, slug, name
+
+
+def _summary(item: object) -> RecipeSummary:
+    recipe_id, slug, name = _identity(item)
+    updated = item.get("dateUpdated") if isinstance(item, dict) else None
+    return RecipeSummary(recipe_id, slug, name, _optional_str(updated))
+
+
+def _ingredient_line(raw: object) -> IngredientLine:
+    """Map one ``recipeIngredient`` entry: food name, else note, display, originalText."""
+    if not isinstance(raw, dict):
+        return IngredientLine(None, "")
+    food = raw.get("food")
+    food_name = _optional_str(food.get("name")) if isinstance(food, dict) else None
+    text = next(
+        (
+            value
+            for key in ("note", "display", "originalText")
+            if (value := _optional_str(raw.get(key))) is not None
+        ),
+        "",
+    )
+    return IngredientLine(food_name, text)
+
+
 class MealieClient:
     """Synchronous client for the Mealie v2 API."""
 
@@ -114,6 +165,38 @@ class MealieClient:
         if not isinstance(total, int) or isinstance(total, bool):
             raise MealieApiError(200, "missing total")
         return total
+
+    def list_recipes(self, page: int) -> RecipePage:
+        """Return one page of recipe summaries (``GET /api/recipes``)."""
+        body = self._get_json(
+            "api/recipes",
+            params={"page": page, "perPage": RECIPE_PAGE_SIZE, "orderBy": "dateUpdated"},
+        )
+        raw_items = body.get("items")
+        total_pages = body.get("total_pages")
+        if not isinstance(raw_items, list):
+            raise MealieApiError(200, "missing items")
+        if not isinstance(total_pages, int) or isinstance(total_pages, bool):
+            raise MealieApiError(200, "missing total_pages")
+        items = tuple(_summary(item) for item in raw_items)
+        return RecipePage(items=items, page=page, total_pages=total_pages)
+
+    def get_recipe(self, slug: str) -> RecipeDetail:
+        """Return one recipe with its ingredients (``GET /api/recipes/{slug}``)."""
+        body = self._get_json(f"api/recipes/{quote(slug, safe='')}")
+        recipe_id, recipe_slug, name = _identity(body)
+        servings = body.get("recipeServings")
+        raw_lines = body.get("recipeIngredient")
+        lines = raw_lines if isinstance(raw_lines, list) else []
+        return RecipeDetail(
+            id=recipe_id,
+            slug=recipe_slug,
+            name=name,
+            servings=servings if _is_positive_int(servings) else None,
+            org_url=_optional_str(body.get("orgURL")),
+            date_updated=_optional_str(body.get("dateUpdated")),
+            ingredients=tuple(_ingredient_line(line) for line in lines),
+        )
 
     def _get_json(self, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         response = self._get(path, params)

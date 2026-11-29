@@ -1,11 +1,110 @@
 """Repositories: the only place that builds SQLAlchemy queries."""
 
-from sqlalchemy import select, update
+import datetime as dt
+from collections.abc import Collection, Sequence
+
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from mealie_manager.db.models import AppSettings
+from mealie_manager.db.models import AppSettings, Plan, PlanSlot, RecipeCache
+from mealie_manager.domain.models import MEAL_ORDER, PlanStatus, SaveStatus, SlotKind
+from mealie_manager.domain.slots import Slot
 
 SETTINGS_ID = 1
+_MEAL_RANK = {meal.value: rank for rank, meal in enumerate(MEAL_ORDER)}
+
+
+class RecipeCacheRepository:
+    """Access to the ``recipe_cache`` table."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def all(self) -> Sequence[RecipeCache]:
+        return self._session.scalars(select(RecipeCache).order_by(RecipeCache.name)).all()
+
+    def upsert(
+        self,
+        *,
+        mealie_id: str,
+        slug: str,
+        name: str,
+        servings: int | None,
+        org_url: str | None,
+        date_updated: str | None,
+        ingredient_keys: Collection[str],
+    ) -> None:
+        self._session.merge(
+            RecipeCache(
+                mealie_id=mealie_id,
+                slug=slug,
+                name=name,
+                servings=servings,
+                org_url=org_url,
+                date_updated=date_updated,
+                ingredient_keys=sorted(ingredient_keys),
+            )
+        )
+
+    def delete_missing(self, keep_ids: Collection[str]) -> None:
+        """Remove cached recipes whose id is not in ``keep_ids``."""
+        keep = set(keep_ids)
+        stale = [row.mealie_id for row in self.all() if row.mealie_id not in keep]
+        if stale:
+            self._session.execute(delete(RecipeCache).where(RecipeCache.mealie_id.in_(stale)))
+
+
+class PlanRepository:
+    """Access to ``plans`` and ``plan_slots``."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(
+        self,
+        *,
+        created_at: dt.datetime,
+        start: dt.date,
+        days: int,
+        people: int,
+        meals: list[str],
+        leftovers: str,
+        seed: int,
+        slots: Sequence[Slot],
+    ) -> int:
+        """Store a draft plan with one empty slot per entry of ``slots``; return its id."""
+        plan = Plan(
+            created_at=created_at,
+            start_date=start,
+            days=days,
+            people=people,
+            meals=meals,
+            leftovers=leftovers,
+            seed=seed,
+            status=PlanStatus.DRAFT.value,
+        )
+        self._session.add(plan)
+        self._session.flush()
+        self._session.add_all(
+            PlanSlot(
+                plan_id=plan.id,
+                date=slot.date,
+                meal=slot.meal.value,
+                kind=SlotKind.EMPTY.value,
+                save_status=SaveStatus.PENDING.value,
+            )
+            for slot in slots
+        )
+        self._session.flush()
+        return plan.id
+
+    def get(self, plan_id: int) -> Plan | None:
+        return self._session.get(Plan, plan_id)
+
+    def slots(self, plan_id: int) -> list[PlanSlot]:
+        """The plan's slots by date, then breakfast, lunch, dinner, then id."""
+        rows = self._session.scalars(select(PlanSlot).where(PlanSlot.plan_id == plan_id)).all()
+        return sorted(rows, key=lambda row: (row.date, _MEAL_RANK.get(row.meal, 99), row.id))
 
 
 class SettingsRepository:

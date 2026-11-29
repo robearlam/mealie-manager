@@ -1,12 +1,21 @@
 """Form input models. Messages are raised verbatim so tests can assert the exact text."""
 
+import datetime as dt
+
 from pydantic import BaseModel, ValidationError, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
+from mealie_manager.domain.models import MEAL_ORDER, LeftoverMode, Meal, PlanRequest
 from mealie_manager.web.messages import (
+    CHOOSE_AT_LEAST_ONE_MEAL,
+    CHOOSE_LEFTOVERS,
+    DAYS_RANGE,
     ENTER_MEALIE_URL,
+    INVALID_DATE,
+    NEXT_DAY_LUNCH_NEEDS_LUNCH,
     PASSWORD_REQUIRED,
     PASSWORDS_DONT_MATCH,
+    PEOPLE_RANGE,
     URL_MUST_BE_HTTP,
 )
 
@@ -50,7 +59,96 @@ class MealieForm(BaseModel):
         return value.strip()
 
 
+DAYS_RANGE_BOUNDS = (1, 14)
+PEOPLE_RANGE_BOUNDS = (1, 12)
+MAX_SEED = 2**63
+
+
+def _bounded_int(value: object, bounds: tuple[int, int], error: PydanticCustomError) -> int:
+    try:
+        number = int(str(value).strip())
+    except ValueError:
+        raise error from None
+    if not bounds[0] <= number <= bounds[1]:
+        raise error
+    return number
+
+
+class PlanForm(BaseModel):
+    """The plan form (F03). Build it from the raw strings of the request."""
+
+    start: dt.date
+    days: int
+    people: int
+    meals: tuple[Meal, ...]
+    leftovers: LeftoverMode
+    seed: int | None = None
+
+    @field_validator("start", mode="before")
+    @classmethod
+    def _parse_start(cls, value: object) -> dt.date:
+        try:
+            return dt.date.fromisoformat(str(value).strip())
+        except ValueError:
+            raise PydanticCustomError("start_invalid", INVALID_DATE) from None
+
+    @field_validator("days", mode="before")
+    @classmethod
+    def _check_days(cls, value: object) -> int:
+        return _bounded_int(value, DAYS_RANGE_BOUNDS, PydanticCustomError("days_range", DAYS_RANGE))
+
+    @field_validator("people", mode="before")
+    @classmethod
+    def _check_people(cls, value: object) -> int:
+        error = PydanticCustomError("people_range", PEOPLE_RANGE)
+        return _bounded_int(value, PEOPLE_RANGE_BOUNDS, error)
+
+    @field_validator("meals", mode="before")
+    @classmethod
+    def _check_meals(cls, value: object) -> tuple[Meal, ...]:
+        raw = value if isinstance(value, (list, tuple)) else [value]
+        chosen = {Meal(str(item)) for item in raw if item in set(Meal)}
+        meals = tuple(meal for meal in MEAL_ORDER if meal in chosen)
+        if not meals:
+            raise PydanticCustomError("meals_required", CHOOSE_AT_LEAST_ONE_MEAL)
+        return meals
+
+    @field_validator("leftovers", mode="before")
+    @classmethod
+    def _check_leftovers(cls, value: object) -> LeftoverMode:
+        try:
+            return LeftoverMode(str(value).strip())
+        except ValueError:
+            raise PydanticCustomError("leftovers_invalid", CHOOSE_LEFTOVERS) from None
+
+    @field_validator("seed", mode="before")
+    @classmethod
+    def _parse_seed(cls, value: object) -> int | None:
+        try:
+            number = int(str(value).strip())
+        except ValueError:
+            return None
+        return number if 0 <= number < MAX_SEED else None
+
+    @model_validator(mode="after")
+    def _check_leftover_meal(self) -> "PlanForm":
+        if self.leftovers is LeftoverMode.NEXT_DAY_LUNCH and Meal.LUNCH not in self.meals:
+            raise PydanticCustomError("leftovers_needs_lunch", NEXT_DAY_LUNCH_NEEDS_LUNCH)
+        return self
+
+    def to_request(self) -> PlanRequest:
+        return PlanRequest(
+            self.start, self.days, self.people, self.meals, self.leftovers, self.seed
+        )
+
+
 _FIELD_ERRORS = {
+    "start_invalid": ("start", INVALID_DATE),
+    "days_range": ("days", DAYS_RANGE),
+    "people_range": ("people", PEOPLE_RANGE),
+    "meals_required": ("meals", CHOOSE_AT_LEAST_ONE_MEAL),
+    "leftovers_invalid": ("leftovers", CHOOSE_LEFTOVERS),
+    "leftovers_needs_lunch": ("leftovers", NEXT_DAY_LUNCH_NEEDS_LUNCH),
     "password_required": ("password", PASSWORD_REQUIRED),
     "password_mismatch": ("password_confirm", PASSWORDS_DONT_MATCH),
     "mealie_url_required": ("base_url", ENTER_MEALIE_URL),

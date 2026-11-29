@@ -1,7 +1,10 @@
+from datetime import date
+
 import pytest
 from pydantic import ValidationError
 
-from mealie_manager.web.forms import MealieForm, SetupForm, field_errors
+from mealie_manager.domain.models import LeftoverMode, Meal
+from mealie_manager.web.forms import MealieForm, PlanForm, SetupForm, field_errors
 
 
 def test_empty_password_is_rejected() -> None:
@@ -42,6 +45,89 @@ def test_mealie_form_url_errors(url: str, message: str) -> None:
     with pytest.raises(ValidationError) as info:
         MealieForm(base_url=url, api_key="k")
     assert field_errors(info.value) == {"base_url": message}
+
+
+def _plan(**overrides: object) -> PlanForm:
+    values: dict[str, object] = {
+        "start": "2026-12-01",
+        "days": "7",
+        "people": "2",
+        "meals": ["dinner"],
+        "leftovers": "none",
+        "seed": "",
+    }
+    values.update(overrides)
+    return PlanForm(**values)
+
+
+def _plan_errors(**overrides: object) -> dict[str, str]:
+    with pytest.raises(ValidationError) as info:
+        _plan(**overrides)
+    return field_errors(info.value)
+
+
+def test_plan_form_valid_request() -> None:
+    request = _plan(meals=["dinner", "breakfast", "dinner", "brunch"], seed="42").to_request()
+    assert request.start == date(2026, 12, 1)
+    assert (request.days, request.people, request.seed) == (7, 2, 42)
+    assert request.meals == (Meal.BREAKFAST, Meal.DINNER)
+    assert request.leftovers is LeftoverMode.NONE
+
+
+@pytest.mark.parametrize("days", ["1", "14", " 5 "])
+def test_plan_form_days_accepted(days: str) -> None:
+    assert _plan(days=days).days == int(days)
+
+
+@pytest.mark.parametrize("days", ["0", "15", "abc", "", "-1", "1.5"])
+def test_plan_form_days_refused(days: str) -> None:
+    assert _plan_errors(days=days) == {"days": "Must be between 1 and 14"}
+
+
+@pytest.mark.parametrize("people", ["1", "12"])
+def test_plan_form_people_accepted(people: str) -> None:
+    assert _plan(people=people).people == int(people)
+
+
+@pytest.mark.parametrize("people", ["0", "13", "abc", ""])
+def test_plan_form_people_refused(people: str) -> None:
+    assert _plan_errors(people=people) == {"people": "Must be between 1 and 12"}
+
+
+@pytest.mark.parametrize("meals", [[], ["brunch"], ["", "x"]])
+def test_plan_form_needs_a_known_meal(meals: list[str]) -> None:
+    assert _plan_errors(meals=meals) == {"meals": "Choose at least one meal"}
+
+
+@pytest.mark.parametrize("start", ["", "tomorrow", "2026-13-01", "2026-02-30"])
+def test_plan_form_bad_start(start: str) -> None:
+    assert _plan_errors(start=start) == {"start": "Enter a valid date"}
+
+
+def test_plan_form_next_day_lunch_needs_lunch() -> None:
+    assert _plan_errors(leftovers="next_day_lunch") == {
+        "leftovers": "Next day's lunch needs lunch selected"
+    }
+    assert _plan(leftovers="next_day_lunch", meals=["lunch"]).leftovers is (
+        LeftoverMode.NEXT_DAY_LUNCH
+    )
+
+
+def test_plan_form_unknown_leftovers_refused() -> None:
+    assert _plan_errors(leftovers="sometimes") == {"leftovers": "Choose where leftovers go"}
+
+
+@pytest.mark.parametrize(
+    ("seed", "expected"),
+    [("", None), ("0", 0), ("42", 42), (" 7 ", 7), ("junk", None), ("-3", None), ("1e3", None)],
+)
+def test_plan_form_seed(seed: str, expected: int | None) -> None:
+    assert _plan(seed=seed).seed == expected
+
+
+def test_plan_form_reports_every_field_error() -> None:
+    errors = _plan_errors(start="x", days="0", people="0", meals=[])
+    assert set(errors) == {"start", "days", "people", "meals"}
 
 
 def test_spaces_are_kept() -> None:
