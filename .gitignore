@@ -1,0 +1,3 @@
+# .factory/ ignores itself. Add the stack's build output and dependencies below
+# (the Skeleton phase does this).
+.DS_Store
