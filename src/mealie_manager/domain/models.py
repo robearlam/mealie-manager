@@ -1,6 +1,23 @@
 """Domain vocabulary. Values equal the strings stored in SQLite and used in form fields."""
 
+import re
+from dataclasses import dataclass
 from enum import StrEnum
+
+_MAJOR = re.compile(r"^v?(\d+)(?:\.|$)")
+
+
+@dataclass(frozen=True, slots=True)
+class MealieAbout:
+    """What Mealie reports about itself."""
+
+    version: str
+
+
+def major_version(version: str) -> int | None:
+    """Return the major number of ``v2.8.0`` or ``2.8.0``; None when it cannot be parsed."""
+    match = _MAJOR.match(version.strip())
+    return int(match.group(1)) if match else None
 
 
 class Meal(StrEnum):

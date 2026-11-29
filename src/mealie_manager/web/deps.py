@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from mealie_manager.clock import Clock
 from mealie_manager.services.auth import AuthService
+from mealie_manager.services.settings import MealieSettingsService
 
 
 def get_db(request: Request) -> Iterator[Session]:
@@ -32,6 +33,17 @@ def get_auth_service(db: Annotated[Session, Depends(get_db)]) -> AuthService:
 
 
 AuthDep = Annotated[AuthService, Depends(get_auth_service)]
+
+
+def get_mealie_settings_service(
+    db: Annotated[Session, Depends(get_db)], request: Request
+) -> MealieSettingsService:
+    return MealieSettingsService(
+        db, request.app.state.settings.secret_key, request.app.state.mealie_transport
+    )
+
+
+MealieSettingsDep = Annotated[MealieSettingsService, Depends(get_mealie_settings_service)]
 
 
 class LoginRedirect(Exception):  # noqa: N818 - a control-flow signal, not an error

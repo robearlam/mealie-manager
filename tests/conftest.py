@@ -53,3 +53,14 @@ def authed_client(app: FastAPI) -> TestClient:
     test_client = TestClient(app)
     set_password(test_client)
     return test_client
+
+
+@pytest.fixture
+def logged_in_client(authed_client: TestClient, fake_mealie: FakeMealie) -> TestClient:
+    """``authed_client`` plus the Mealie connection saved against ``fake_mealie``."""
+    response = authed_client.post(
+        "/settings/mealie",
+        data={"base_url": fake_mealie.base_url, "api_key": fake_mealie.api_key},
+    )
+    assert response.status_code == 200
+    return authed_client

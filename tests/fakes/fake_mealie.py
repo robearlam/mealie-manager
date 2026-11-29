@@ -1,7 +1,8 @@
 """In-memory fake of the Mealie v2 API behind an ``httpx.MockTransport``.
 
-T001 registers only ``GET /api/app/about``. The task that adds a ``MealieClient`` method adds the
-matching handler here, together with its contract test.
+Registered so far: ``GET /api/app/about`` (T001) and ``GET /api/recipes`` with pagination
+(T003). The task that adds a ``MealieClient`` method adds the matching handler here, together
+with its contract test.
 """
 
 import datetime as dt
@@ -79,6 +80,7 @@ class FakeMealie:
         self.transport = httpx.MockTransport(self.handle)
         self._routes: dict[tuple[str, str], Handler] = {
             ("GET", "/api/app/about"): self._about,
+            ("GET", "/api/recipes"): self._list_recipes,
         }
 
     # -- state helpers ---------------------------------------------------------------------
@@ -146,3 +148,20 @@ class FakeMealie:
 
     def _about(self, request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, content=json.dumps({"version": self.version}))
+
+    def _list_recipes(self, request: httpx.Request) -> httpx.Response:
+        per_page = max(1, int(request.url.params.get("perPage", "50")))
+        page = max(1, int(request.url.params.get("page", "1")))
+        start = (page - 1) * per_page
+        items = [
+            {"id": r.id, "slug": r.slug, "name": r.name}
+            for r in self.recipes[start : start + per_page]
+        ]
+        body = {
+            "page": page,
+            "per_page": per_page,
+            "total": len(self.recipes),
+            "total_pages": -(-len(self.recipes) // per_page),
+            "items": items,
+        }
+        return httpx.Response(200, content=json.dumps(body))

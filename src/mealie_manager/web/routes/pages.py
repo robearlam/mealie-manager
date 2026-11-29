@@ -1,4 +1,4 @@
-"""Guarded placeholder pages. T003 and T004 replace the handlers for ``/settings`` and ``/``."""
+"""Guarded placeholder pages. T004 replaces the handler for ``/``."""
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
@@ -11,11 +11,6 @@ router = APIRouter()
 @router.get("/")
 def plan_new(request: Request) -> HTMLResponse:
     return render(request, "pages/plan_new.html")
-
-
-@router.get("/settings")
-def settings_page(request: Request) -> HTMLResponse:
-    return render(request, "pages/settings.html")
 
 
 @router.get("/plans/{plan_id}")
