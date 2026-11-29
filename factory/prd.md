@@ -65,7 +65,7 @@ The app fills each slot with a recipe. Where it has a choice, it **minimises the
 
 - Ingredients are compared by Mealie's parsed food name (case-insensitive). Recipes whose ingredients aren't parsed are compared on the ingredient's text with quantities and units removed. (assumed)
 - Staples are not counted. The default list is salt, pepper, black pepper, olive oil, vegetable oil, water, and the user can edit it in settings. (assumed default list)
-- A recipe is not used twice in one plan, except as leftovers, and the variety rule (feature 12) is always applied. Ingredient overlap is optimised only among the recipes that pass it.
+- The variety rule (feature 12) is always applied: within a plan, a recipe is cooked again only once at least N days have passed (never twice when N = 0); leftover slots are not repeats. Ingredient overlap is optimised only among the recipes that pass it.
 - Ties are broken at random, using a seed so the result can be repeated in tests. (assumed)
 - Planning works without an LLM.
 
@@ -160,7 +160,7 @@ On first run, the app asks the user to set an admin password. After that, every 
 
 ### 12. Variety: no-repeat window
 
-A setting, **No repeat within (days)**: a whole number from 0 to 365, default `14`. Weeks are entered as multiples of 7. A recipe can't be planned as a cooked meal if it appears in Mealie's meal plan in the window before the plan's start date, or earlier in the same plan within the window.
+A setting, **No repeat within (days)**: a whole number from 0 to 365, default `14`. Weeks are entered as multiples of 7. A recipe can be cooked on a given day only if at least N days have passed since it was last cooked, whether that cook was in Mealie's meal-plan history or earlier in the same plan.
 
 - History comes from **Mealie's meal-plan entries**, read through the API for the window's days before the start date. This includes meals the user planned by hand in Mealie.
 - Only entries linked to a recipe count. Note entries, including "Leftovers: …" notes, do not.

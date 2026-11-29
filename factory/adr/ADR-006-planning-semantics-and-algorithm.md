@@ -27,16 +27,20 @@ including breakfast, can feed next day's lunch. Leftover slots never produce lef
 `s < people` the slot carries the note "serves S, cooking for P" (no scaling).
 
 **Variety (hard rule).** With `N = no_repeat_days`:
-- History: Mealie meal-plan entries dated `start−N .. start−1` that have a `recipeId`; note
-  entries (including "Leftovers: …") never count. `N = 0` skips the history fetch.
+- **One rule for both checks:** a recipe may be cooked on day `x` only if at least `N` days
+  have passed since it was last cooked, i.e. its last cook date `c` satisfies `x − c ≥ N`.
+- History: Mealie meal-plan entries dated `start−N+1 .. start−1` that have a `recipeId`; note
+  entries (including "Leftovers: …") never count. `N = 0` skips the history fetch. (So a cook
+  exactly N days before start does not block day 1.)
 - In-plan: a recipe cooked on day `d` may be cooked again only on day `d + N` or later, and
   only if `N > 0`. With `N = 0` a recipe is cooked at most once per plan. Leftover slots are
   not cooks.
-- These two rules come from the intake's accepted defaults (question 2). They differ by one day
-  at the boundary (history blocks a cook exactly N days before start; in-plan allows a repeat
-  exactly N days later). This follows the PRD's own examples and is flagged for the checkpoint.
-- The PRD's feature 4 "not used twice in one plan" is read as superseded by feature 12's
-  day-8 example: repeats within a plan are allowed only at distance ≥ N.
+- Amended at the checkpoint (human decision): history and in-plan checks use the same
+  `x − c ≥ N` rule, replacing intake question 2's default, which differed by one day. All PRD
+  examples still hold (12-05 blocked and 11-30 allowed for a 12-15 start with N=14; day 8 allowed
+  after day 1 with N=7).
+- Confirmed at the checkpoint: feature 12 wins over feature 4's "not used twice in one plan";
+  repeats within a plan are allowed at distance ≥ N when N > 0. The PRD is amended to match.
 - A web suggestion whose normalised URL equals a cached recipe's `org_url` is treated as that
   recipe for variety.
 - Manual swaps offer only recipes the rule allows for that slot.

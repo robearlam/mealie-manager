@@ -14,7 +14,7 @@ The hard no-repeat window, fed by Mealie's meal-plan history, and the planning s
 ## Scope
 
 In scope:
-- `MealieClient` meal-plan read for `start-N .. start-1` (recipe-linked entries only; notes
+- `MealieClient` meal-plan read for `start-N+1 .. start-1` (recipe-linked entries only; notes
   ignored); `FakeMealie` handler and contract test.
 - `domain/variety.py` and planner integration per ADR-006: history blocks, in-plan spacing of at
   least N days (N > 0), at most one cook per plan when N = 0, no history fetch when N = 0. Slots
@@ -34,5 +34,7 @@ Out of scope: web suggestions, matching `org_url` of suggestions (M2), manual sw
 
 ## Notes
 
-History covers start-N through start-1; an in-plan repeat is allowed exactly N days later
-(ADR-006).
+One rule for history and in-plan (ADR-006, amended at checkpoint): a recipe may be cooked
+on day x only if x − (last cook date) ≥ N. History therefore covers start-N+1 through start-1.
+Add a boundary test: N=14, start 2026-12-15, recipe cooked 2026-12-01 (exactly 14 days before)
+→ allowed; cooked 2026-12-02 → blocked.
