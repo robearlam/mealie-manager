@@ -53,3 +53,27 @@
 - T002 (RUN-2026-11-30-T002-QA): Open `/setup` with no setup token is the specified behaviour (PRD F11 "first visit asks for a password", ADR-008 access rule), not a defect. A deployer exposing a fresh instance to an untrusted network should set the password first; T010's README should say so. Any setup token would need an ADR-008 amendment and is not in scope.
 - T002 (RUN-2026-11-30-T002-QA): Login throttling is not in the PRD or ADR-008, so its absence is not a defect against the spec. Argon2id with defaults limits guess rate. It is recorded as a non-blocking hardening follow-up, and any lockout design needs an ADR-008 amendment first.
 - T002 (RUN-2026-11-30-T002-QA): `https_only=False` (no `Secure` flag) is mandated by ADR-008 ("self-hosted behind optional TLS"). The cookie is `SameSite=Strict` and `HttpOnly`. A cookie-secure option would need an ADR-008 amendment; T010's README should recommend serving over TLS.
+
+## T003 Plan (RUN-2026-11-30-T003-PLAN)
+
+- T003 (RUN-2026-11-30-T003-PLAN): Connection results (success or failure) respond 200 and only invalid fields respond 422 — a failed connection is a result, not a malformed request.
+- T003 (RUN-2026-11-30-T003-PLAN): Both Mealie settings POSTs render in place (partial for HTMX, full page otherwise) and do not redirect — the acceptance tests read `mealie-status` from the POST response and `TestClient` follows redirects.
+- T003 (RUN-2026-11-30-T003-PLAN): `GET /settings` makes no Mealie call and never says "Connected" — the F01 test forbids a stale "Connected" and page loads stay offline-safe.
+- T003 (RUN-2026-11-30-T003-PLAN): A blank `api_key` means "use the stored key" when one is readable — key inputs always render empty, so otherwise changing only the URL would need the key retyped.
+- T003 (RUN-2026-11-30-T003-PLAN): `security.encrypt` and `decrypt` take `secret_key` as an explicit first argument — the coding standard bans module-level singletons.
+- T003 (RUN-2026-11-30-T003-PLAN): `mask` returns `••••` alone for keys of 4 characters or fewer — showing the last 4 of a short key would reveal it all.
+- T003 (RUN-2026-11-30-T003-PLAN): A Mealie version that cannot be parsed is accepted and only a parsed major below 2 is rejected — nightly builds report odd strings and ADR-005 rejects only major < 2.
+- T003 (RUN-2026-11-30-T003-PLAN): The version is shown as Mealie reports it, with no added `v` — real Mealie versions already start with `v`.
+- T003 (RUN-2026-11-30-T003-PLAN): Other Mealie failures show "Mealie returned an error (<status>)", and 403 is shown as the PRD's "(401)" rejection — the PRD is silent on other errors and gives one rejection string.
+- T003 (RUN-2026-11-30-T003-PLAN): Validation messages are "Enter the Mealie URL", "Enter a URL starting with http:// or https://" and "Enter the API key" — the PRD gives no wording.
+- T003 (RUN-2026-11-30-T003-PLAN): The stored base URL is trimmed, loses trailing slashes and keeps any path — supports a sub-path deployment and makes "https://x/" and "https://x" one setting.
+- T003 (RUN-2026-11-30-T003-PLAN): The contract conftest cleanup snapshots ids before each test and deletes only newly created recipes, meal plans and lists — it never touches pre-existing data.
+- T003 (RUN-2026-11-30-T003-PLAN): `test_fake_mealie.py` changes its unknown-endpoint path from `/api/recipes` to `/api/households/mealplans` — `/api/recipes` becomes a known endpoint.
+- T003 (RUN-2026-11-30-T003-PLAN): Add `cryptography` with `uv add` for Fernet — ADR-001 lists it and ADR-004 requires Fernet; HKDF stays the stdlib implementation.
+
+## T003 QA (RUN-2026-11-30-T003-QA)
+
+- T003 (RUN-2026-11-30-T003-QA): A blank `api_key` keeps reusing the stored key for whatever URL is submitted, including a changed host. Criterion 6 and the T003 plan decision exist so the user can change only the URL without retyping the key. The only actor is the authenticated single admin, and the POST is CSRF-checked (ADR-008). Tying reuse to the saved URL would need a PRD/plan change and is not a defect.
+- T003 (RUN-2026-11-30-T003-QA): The decision to accept an unparseable Mealie version stands. A false "Connected" would also need the bearer key accepted and an integer `total` from `/api/recipes`, and ADR-005 rejects only a parsed major below 2.
+- T003 (RUN-2026-11-30-T003-QA): `mask` keeps showing `••••` plus the last 4 for any secret longer than 4 characters, as the design standard requires. Real Mealie API tokens are long, so a 5-character key revealing 4 characters is accepted.
+- T003 (RUN-2026-11-30-T003-QA): Validation failures keep the 422 status (design standard). The HTMX forms must therefore be configured to swap 422 responses (htmx 2 does not swap 4xx by default). The fix belongs in `base.html`'s htmx config, not in changing the status to 200.
