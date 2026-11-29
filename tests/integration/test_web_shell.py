@@ -1,3 +1,5 @@
+import json
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -15,6 +17,18 @@ def test_base_template_has_nav(app: FastAPI) -> None:
     assert forms[0].attrs["action"] == "/logout"
     assert "Log out" in doc.text("nav-logout")
     assert "/static/htmx.min.js" in html
+
+
+def test_htmx_swaps_422_validation_responses(app: FastAPI) -> None:
+    html = app.state.templates.get_template("base.html").render()
+    metas = Page(html).named("meta", "htmx-config")
+    assert len(metas) == 1
+    config = json.loads(metas[0].get("content"))
+    rules = {rule["code"]: rule for rule in config["responseHandling"]}
+    assert rules["422"]["swap"] is True
+    # 422 must be matched before the generic 4xx rule.
+    codes = [rule["code"] for rule in config["responseHandling"]]
+    assert codes.index("422") < codes.index("[45]..")
 
 
 def test_htmx_is_served(client: TestClient) -> None:
