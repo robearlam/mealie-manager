@@ -7,8 +7,10 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session
 
 from mealie_manager.clock import Clock
-from mealie_manager.db.repositories import PlanRepository
+from mealie_manager.db.repositories import PlanRepository, SettingsRepository
+from mealie_manager.domain.ingredients import staple_set
 from mealie_manager.domain.models import MEAL_ORDER, PlanRequest
+from mealie_manager.domain.planner import plan_meals
 from mealie_manager.domain.slots import build_slots
 from mealie_manager.services.library import LibraryService
 
@@ -49,20 +51,24 @@ class PlanView:
 
 
 class PlanService:
-    """Create a draft plan with one empty slot per (day, meal)."""
+    """Create a draft plan with one slot per (day, meal), filled by the planner."""
 
     def __init__(self, session: Session, library: LibraryService, clock: Clock) -> None:
         self._session = session
         self._library = library
         self._clock = clock
         self._plans = PlanRepository(session)
+        self._settings = SettingsRepository(session)
 
     def create(self, request: PlanRequest) -> int:
         """Refresh the recipe cache, then store the plan and return its id (F03)."""
-        self._library.refresh()
+        recipes = self._library.refresh()
         seed = request.seed if request.seed is not None else secrets.randbits(32)
         chosen = set(request.meals)
         meals = [meal for meal in MEAL_ORDER if meal in chosen]
+        slots = build_slots(request.start, request.days, meals)
+        staples = staple_set(self._settings.get().staples)
+        outcome = plan_meals(recipes, slots, staples, seed)
         plan_id = self._plans.add(
             created_at=self._clock.now(),
             start=request.start,
@@ -71,7 +77,7 @@ class PlanService:
             meals=[meal.value for meal in meals],
             leftovers=request.leftovers.value,
             seed=seed,
-            slots=build_slots(request.start, request.days, meals),
+            slots=outcome.slots,
         )
         self._session.commit()
         return plan_id

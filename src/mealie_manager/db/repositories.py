@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from mealie_manager.db.models import AppSettings, Plan, PlanSlot, RecipeCache
 from mealie_manager.domain.models import MEAL_ORDER, PlanStatus, SaveStatus, SlotKind
-from mealie_manager.domain.slots import Slot
+from mealie_manager.domain.planner import PlannedSlot
 
 SETTINGS_ID = 1
 _MEAL_RANK = {meal.value: rank for rank, meal in enumerate(MEAL_ORDER)}
@@ -70,9 +70,9 @@ class PlanRepository:
         meals: list[str],
         leftovers: str,
         seed: int,
-        slots: Sequence[Slot],
+        slots: Sequence[PlannedSlot],
     ) -> int:
-        """Store a draft plan with one empty slot per entry of ``slots``; return its id."""
+        """Store a draft plan with one slot per entry of ``slots``; return its id."""
         plan = Plan(
             created_at=created_at,
             start_date=start,
@@ -88,12 +88,14 @@ class PlanRepository:
         self._session.add_all(
             PlanSlot(
                 plan_id=plan.id,
-                date=slot.date,
-                meal=slot.meal.value,
-                kind=SlotKind.EMPTY.value,
+                date=planned.slot.date,
+                meal=planned.slot.meal.value,
+                kind=(SlotKind.EMPTY if planned.recipe is None else SlotKind.RECIPE).value,
+                mealie_recipe_id=None if planned.recipe is None else planned.recipe.id,
+                recipe_name=None if planned.recipe is None else planned.recipe.name,
                 save_status=SaveStatus.PENDING.value,
             )
-            for slot in slots
+            for planned in slots
         )
         self._session.flush()
         return plan.id

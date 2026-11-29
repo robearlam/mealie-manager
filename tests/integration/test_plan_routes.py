@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from mealie_manager.db.models import Plan, PlanSlot, RecipeCache
+from mealie_manager.db.models import AppSettings, Plan, PlanSlot, RecipeCache
 from tests.acceptance.helpers import NO_RECIPE, Page, page, plan_id, post_plan, slots
 from tests.fakes.fake_mealie import FakeMealie
 
@@ -141,7 +141,10 @@ def test_valid_post_redirects_and_stores_the_plan(
     assert plan.created_at.replace(tzinfo=dt.UTC) == dt.datetime(2026, 11, 30, tzinfo=dt.UTC)
     stored = _rows(app, PlanSlot)
     assert len(stored) == 4
-    assert {row.kind for row in stored} == {"empty"}
+    assert sorted(row.kind for row in stored) == ["empty", "empty", "empty", "recipe"]
+    (cooked,) = [row for row in stored if row.kind == "recipe"]
+    assert cooked.recipe_name == "Soup"
+    assert cooked.mealie_recipe_id
 
 
 def test_plan_page_has_one_empty_slot_per_day_and_meal_in_order(
@@ -300,6 +303,43 @@ def test_unreachable_mealie_creates_no_plan(
 
 def test_unknown_plan_is_404(logged_in_client: TestClient) -> None:
     assert logged_in_client.get("/plans/999").status_code == 404
+
+
+def test_plan_page_shows_recipe_slots_and_empty_slots(
+    logged_in_client: TestClient, app: FastAPI, fake_mealie: FakeMealie
+) -> None:
+    ids = {fake_mealie.add_recipe(name, [name.lower()]).id for name in ("Soup", "Stew")}
+    doc = page(post_plan(logged_in_client, days=3, seed=1))
+    found = list(slots(doc).values())
+    cooked = [e for e in found if e.get("data-kind") == "recipe"]
+    empty = [e for e in found if e.get("data-kind") == "empty"]
+    assert len(cooked) == 2
+    assert {e.get("data-recipe-id") for e in cooked} == ids
+    assert {e.text for e in cooked} == {"Soup", "Stew"}
+    assert [e.text for e in empty] == [NO_RECIPE]
+    assert all("data-recipe-id" not in e.attrs for e in empty)
+    stored = {(row.kind, row.mealie_recipe_id, row.recipe_name) for row in _rows(app, PlanSlot)}
+    assert ("empty", None, None) in stored
+    assert {row[2] for row in stored if row[0] == "recipe"} == {"Soup", "Stew"}
+
+
+def _planned_names(response: Any) -> set[str]:
+    return {e.text for e in slots(page(response)).values() if e.get("data-kind") == "recipe"}
+
+
+def test_changed_staples_change_the_plan(
+    logged_in_client: TestClient, app: FastAPI, fake_mealie: FakeMealie
+) -> None:
+    fake_mealie.add_recipe("Plain", ["rice", "leek"])
+    fake_mealie.add_recipe("Plus", ["rice", "leek", "kale"])
+    fake_mealie.add_recipe("Odd", ["w1", "w2"])
+    assert _planned_names(post_plan(logged_in_client, days=2, seed=1)) == {"Plain", "Plus"}
+    with app.state.session_factory() as session:
+        row = session.get(AppSettings, 1)
+        assert row is not None
+        row.staples = ["w1", "W2 "]
+        session.commit()
+    assert _planned_names(post_plan(logged_in_client, days=2, seed=1)) == {"Plain", "Odd"}
 
 
 def test_plan_page_heading_names_range_and_people(logged_in_client: TestClient) -> None:

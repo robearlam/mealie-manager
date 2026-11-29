@@ -30,6 +30,12 @@ def ingredient_key(line: IngredientLine) -> str:
     return " ".join(stripped.split())
 
 
+def staple_set(names: Iterable[str]) -> frozenset[str]:
+    """Normalise staple names like ingredient keys: strip, lowercase, collapse spaces (F04)."""
+    normalised = (" ".join(name.lower().split()) for name in names)
+    return frozenset(name for name in normalised if name)
+
+
 def ingredient_keys(lines: Iterable[IngredientLine]) -> frozenset[str]:
     """Return the distinct non-empty keys of ``lines`` (F04)."""
     keys = (ingredient_key(line) for line in lines)
