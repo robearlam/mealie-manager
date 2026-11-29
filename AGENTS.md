@@ -1,0 +1,64 @@
+# AGENTS.md — Mealie Manager
+
+Self-hosted companion web app for a Mealie v2 instance. It builds meal plans from the Mealie
+library (fewest distinct ingredients, leftovers, hard no-repeat window), optionally finds real
+web recipes through an LLM's web-search tool (Mealie validates and imports them after user
+approval), and saves the plan and a shopping list back to Mealie. It never invents recipes.
+Single admin password, no user accounts, one Docker container, one SQLite file.
+
+Spec: `factory/prd.md`, `factory/intake.md`. Decisions: `factory/adr/` (binding).
+Standards: `factory/standards/` (coding, testing, design) — preloaded as skills.
+
+## Stack
+
+Python 3.12 · uv · FastAPI · Jinja2 + vendored HTMX 2 · SQLAlchemy 2 + Alembic (SQLite) ·
+httpx · `anthropic` / `openai` / `google-genai` · pytest + Playwright · ruff · mypy (strict).
+
+## Layout
+
+```
+src/mealie_manager/
+  main.py config.py clock.py security.py
+  domain/     pure logic: models, planner, variety, ingredients, domains, suggestions
+  clients/    mealie.py, llm/{base,anthropic,openai,gemini}.py
+  db/         models, session, repositories, migrations/ (Alembic)
+  services/   settings, auth, library, planning, suggestion, save
+  web/        deps.py, forms.py, routes/, templates/{pages,partials}/, static/
+tests/
+  fakes/      FakeMealie (httpx.MockTransport), FakeUrlFinder
+  unit/ integration/ acceptance/ browser/ contract/ smoke/
+Dockerfile  docker-compose.yml  pyproject.toml  uv.lock  alembic.ini
+```
+
+Imports point downward only: web → services → (domain, clients, db). `domain/` is pure.
+
+## Commands
+
+Always validate through the factory script:
+
+- `factory/validate lint` — ruff check + ruff format --check
+- `factory/validate typecheck` — mypy strict
+- `factory/validate test` — pytest (unit, integration, acceptance, browser; contract skips
+  without `MEALIE_TEST_URL`)
+- `factory/validate all` — everything, before finishing any task
+
+Setup: `uv sync --locked` then `uv run --locked playwright install chromium`.
+Focused tests: `uv run pytest tests/unit -k <name>`. Fix style: `uv run ruff format .`.
+New migration: `uv run alembic revision --autogenerate -m "<what>"`.
+
+## Conventions
+
+- Acceptance tests live in `tests/acceptance/test_fNN_*.py`, one test per PRD example. Pending
+  ones carry `@pytest.mark.skip(reason="pending: FNN ...")`; the delivering task removes the
+  marker and nothing else. Never use xfail for pending work.
+- No real network, clock or randomness in tests: use `FakeMealie`, `FakeUrlFinder`,
+  `FixedClock`, explicit `seed`.
+- User-facing messages use the PRD's exact wording; tests assert them.
+- Mealie is reached only via `clients/mealie.py`; LLMs only via `RecipeUrlFinder`. The app
+  never fetches web pages itself and never stores LLM text other than URLs.
+- Secrets: encrypted with keys derived from `MEALIE_MANAGER_SECRET_KEY`; never log or render
+  them (show `••••` + last 4).
+- Schema changes only through new Alembic revisions.
+- Tests read HTML via `data-testid` attributes listed in the design standard.
+- Add dependencies with `uv add`; commit `uv.lock`.
+- Edit files with the editor tools, not shell redirection.

@@ -1,0 +1,42 @@
+# factory/stack.toml — Mealie Manager (Python 3.12, uv, FastAPI). See factory/adr/ADR-001
+# and ADR-003. Dependency install (CI and dev): `uv sync --locked` then
+# `uv run --locked playwright install --with-deps chromium`.
+
+[validate]
+lint = "uv run --locked ruff check . && uv run --locked ruff format --check ."
+typecheck = "uv run --locked mypy"
+test = "uv run --locked pytest"     # unit, integration, acceptance (pending = skipped), browser
+
+[environment]
+commands = ["uv"]
+env_vars = []                       # tests set MEALIE_MANAGER_SECRET_KEY themselves
+
+[permissions]
+allow = [
+  "Bash(uv sync*)",
+  "Bash(uv lock*)",
+  "Bash(uv add *)",
+  "Bash(uv remove *)",
+  "Bash(uv tree*)",
+  "Bash(uv python install 3.12*)",
+  "Bash(uv run pytest*)",
+  "Bash(uv run --locked pytest*)",
+  "Bash(uv run ruff *)",
+  "Bash(uv run --locked ruff *)",
+  "Bash(uv run mypy*)",
+  "Bash(uv run --locked mypy*)",
+  "Bash(uv run alembic *)",
+  "Bash(uv run --locked alembic *)",
+  "Bash(uv run playwright install*)",
+  "Bash(uv run --locked playwright install*)",
+]
+
+[[selftest]]
+check = "lint"
+path = "src/mealie_manager/factory_selftest_lint.py"
+content = "import os\n"
+
+[[selftest]]
+check = "test"
+path = "tests/test_factory_selftest.py"
+content = "def test_planted_failure() -> None:\n    assert 1 == 2\n"

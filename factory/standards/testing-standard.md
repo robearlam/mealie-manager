@@ -1,0 +1,92 @@
+---
+name: testing-standard
+description: Test levels, fakes, fixtures and the pending-acceptance-test rules for Mealie Manager (pytest + Playwright); use whenever writing, enabling or reviewing tests.
+---
+
+# Testing standard — Mealie Manager
+
+Binding decision: `factory/adr/ADR-003-testing-strategy.md`.
+
+## Command
+
+`factory/validate test` runs `uv run --locked pytest` over `tests/`: unit, integration,
+acceptance and browser tests; contract tests skip unless `MEALIE_TEST_URL` is set; smoke tests
+are deselected. For a focused run: `uv run pytest tests/unit/test_planner.py -k leftovers`.
+
+## Levels and where tests go
+
+| Level | Path | Rule |
+|---|---|---|
+| unit | `tests/unit/` | pure functions in `domain/`, `security.py`, `web/forms.py`. No DB, no HTTP, no app. Each < 50 ms. |
+| integration | `tests/integration/` | one service or route group with a real temp SQLite, `FakeMealie`, `FakeUrlFinder`. LLM adapters with `respx`. Migrations test. |
+| acceptance | `tests/acceptance/test_fNN_<slug>.py` | PRD examples, driven through HTTP routes only. |
+| browser | `tests/browser/` | `@pytest.mark.browser`; Playwright `page` fixture against `live_server`. Only the critical flows: first-run setup + login, generate and save a plan, approve/deny a suggestion. |
+| contract | `tests/contract/` | `@pytest.mark.contract`; `MealieClient` against real pinned Mealie. |
+| smoke | `tests/smoke/` | `@pytest.mark.smoke`; real LLM providers, run by hand. |
+
+## What "tested" means
+
+A change is tested when:
+- every new domain function has unit tests covering its PRD examples and edge cases
+  (empty input, boundaries such as `days=1`, `days=14`, `no_repeat_days=0`, `=365`);
+- every new route has an integration test for success, validation failure (422 with the exact
+  message) and the unauthenticated redirect;
+- every new `MealieClient` method is implemented in `FakeMealie` and has a contract test;
+- the acceptance tests for the delivered behaviour are enabled and pass;
+- `factory/validate all` passes.
+
+## Fixtures (`tests/conftest.py`)
+
+- `secret_key` (autouse): sets `MEALIE_MANAGER_SECRET_KEY` to a fixed 32+ char test value.
+- `fake_mealie`: fresh `FakeMealie` with helpers `add_recipe(name, ingredients, servings=None,
+  org_url=None)`, `add_mealplan(date, recipe=..., title=...)`, `pages[url] = ScrapeResult(...)`.
+- `fake_finder`: `FakeUrlFinder(urls=[...], reply_text=None)`; records calls.
+- `clock`: `FixedClock(date(2026, 11, 30))` unless a test overrides it.
+- `app`: `create_app(settings, overrides=...)` on `tmp_path` data dir, wired to the fakes.
+- `client`: `TestClient(app)`; `logged_in_client`: setup + login done through the routes,
+  Mealie connection saved against `fake_mealie`.
+- `live_server` (browser): uvicorn in a thread on a free port with the same overrides.
+- HTML assertions: `bs4.BeautifulSoup(resp.text, "html.parser")` and `data-testid` selectors.
+  Never assert on CSS classes or layout.
+
+## Pending acceptance tests
+
+- Acceptance tests are written from the PRD before the code and committed **skipped** with
+  pytest's own marker, exactly this form:
+  ```python
+  @pytest.mark.skip(reason="pending: F06 web suggestions")
+  def test_f06_unparseable_url_is_dropped(logged_in_client, fake_mealie, fake_finder):
+      """PRD F06: the mocked LLM returns https://example.com/about ... → dropped."""
+  ```
+- Reason always starts with `pending: FNN`. One test per PRD example; the docstring quotes it.
+- To turn a test on, the delivering task deletes the `@pytest.mark.skip` line. It must not
+  weaken the assertions. If the PRD example is genuinely wrong, record it in the task and ask;
+  don't edit silently.
+- Never use `xfail`, `skipif`, `pytest.skip()` inside the body, or commented-out tests for
+  pending work. `xfail_strict = true` and `-rs` make misuse visible.
+- A pending test must still import and collect cleanly: it may reference fixtures and app
+  routes, and must not import modules that don't exist yet at module level (import inside the
+  test body if needed).
+
+## Determinism rules
+
+- No real network: Mealie only through `FakeMealie` (except contract), LLM only through
+  `FakeUrlFinder` or `respx` (except smoke). An unexpected request in `FakeMealie` raises.
+- No real clock or randomness: inject `FixedClock`; pass `seed` to the planner and the plan
+  form. Tie cases assert the set of allowed outcomes, or a specific outcome for a fixed seed.
+- Each test gets its own `tmp_path` database. No test depends on another's order.
+
+## Contract tests
+
+- `tests/contract/conftest.py` skips the module when `MEALIE_TEST_URL` is unset; if
+  `MEALIE_TEST_REQUIRED=1` it fails instead. It logs in as Mealie's default admin, creates an
+  API token, and cleans up created recipes, mealplans and lists after each test.
+- Scrape tests use the fixture page server (`tests/contract/pages/*.html`) at
+  `MEALIE_TEST_FIXTURE_BASE_URL`.
+- When a contract test shows Mealie behaves differently from `FakeMealie`, fix the fake in the
+  same change.
+
+## Performance test
+
+`tests/integration/test_planner_performance.py` builds a synthetic 500-recipe library and asserts
+a 7-day, 3-meal plan completes in under 10 s (wall clock, generous margin; no web search).
