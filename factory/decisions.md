@@ -77,3 +77,25 @@
 - T003 (RUN-2026-11-30-T003-QA): The decision to accept an unparseable Mealie version stands. A false "Connected" would also need the bearer key accepted and an integer `total` from `/api/recipes`, and ADR-005 rejects only a parsed major below 2.
 - T003 (RUN-2026-11-30-T003-QA): `mask` keeps showing `••••` plus the last 4 for any secret longer than 4 characters, as the design standard requires. Real Mealie API tokens are long, so a 5-character key revealing 4 characters is accepted.
 - T003 (RUN-2026-11-30-T003-QA): Validation failures keep the 422 status (design standard). The HTMX forms must therefore be configured to swap 422 responses (htmx 2 does not swap 4xx by default). The fix belongs in `base.html`'s htmx config, not in changing the status to 200.
+
+## T004 Plan (RUN-2026-11-30-T004-PLAN)
+
+- T004 (RUN-2026-11-30-T004-PLAN): Mealie failure during `POST /plans` responds 200 and re-renders the form with `plan-status`, creating no plan — matches T003's rule that a failed connection is a result, not a malformed request.
+- T004 (RUN-2026-11-30-T004-PLAN): Messages the PRD does not give are `Must be between 1 and 14`, `Must be between 1 and 12`, `Enter a valid date`, `Next day's lunch needs lunch selected`, `Choose where leftovers go`, `Connect Mealie in Settings first` — follows the PRD's `Must be between 0 and 365` style.
+- T004 (RUN-2026-11-30-T004-PLAN): A past start date is allowed — the PRD only sets a default.
+- T004 (RUN-2026-11-30-T004-PLAN): `GET /` never returns 422 and falls back to defaults on bad query values — it is an HTMX re-render, not a submission.
+- T004 (RUN-2026-11-30-T004-PLAN): Defaults on `GET /` apply only when the query has neither `meals` nor `start`, so unchecking every meal stays unchecked on re-render.
+- T004 (RUN-2026-11-30-T004-PLAN): A stored key that cannot be decrypted counts as "not connected" for plan creation — the settings page already shows the unreadable-key message.
+- T004 (RUN-2026-11-30-T004-PLAN): The plan form submits normally, and only the dependent-radio re-render uses HTMX — success is a redirect to another page.
+- T004 (RUN-2026-11-30-T004-PLAN): The plan grid is one `<table>` styled as stacked cards on mobile — avoids duplicate `data-testid`s from separate desktop and mobile markup.
+- T004 (RUN-2026-11-30-T004-PLAN): The client returns raw `IngredientLine`s and `domain/ingredients.py` computes keys in the library service — keeps the client JSON-only and the domain pure.
+- T004 (RUN-2026-11-30-T004-PLAN): Ingredient text fallback order is `note`, `display`, `originalText`, with parenthetical text and a leading "of" removed — Mealie puts unparsed text in `note`.
+- T004 (RUN-2026-11-30-T004-PLAN): `Slot` and `build_slots` live in `domain/slots.py` — `planner.py` belongs to T005.
+- T004 (RUN-2026-11-30-T004-PLAN): `LibraryService.refresh` returns the cache as `Recipe` objects — T005 reads them and the service tests use them.
+- T004 (RUN-2026-11-30-T004-PLAN): `FakeMealie.add_recipe` gains an optional `foods` keyword to exercise parsed food names — the documented signature is unchanged.
+- T004 (RUN-2026-11-30-T004-PLAN): The seed is drawn in `PlanService.create` with `secrets.randbits(32)` and an explicit form seed is stored as given — ADR-006.
+
+## T004 QA (RUN-2026-11-30-T004-QA)
+
+- T004 (RUN-2026-11-30-T004-QA): The correctness-pass note that a Mealie refresh failure returns 200 while validation errors return 422 is not a defect. The recorded Plan decision stands: a failed Mealie connection is a result, not a malformed request, and the form is re-rendered with `plan-status`.
+- T004 (RUN-2026-11-30-T004-QA): One malformed recipe raising `MealieApiError(200)` and aborting the refresh matches the plan's design, so it is non-blocking. Per-recipe tolerance is a follow-up, not a reason to send the task back.
