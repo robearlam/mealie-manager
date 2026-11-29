@@ -55,7 +55,7 @@ title = "F11 Admin password: first-run setup, login errors, guarded routes, logo
 task = "T002"
 path = "tests/acceptance/test_f11_admin_password.py"
 milestone = "M1"
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-008"
