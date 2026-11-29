@@ -1,0 +1,101 @@
+# factory/backlog/acceptance.toml — the PRD's acceptance tests. One entry per test file
+# (one file per PRD feature); each file holds one test per PRD example.
+
+[[test]]
+id = "AT-001"
+title = "F01 Mealie connection: test shows version and recipe count; bad key and unreachable URL are reported"
+task = "T003"
+path = "tests/acceptance/test_f01_mealie_connection.py"
+milestone = "M1"
+enabled = false
+
+[[test]]
+id = "AT-002"
+title = "F03 Plan configuration: slots for days and meals, validation, default start, disabled leftover option"
+task = "T004"
+path = "tests/acceptance/test_f03_plan_configuration.py"
+milestone = "M1"
+enabled = false
+
+[[test]]
+id = "AT-003"
+title = "F04 Shared ingredients: plans minimise distinct ingredients, staples ignored, seeded ties"
+task = "T005"
+path = "tests/acceptance/test_f04_shared_ingredients.py"
+milestone = "M1"
+enabled = false
+
+[[test]]
+id = "AT-004"
+title = "F05 Leftovers: next-day-lunch, same-meal, dropped surplus, none, servings notes"
+task = "T007"
+path = "tests/acceptance/test_f05_leftovers.py"
+milestone = "M1"
+enabled = false
+
+[[test]]
+id = "AT-005"
+title = "F09 Never invent recipes: every planned and saved recipe is a Mealie recipe"
+task = "T009"
+path = "tests/acceptance/test_f09_never_invent.py"
+milestone = "M1"
+enabled = false
+
+[[test]]
+id = "AT-006"
+title = "F10 Save plan: entries, shopping list, leftover notes, partial failure report"
+task = "T009"
+path = "tests/acceptance/test_f10_save_plan.py"
+milestone = "M1"
+enabled = false
+
+[[test]]
+id = "AT-007"
+title = "F11 Admin password: first-run setup, login errors, guarded routes, logout"
+task = "T002"
+path = "tests/acceptance/test_f11_admin_password.py"
+milestone = "M1"
+enabled = false
+
+[[test]]
+id = "AT-008"
+title = "F12 Variety: no-repeat window from Mealie history, in-plan spacing, empty slots, bounds"
+task = "T006"
+path = "tests/acceptance/test_f12_variety.py"
+milestone = "M1"
+enabled = false
+
+[[test]]
+id = "AT-009"
+title = "F02 LLM providers: test keys, model override, active provider, AI-disabled notice"
+path = "tests/acceptance/test_f02_llm_providers.py"
+milestone = "M2"
+enabled = false
+
+[[test]]
+id = "AT-010"
+title = "F06 Web suggestions: valid URLs queued, bad and denied URLs dropped, empty slots offered"
+path = "tests/acceptance/test_f06_web_suggestions.py"
+milestone = "M2"
+enabled = false
+
+[[test]]
+id = "AT-011"
+title = "F07 Import approval: queue writes nothing, approve imports, deny is remembered"
+path = "tests/acceptance/test_f07_import_approval.py"
+milestone = "M2"
+enabled = false
+
+[[test]]
+id = "AT-012"
+title = "F08 Site lists: deny drops before fetch, allow imports immediately, lists are exclusive"
+path = "tests/acceptance/test_f08_site_lists.py"
+milestone = "M2"
+enabled = false
+
+[[test]]
+id = "AT-013"
+title = "F09 Never invent recipes (web): only fetched URLs are imported, LLM text is discarded"
+path = "tests/acceptance/test_f09_never_invent_web.py"
+milestone = "M2"
+enabled = false
