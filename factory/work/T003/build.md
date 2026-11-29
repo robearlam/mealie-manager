@@ -11,7 +11,9 @@ Fix pass for the one blocking QA issue: the Mealie settings form submits via HTM
 
 The original nine plan slices (done in the first pass) are unchanged: `security.py` encryption and masking, `MealieClient.about`/`recipe_count`, `FakeMealie` `GET /api/recipes`, `MealieSettingsService`, `MealieForm`, the `/settings` routes and templates, and the contract harness.
 
-## Files Changed (this pass)
+## Files Changed
+
+This pass:
 
 - `src/mealie_manager/web/templates/base.html`
 - `tests/integration/test_web_shell.py`
