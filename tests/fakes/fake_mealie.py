@@ -1,0 +1,148 @@
+"""In-memory fake of the Mealie v2 API behind an ``httpx.MockTransport``.
+
+T001 registers only ``GET /api/app/about``. The task that adds a ``MealieClient`` method adds the
+matching handler here, together with its contract test.
+"""
+
+import datetime as dt
+import json
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+import httpx
+
+
+class UnexpectedRequestError(AssertionError):
+    """The app made a request the fake does not know about."""
+
+
+@dataclass
+class FakeRecipe:
+    id: str
+    slug: str
+    name: str
+    ingredients: list[str]
+    servings: int | None = None
+    org_url: str | None = None
+    date_updated: str = "2026-01-01T00:00:00Z"
+
+
+@dataclass
+class FakeMealplan:
+    id: str
+    date: dt.date
+    entry_type: str
+    title: str | None = None
+    recipe_id: str | None = None
+
+
+@dataclass
+class FakeShoppingList:
+    id: str
+    name: str
+    recipe_ids: list[str] = field(default_factory=list)
+
+
+@dataclass
+class ScrapeResult:
+    name: str
+    ingredients: list[str]
+    servings: int | None
+    url: str
+
+
+Handler = Callable[[httpx.Request], httpx.Response]
+
+
+def slugify(name: str) -> str:
+    return "-".join("".join(c if c.isalnum() else " " for c in name.lower()).split())
+
+
+class FakeMealie:
+    def __init__(
+        self,
+        base_url: str = "https://mealie.example.com",
+        api_key: str = "test-api-key",
+        version: str = "v2.8.0",
+    ) -> None:
+        self.base_url = base_url
+        self.api_key = api_key
+        self.version = version
+        self.recipes: list[FakeRecipe] = []
+        self.mealplans: list[FakeMealplan] = []
+        self.shopping_lists: list[FakeShoppingList] = []
+        self.requests: list[httpx.Request] = []
+        self.writes: list[httpx.Request] = []
+        self.pages: dict[str, ScrapeResult] = {}
+        self._failing_mealplans: set[tuple[dt.date, str]] = set()
+        self._counter = 0
+        self.transport = httpx.MockTransport(self.handle)
+        self._routes: dict[tuple[str, str], Handler] = {
+            ("GET", "/api/app/about"): self._about,
+        }
+
+    # -- state helpers ---------------------------------------------------------------------
+
+    def _next_id(self, prefix: str) -> str:
+        self._counter += 1
+        return f"{prefix}-{self._counter:08d}-0000-4000-8000-000000000000"
+
+    def add_recipe(
+        self,
+        name: str,
+        ingredients: list[str],
+        servings: int | None = None,
+        org_url: str | None = None,
+    ) -> FakeRecipe:
+        recipe = FakeRecipe(
+            id=self._next_id("rcp"),
+            slug=slugify(name),
+            name=name,
+            ingredients=list(ingredients),
+            servings=servings,
+            org_url=org_url,
+        )
+        self.recipes.append(recipe)
+        return recipe
+
+    def add_mealplan(
+        self,
+        day: dt.date,
+        recipe: FakeRecipe | None = None,
+        title: str | None = None,
+        entry_type: str = "dinner",
+    ) -> FakeMealplan:
+        entry = FakeMealplan(
+            id=self._next_id("mpl"),
+            date=day,
+            entry_type=entry_type,
+            title=title,
+            recipe_id=recipe.id if recipe is not None else None,
+        )
+        self.mealplans.append(entry)
+        return entry
+
+    def fail_mealplan_on(self, day: dt.date, meal: str) -> None:
+        """Make the create call for this entry return 500 (used by the mealplan handler)."""
+        self._failing_mealplans.add((day, meal))
+
+    def should_fail_mealplan(self, day: dt.date, meal: str) -> bool:
+        return (day, meal) in self._failing_mealplans
+
+    # -- transport -------------------------------------------------------------------------
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        if request.url.host != httpx.URL(self.base_url).host:
+            raise httpx.ConnectError(f"cannot reach {request.url.host}", request=request)
+        self.requests.append(request)
+        if request.method != "GET" and not request.url.path.endswith("test-scrape-url"):
+            self.writes.append(request)
+        if request.headers.get("Authorization") != f"Bearer {self.api_key}":
+            return httpx.Response(401, json={"detail": "Unauthorized"})
+        handler = self._routes.get((request.method, request.url.path))
+        if handler is None:
+            raise UnexpectedRequestError(f"unexpected request: {request.method} {request.url}")
+        return handler(request)
+
+    def _about(self, request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=json.dumps({"version": self.version}))

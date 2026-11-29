@@ -1,10 +1,11 @@
 from fastapi.testclient import TestClient
 
-from mealie_manager.main import create_app
 
-
-def test_health_returns_ok() -> None:
-    client = TestClient(create_app())
-    response = client.get("/health")
+def test_healthz_returns_ok(client: TestClient) -> None:
+    response = client.get("/healthz")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_old_health_route_is_gone(client: TestClient) -> None:
+    assert client.get("/health").status_code == 404

@@ -1,0 +1,83 @@
+"""ORM tables (ADR-004). Enum-valued columns are plain strings validated by services."""
+
+import datetime as dt
+
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+    text,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from mealie_manager.db.base import Base
+
+DEFAULT_STAPLES_JSON = '["salt","pepper","black pepper","olive oil","vegetable oil","water"]'
+
+
+class AppSettings(Base):
+    """The single settings row (``id = 1``)."""
+
+    __tablename__ = "app_settings"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_app_settings_single_row"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    admin_password_hash: Mapped[str | None] = mapped_column(String, nullable=True)
+    password_version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
+    mealie_base_url: Mapped[str | None] = mapped_column(String, nullable=True)
+    mealie_api_key_enc: Mapped[str | None] = mapped_column(String, nullable=True)
+    active_provider: Mapped[str | None] = mapped_column(String, nullable=True)
+    no_repeat_days: Mapped[int] = mapped_column(Integer, nullable=False, server_default="14")
+    suggestion_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="3")
+    staples: Mapped[list[str]] = mapped_column(
+        JSON, nullable=False, server_default=text(f"'{DEFAULT_STAPLES_JSON}'")
+    )
+
+
+class Plan(Base):
+    __tablename__ = "plans"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    start_date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+    days: Mapped[int] = mapped_column(Integer, nullable=False)
+    people: Mapped[int] = mapped_column(Integer, nullable=False)
+    meals: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+    leftovers: Mapped[str] = mapped_column(String, nullable=False)
+    seed: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String, nullable=False, server_default="draft")
+
+
+class PlanSlot(Base):
+    __tablename__ = "plan_slots"
+    __table_args__ = (UniqueConstraint("plan_id", "date", "meal", name="uq_plan_slots_day_meal"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("plans.id", ondelete="CASCADE"), nullable=False)
+    date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+    meal: Mapped[str] = mapped_column(String, nullable=False)
+    kind: Mapped[str] = mapped_column(String, nullable=False)
+    mealie_recipe_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    recipe_name: Mapped[str | None] = mapped_column(String, nullable=True)
+    leftover_of_slot_id: Mapped[int | None] = mapped_column(
+        ForeignKey("plan_slots.id", ondelete="SET NULL"), nullable=True
+    )
+    save_status: Mapped[str] = mapped_column(String, nullable=False, server_default="pending")
+    save_error: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class RecipeCache(Base):
+    __tablename__ = "recipe_cache"
+
+    mealie_id: Mapped[str] = mapped_column(String, primary_key=True)
+    slug: Mapped[str] = mapped_column(String, nullable=False)
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    servings: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    org_url: Mapped[str | None] = mapped_column(String, nullable=True)
+    date_updated: Mapped[str | None] = mapped_column(String, nullable=True)
+    ingredient_keys: Mapped[list[str]] = mapped_column(JSON, nullable=False)
