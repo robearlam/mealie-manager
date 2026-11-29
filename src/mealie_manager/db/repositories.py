@@ -28,6 +28,14 @@ class SettingsRepository:
         )
         return bool(result.rowcount)  # type: ignore[attr-defined]  # CursorResult has rowcount
 
+    def set_mealie_connection(self, base_url: str, api_key_enc: str) -> None:
+        """Store the Mealie base URL and the encrypted API key."""
+        self._session.execute(
+            update(AppSettings)
+            .where(AppSettings.id == SETTINGS_ID)
+            .values(mealie_base_url=base_url, mealie_api_key_enc=api_key_enc)
+        )
+
     def replace_password_hash(self, password_hash: str) -> None:
         """Set a new hash and bump the version so older sessions stop working."""
         self._session.execute(

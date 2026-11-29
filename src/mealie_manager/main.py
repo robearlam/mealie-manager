@@ -16,6 +16,7 @@ from mealie_manager.security import session_secret
 from mealie_manager.web.csrf import csrf_middleware
 from mealie_manager.web.deps import LoginRedirect, require_login
 from mealie_manager.web.routes import auth, health, pages
+from mealie_manager.web.routes import settings as settings_routes
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 DB_FILENAME = "mealie-manager.db"
@@ -24,7 +25,7 @@ SESSION_MAX_AGE = 30 * 24 * 3600
 # Public routers need no session. Every other router goes in GUARDED_ROUTERS, which are
 # included with ``require_login`` so a new router is guarded by default.
 PUBLIC_ROUTERS: list[APIRouter] = [health.router, auth.router]
-GUARDED_ROUTERS: list[APIRouter] = [pages.router]
+GUARDED_ROUTERS: list[APIRouter] = [pages.router, settings_routes.router]
 
 
 def _login_redirect(request: Request, exc: Exception) -> Response:

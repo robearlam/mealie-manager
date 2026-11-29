@@ -7,7 +7,7 @@ title = "F01 Mealie connection: test shows version and recipe count; bad key and
 task = "T003"
 path = "tests/acceptance/test_f01_mealie_connection.py"
 milestone = "M1"
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-002"

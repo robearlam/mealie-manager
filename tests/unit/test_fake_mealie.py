@@ -79,8 +79,17 @@ def test_wrong_api_key_gives_401() -> None:
     assert len(fake.requests) == 1
 
 
+def test_recipe_listing_returns_pagination_envelope() -> None:
+    fake = FakeMealie()
+    for index in range(3):
+        fake.add_recipe(f"Dish {index}", ["x"])
+    body = _client(fake).get("/api/recipes", params={"page": 2, "perPage": 2}).json()
+    assert (body["page"], body["per_page"], body["total"], body["total_pages"]) == (2, 2, 3, 2)
+    assert [item["name"] for item in body["items"]] == ["Dish 2"]
+
+
 def test_unknown_endpoint_raises_unexpected_request() -> None:
     fake = FakeMealie()
     with pytest.raises(UnexpectedRequestError):
-        _client(fake).get("/api/recipes")
+        _client(fake).get("/api/households/mealplans")
     assert issubclass(UnexpectedRequestError, AssertionError)

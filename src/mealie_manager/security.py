@@ -1,12 +1,16 @@
 """Password hashing, key derivation and the same-origin check (ADR-004, ADR-008)."""
 
+import base64
 import hashlib
 import hmac
 from urllib.parse import urlsplit
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
+from cryptography.fernet import Fernet, InvalidToken
 
+MASK_BULLETS = "••••"
+MASK_VISIBLE = 4
 FERNET_INFO = "mealie-manager/fernet"
 SESSION_INFO = "mealie-manager/session"
 
@@ -43,6 +47,34 @@ def derive_key(secret_key: str, info: str, length: int = 32) -> bytes:
 def session_secret(secret_key: str) -> str:
     """Return the signing secret for the session cookie."""
     return derive_key(secret_key, SESSION_INFO).hex()
+
+
+class SecretUnreadableError(Exception):
+    """A stored secret cannot be decrypted (the secret key changed or the token is corrupt)."""
+
+
+def _fernet(secret_key: str) -> Fernet:
+    return Fernet(base64.urlsafe_b64encode(derive_key(secret_key, FERNET_INFO)))
+
+
+def encrypt(secret_key: str, plaintext: str) -> str:
+    """Encrypt a secret for storage with a key derived from the secret key (ADR-004)."""
+    return _fernet(secret_key).encrypt(plaintext.encode()).decode()
+
+
+def decrypt(secret_key: str, token: str) -> str:
+    """Decrypt a stored token; raise SecretUnreadableError when it cannot be read."""
+    try:
+        return _fernet(secret_key).decrypt(token.encode()).decode()
+    except (InvalidToken, ValueError) as exc:
+        raise SecretUnreadableError from exc
+
+
+def mask(plaintext: str) -> str:
+    """Show a secret as bullets plus its last 4 characters; short secrets show bullets only."""
+    if len(plaintext) <= MASK_VISIBLE:
+        return MASK_BULLETS
+    return MASK_BULLETS + plaintext[-MASK_VISIBLE:]
 
 
 def _host_of(url: str) -> str | None:
