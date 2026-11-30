@@ -9,11 +9,13 @@ from pydantic import ValidationError
 
 from mealie_manager.clients.mealie import MealieError
 from mealie_manager.domain.models import MEAL_ORDER, LeftoverMode, Meal, PlanStatus
-from mealie_manager.services.planning import PlanView
+from mealie_manager.services.plan_editing import SlotOptions, SwapResult
+from mealie_manager.services.planning import PlanService, PlanView
 from mealie_manager.services.save import SaveOutcome
-from mealie_manager.web.deps import PlanServiceDep, SaveServiceDep, get_clock
+from mealie_manager.web.deps import PlanEditServiceDep, PlanServiceDep, SaveServiceDep, get_clock
 from mealie_manager.web.forms import (
     DAYS_RANGE_BOUNDS,
+    MAX_SEED,
     PEOPLE_RANGE_BOUNDS,
     PlanForm,
     field_errors,
@@ -22,6 +24,7 @@ from mealie_manager.web.messages import (
     ALREADY_SAVED_WARNING,
     MEALIE_NOT_CONNECTED,
     NO_RECIPE_SLOT,
+    NO_SWAP_OPTIONS,
     SAVE_LIST_CREATED,
     SAVE_LIST_FAILED,
     SAVE_NOTHING_TO_DO,
@@ -29,6 +32,7 @@ from mealie_manager.web.messages import (
     SAVE_RESULT_SAVED,
     SAVE_SUMMARY,
     SAVE_SUMMARY_FAILED,
+    SWAP_NOT_ALLOWED,
 )
 from mealie_manager.web.rendering import render
 
@@ -165,19 +169,123 @@ def _summary(outcome: SaveOutcome) -> str:
 
 
 def _render_plan(
-    request: Request, plan: PlanView, *, warning: bool, status: str | None = None
+    request: Request,
+    plan: PlanView,
+    *,
+    warning: bool,
+    status: str | None = None,
+    edit_status: str | None = None,
+    options: SlotOptions | None = None,
+    status_code: int = 200,
 ) -> HTMLResponse:
     template = "partials/plan_grid.html" if request.headers.get("hx-request") == "true" else None
     return render(
         request,
         template or "pages/plan.html",
+        status_code=status_code,
         plan=plan,
         no_recipe_text=NO_RECIPE_SLOT,
+        no_options_text=NO_SWAP_OPTIONS,
         save_warning=ALREADY_SAVED_WARNING if warning else None,
         save_status=status,
+        edit_status=edit_status,
+        options=options,
         saved_text=SAVE_RESULT_SAVED,
         failed_text=SAVE_RESULT_FAILED,
     )
+
+
+def _edited(
+    request: Request,
+    plans: PlanService,
+    plan_id: int,
+    *,
+    edit_status: str | None = None,
+    options: SlotOptions | None = None,
+    status_code: int = 200,
+) -> HTMLResponse:
+    """Render the plan section after an edit; the save warning follows the stored status."""
+    plan = plans.get(plan_id)
+    if plan is None:
+        raise HTTPException(status_code=404, detail="Plan not found")
+    return _render_plan(
+        request,
+        plan,
+        warning=plan.status != PlanStatus.DRAFT.value,
+        edit_status=edit_status,
+        options=options,
+        status_code=status_code,
+    )
+
+
+@router.get("/plans/{plan_id}/slots/{slot_id}/options")
+def slot_options(
+    request: Request, plan_id: int, slot_id: int, plans: PlanServiceDep, editor: PlanEditServiceDep
+) -> HTMLResponse:
+    """Open the list of recipes the variety rule allows in one slot (F10)."""
+    try:
+        options = editor.options(plan_id, slot_id)
+    except MealieError as exc:
+        return _edited(request, plans, plan_id, edit_status=exc.user_message)
+    if options is None:
+        raise HTTPException(status_code=404, detail="Slot not found")
+    return _edited(request, plans, plan_id, options=options)
+
+
+@router.post("/plans/{plan_id}/slots/{slot_id}/swap")
+def swap_slot(
+    request: Request,
+    plan_id: int,
+    slot_id: int,
+    plans: PlanServiceDep,
+    editor: PlanEditServiceDep,
+    recipe_id: Annotated[str, Form()] = "",
+) -> HTMLResponse:
+    """Swap one slot for another allowed library recipe (F10)."""
+    try:
+        result = editor.swap(plan_id, slot_id, recipe_id.strip())
+    except MealieError as exc:
+        return _edited(request, plans, plan_id, edit_status=exc.user_message)
+    if result is SwapResult.NOT_FOUND:
+        raise HTTPException(status_code=404, detail="Slot not found")
+    if result is SwapResult.NOT_ALLOWED:
+        return _edited(request, plans, plan_id, edit_status=SWAP_NOT_ALLOWED, status_code=422)
+    return _edited(request, plans, plan_id)
+
+
+@router.post("/plans/{plan_id}/slots/{slot_id}/clear")
+def clear_slot(
+    request: Request, plan_id: int, slot_id: int, plans: PlanServiceDep, editor: PlanEditServiceDep
+) -> HTMLResponse:
+    """Leave one slot empty (F10)."""
+    if not editor.clear(plan_id, slot_id):
+        raise HTTPException(status_code=404, detail="Slot not found")
+    return _edited(request, plans, plan_id)
+
+
+@router.post("/plans/{plan_id}/regenerate")
+def regenerate_plan(
+    request: Request,
+    plan_id: int,
+    plans: PlanServiceDep,
+    seed: Annotated[str, Form()] = "",
+) -> HTMLResponse:
+    """Replace all slots with a new planner result under a new seed (F10)."""
+    try:
+        found = plans.regenerate(plan_id, _seed_or_none(seed))
+    except MealieError as exc:
+        return _edited(request, plans, plan_id, edit_status=exc.user_message)
+    if not found:
+        raise HTTPException(status_code=404, detail="Plan not found")
+    return _edited(request, plans, plan_id)
+
+
+def _seed_or_none(raw: str) -> int | None:
+    try:
+        number = int(raw.strip())
+    except ValueError:
+        return None
+    return number if 0 <= number < MAX_SEED else None
 
 
 @router.post("/plans/{plan_id}/save")

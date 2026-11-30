@@ -11,6 +11,7 @@ from mealie_manager.clients.mealie import MealieClient
 from mealie_manager.clock import Clock
 from mealie_manager.services.auth import AuthService
 from mealie_manager.services.library import LibraryService
+from mealie_manager.services.plan_editing import PlanEditService
 from mealie_manager.services.planning import PlanService
 from mealie_manager.services.save import SaveService
 from mealie_manager.services.settings import MealieSettingsService, PlanningSettingsService
@@ -82,6 +83,16 @@ def get_plan_service(
 
 
 PlanServiceDep = Annotated[PlanService, Depends(get_plan_service)]
+
+
+def get_plan_edit_service(
+    db: Annotated[Session, Depends(get_db)],
+    client: Annotated[MealieClient | None, Depends(get_mealie_client)],
+) -> PlanEditService:
+    return PlanEditService(db, LibraryService(db, client), client)
+
+
+PlanEditServiceDep = Annotated[PlanEditService, Depends(get_plan_edit_service)]
 
 
 def get_save_service(

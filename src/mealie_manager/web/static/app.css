@@ -90,6 +90,20 @@ fieldset label {
   color: #a61e1e;
 }
 
+.slot-actions {
+  margin-top: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.slot-actions form {
+  display: inline;
+}
+
+.slot-actions ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1rem;
+}
+
 .warning {
   color: #8a5a00;
 }
