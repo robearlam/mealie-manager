@@ -54,6 +54,9 @@ PLAN_APPROXIMATE = "Approximate plan: the search was cut short"
 SWAP_NOT_ALLOWED = "That recipe can't be used in this slot"
 NO_SWAP_OPTIONS = "No other recipe is allowed here"
 
+# Web discovery (F02, F06).
+AI_DISABLED_NOTICE = "Link an AI provider to find recipes on the web"
+
 # Save to Mealie (F10). The PRD names no wording; these follow its style.
 ALREADY_SAVED_WARNING = (
     "This plan was already saved. Saving again writes only entries that failed or changed."

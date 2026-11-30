@@ -47,11 +47,22 @@ def place(
     staples: Collection[str],
     cooks: Collection[date],
     no_repeat_days: int,
+    *,
+    locked: Collection[SlotKey] = (),
 ) -> PlacementChoice:
-    """Fill the first allowed empty slot, else swap the best allowed cooked slot (F06)."""
+    """Fill the first allowed empty slot, else swap the best allowed cooked slot (F06).
+
+    ``locked`` slots are never a target (an earlier suggestion took them) but still count
+    toward the distinct-ingredient union.
+    """
     ignore = staple_set(staples)
     ordered = _ordered(slots)
-    allowed = [slot for slot in ordered if swap_allowed(cooks, slot.date, no_repeat_days)]
+    taken = set(locked)
+    allowed = [
+        slot
+        for slot in ordered
+        if slot.key not in taken and swap_allowed(cooks, slot.date, no_repeat_days)
+    ]
     for slot in allowed:
         if slot.kind is SlotKind.EMPTY:
             return PlacementChoice(Placement.FILL, slot.key)

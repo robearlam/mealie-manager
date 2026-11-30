@@ -9,7 +9,11 @@ from sqlalchemy.orm import Session
 
 from mealie_manager.clients.mealie import MealieClient
 from mealie_manager.clock import Clock
-from mealie_manager.db.repositories import PlanRepository, SettingsRepository
+from mealie_manager.db.repositories import (
+    PlanRepository,
+    SettingsRepository,
+    SuggestionRepository,
+)
 from mealie_manager.domain.models import (
     MEAL_ORDER,
     LeftoverMode,
@@ -48,6 +52,27 @@ class SlotView:
 
 
 @dataclass(frozen=True, slots=True)
+class SuggestionView:
+    """A web suggestion as the plan page shows it (F06)."""
+
+    id: int
+    url: str
+    title: str
+    site: str
+    ingredients: tuple[str, ...]
+    status: str
+    placement: str
+    target_key: tuple[dt.date, str] | None
+
+    @property
+    def target(self) -> str:
+        """``<YYYY-MM-DD>-<meal>`` of the target slot, or ``none``."""
+        if self.target_key is None:
+            return "none"
+        return f"{self.target_key[0].isoformat()}-{self.target_key[1]}"
+
+
+@dataclass(frozen=True, slots=True)
 class PlanView:
     id: int
     start: dt.date
@@ -58,6 +83,7 @@ class PlanView:
     status: str
     slots: tuple[SlotView, ...]
     exhaustive: bool = True
+    suggestions: tuple[SuggestionView, ...] = ()
 
     @property
     def end(self) -> dt.date:
@@ -90,6 +116,7 @@ class PlanService:
         self._client = client
         self._plans = PlanRepository(session)
         self._settings = SettingsRepository(session)
+        self._suggestions = SuggestionRepository(session)
 
     def _generate(
         self,
@@ -141,6 +168,8 @@ class PlanService:
         )
         self._plans.set_seed(plan_id, new_seed)
         self._plans.set_exhaustive(plan_id, outcome.exhaustive)
+        # Slot rows are recreated, so old suggestions would point at nothing (F06).
+        self._suggestions.delete_for_plan(plan_id)
         self._plans.replace_slots(plan_id, outcome.slots)
         self._session.commit()
         return True
@@ -188,6 +217,7 @@ class PlanService:
         if plan is None:
             return None
         servings = {recipe.id: recipe.servings for recipe in self._library.cached()}
+        rows = self._plans.slots(plan_id)
         slots = tuple(
             SlotView(
                 row.date,
@@ -200,8 +230,9 @@ class PlanService:
                 row.save_error,
                 row.id,
             )
-            for row in self._plans.slots(plan_id)
+            for row in rows
         )
+        targets = {row.id: (row.date, row.meal) for row in rows}
         return PlanView(
             id=plan.id,
             start=plan.start_date,
@@ -212,4 +243,17 @@ class PlanService:
             status=plan.status,
             slots=slots,
             exhaustive=plan.exhaustive,
+            suggestions=tuple(
+                SuggestionView(
+                    row.id,
+                    row.url,
+                    row.title,
+                    row.domain,
+                    tuple(row.ingredients),
+                    row.status,
+                    row.placement,
+                    targets.get(row.target_slot_id) if row.target_slot_id is not None else None,
+                )
+                for row in self._suggestions.for_plan(plan_id)
+            ),
         )

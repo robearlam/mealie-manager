@@ -53,6 +53,23 @@
       {% endfor %}
     </tbody>
   </table>
+  {% if not ai_enabled %}<p role="status" data-testid="ai-disabled-notice">{{ ai_disabled_text }}</p>{% endif %}
+  {% if discovery_status %}<p role="status" data-testid="discovery-status">{{ discovery_status }}</p>{% endif %}
+  {% if plan.suggestions %}
+  <section data-testid="suggestions">
+    <h3>Recipes from the web</h3>
+    <ul class="suggestions">
+      {% for item in plan.suggestions %}
+      <li data-testid="suggestion-{{ item.id }}" data-status="{{ item.status }}" data-placement="{{ item.target }}" data-placement-kind="{{ item.placement }}">
+        <a href="{{ item.url }}" rel="noopener noreferrer" target="_blank" data-testid="suggestion-title">{{ item.title }}</a>
+        <span data-testid="suggestion-site">{{ item.site }}</span>
+        <span data-testid="suggestion-ingredients">{{ item.ingredients | join(", ") }}</span>
+        {% if item.placement == "none" %}<small>extra option</small>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
   {% if not plan.exhaustive %}<p role="status" data-testid="plan-approximate">{{ approximate_text }}</p>{% endif %}
   {% if save_warning %}<p class="warning" data-testid="save-warning">{{ save_warning }}</p>{% endif %}
   {% if save_status %}<p role="status" data-testid="save-status">{{ save_status }}</p>{% endif %}

@@ -375,3 +375,19 @@
 - T013 (RUN-2026-11-30-T013-PLAN): Default model constants stay unchanged, including the past-end-of-life Anthropic one — no key to confirm a replacement here, Test uses a models-list call, and T020 owns confirmation.
 
 - T020 (RUN-2026-11-30-T020-QA): The smoke test passing on an empty URL list contradicts no defect bar; criterion 2 and the plan forbid asserting non-empty. Spec question, non-blocking. A retired model or changed tool shape returning [] stays green; tightening needs a human decision after the first live run. The substring-based layout checks are Low and non-blocking.
+
+## T017 plan (RUN-2026-11-30-T017-PLAN)
+
+- T017 (RUN-2026-11-30-T017-PLAN): The pipeline is `SuggestionService.discover(plan_id)` in `services/suggestion.py`, called by the routes after `PlanService.create` — keeps `PlanService`'s constructor unchanged and the committed library plan intact if discovery fails.
+- T017 (RUN-2026-11-30-T017-PLAN): A discovery failure message is passed through a session flash on the 303 redirect rather than a new column — avoids a migration for a transient message.
+- T017 (RUN-2026-11-30-T017-PLAN): The status text is the exception's own `user_message` — it already names the provider and carries the F02 wording "<Provider> rejected the API key".
+- T017 (RUN-2026-11-30-T017-PLAN): A URL equal to a cached recipe's `org_url` (compared after normalising both) is dropped from suggestions — the planner already applied the variety rule to that library recipe.
+- T017 (RUN-2026-11-30-T017-PLAN): `domain.place` gets a backward-compatible `locked` keyword so two suggestions never claim the same slot; claimed slots are replaced by a synthetic `web:<n>` recipe in the working states so later placements see the plan as it would be.
+- T017 (RUN-2026-11-30-T017-PLAN): `data-placement` is `<date>-<meal>` or `none` (AT-010 test 4 requires the slot form), with `data-placement-kind="fill|swap|none"` added for the kind — the design standard text says `fill|swap|none` and needs updating.
+- T017 (RUN-2026-11-30-T017-PLAN): A suggestion stores sorted ingredient keys and the URL host with `www.` kept — AT-010 expects `www.` hosts and keys feed the overlap rule.
+- T017 (RUN-2026-11-30-T017-PLAN): `MealieApiError` from `test_scrape` drops the URL; any other `MealieError` stops discovery, keeps stored rows and returns its message — an auth or outage fault is not a bad URL.
+- T017 (RUN-2026-11-30-T017-PLAN): Regenerate clears the plan's suggestions and re-runs discovery, and the suggestions section is inside `#plan-grid` — slot rows are recreated, so old targets would dangle and HTMX re-renders must show the queue.
+- T017 (RUN-2026-11-30-T017-PLAN): `exclude_domains` is the stored deny-list entries, already `normalise_domain`-normalised — satisfies the T011 QA note that URL-shaped entries make Anthropic answer 400.
+- T017 (RUN-2026-11-30-T017-PLAN): AT-009 and AT-010 are flipped to `enabled = true` in `acceptance.toml` along with the marker deletions — the manifest tracks what is on.
+- T017 (RUN-2026-11-30-T017-PLAN): The asked count is not capped beyond `suggestion_count + empty_slots` — the PRD and task define it; scrape time is recorded as a risk.
+- T017 (RUN-2026-11-30-T017-PLAN): The default Anthropic model (`claude-sonnet-4-5`, flagged past end of life in T011 QA) is not changed here — no key to confirm a replacement, and T020 owns confirmation.
