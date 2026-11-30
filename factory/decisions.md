@@ -212,7 +212,28 @@
 - T025 (RUN-2026-11-30-T025-PLAN): `plan-approximate` is a `role="status"` element inside `#plan-grid`, so full-page and HTMX renders match; the testid still needs adding to the protected design standard.
 - T025 (RUN-2026-11-30-T025-PLAN): The new empties-versus-distinct unit test uses same-meal leftovers — a leftover lowers empties without adding ingredients, the case T007 left untested.
 
+## T024 Plan (RUN-2026-11-30-T024-PLAN)
+
+- T024 (RUN-2026-11-30-T024-PLAN): Written entries are tracked by Mealie id in `plan_slots.mealie_entry_id` — deleting an edited slot's old entry needs the id.
+- T024 (RUN-2026-11-30-T024-PLAN): Entries awaiting deletion live in `plans.stale_entry_ids` (`{id, date, meal}` items) — regenerate recreates all slot rows and a cleared slot is not writable, so only a plan-level list survives both. Migration `0003`.
+- T024 (RUN-2026-11-30-T024-PLAN): Mealie v2 allows deleting a meal-plan entry (`DELETE /api/households/mealplans/{id}`), so edited slots replace the old entry; "left in place" is reported only when the delete fails. The contract test confirms it on v2.8.0.
+- T024 (RUN-2026-11-30-T024-PLAN): The old entry is deleted before the new one is written, and the new write is skipped if the delete fails — Mealie never shows two entries for one slot.
+- T024 (RUN-2026-11-30-T024-PLAN): A 404 on delete counts as success — the entry being gone is the goal.
+- T024 (RUN-2026-11-30-T024-PLAN): The shopping list's Mealie id is stored on the plan and the list is created once; re-saves add only recipes not already on it — replaces T009's "second save makes a second list" and avoids Mealie's quantity increment doubling items.
+- T024 (RUN-2026-11-30-T024-PLAN): "Writes exactly the failed slots" counts meal-plan entry writes; the retried recipe's list add is the one extra write and the test asserts that exact set.
+- T024 (RUN-2026-11-30-T024-PLAN): A re-save with nothing to write answers "Nothing new to save — every entry is already in Mealie", writes nothing and leaves the plan status alone.
+- T024 (RUN-2026-11-30-T024-PLAN): The double-submit guard is a server-side `SaveGuard` on `app.state` plus `hx-disabled-elt`/`hx-sync` — no inline scripts are allowed and a plain form post has no client hook.
+- T024 (RUN-2026-11-30-T024-PLAN): `_writable` stays the single row filter and the leftover name check moves beside it as `_problem` — leftovers already carry a recipe id, and silently skipping nameless ones would hide a failure.
+- T024 (RUN-2026-11-30-T024-PLAN): `ALREADY_SAVED_WARNING` is reworded (not PRD text) because it claimed saving again adds a shopping list.
+- T024 (RUN-2026-11-30-T024-PLAN): `save-status` and `save-warning` still need adding to the protected design standard's `data-testid` vocabulary. Human follow-up.
+
 ## T025 QA (RUN-2026-11-30-T025-QA)
 
 - T025 (RUN-2026-11-30-T025-QA): Correctness nit "the approximate banner stays after the user hand-edits the plan" contradicts no acceptance criterion; it follows the plan decision that swap and clear keep the stored flag. Spec question, non-blocking. Clearing the banner on edit would be a new decision and task.
 - T025 (RUN-2026-11-30-T025-QA): `plan-approximate` still needs adding to the protected design standard's `data-testid` vocabulary. Human follow-up, non-blocking because no test reads the standard.
+
+## T024 QA (RUN-2026-11-30-T024-QA)
+
+- T024 (RUN-2026-11-30-T024-QA): Correctness finding "the shopping list is never reconciled after slots change" (recipes of removed slots stay on the list) contradicts no acceptance criterion; the plan's Risks accept an additive list. Spec question, non-blocking. Reconciling needs a new decision and task.
+- T024 (RUN-2026-11-30-T024-QA): Criterion 5 writes the stale-delete text as `({error})`; the plan's Design table and the build use ` — {error}`, and tests assert the shared substring. Spec question, non-blocking; the plan's table wording stands.
+- T024 (RUN-2026-11-30-T024-QA): A shopping-list add failure on a re-save is not retried, because only freshly written recipes are offered once the list id is stored. Criterion 6 limits re-save adds to newly saved slots, so this is a gap beyond it and not a break. Non-blocking, in the follow-up task.
