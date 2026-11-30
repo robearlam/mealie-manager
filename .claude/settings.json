@@ -56,7 +56,8 @@
       "Bash(uv run alembic *)",
       "Bash(uv run --locked alembic *)",
       "Bash(uv run playwright install*)",
-      "Bash(uv run --locked playwright install*)"
+      "Bash(uv run --locked playwright install*)",
+      "Bash(uv --version)"
     ],
     "deny": [
       "Bash(factory-state approve*)",
