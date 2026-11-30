@@ -278,3 +278,16 @@
 
 - T015 (RUN-2026-11-30-T015-QA-3): Build-3 resolves the round 2 blocking issue. Contract tests assert `MealieApiError` 500 and no recipe created for local addresses, and `FakeMealie.mark_local` agrees. Verdict Pass With Minor Issues. The real-Mealie success shapes (servings, slug, 400, 409) stay unverified and belong to T022.
 - T015 (RUN-2026-11-30-T015-QA-3): A blank name or no ingredients raising `MealieApiError(200, ...)` with the generic user message is the planned behaviour (plan criteria 2 and 7). The PRD has no exact wording for it, so it is not a defect. Any specific wording is for T017 and T018.
+
+## T014 plan (RUN-2026-11-30-T014-PLAN)
+
+- T014 (RUN-2026-11-30-T014-PLAN): `normalise_url` keeps `www.` and any port; only domain entries strip `www.` — ADR-007 lists only lower-casing the host, and stripping would change which URLs compare equal.
+- T014 (RUN-2026-11-30-T014-PLAN): An empty path after trimming gives no trailing slash (`https://example.com`) — literal reading of "drop a trailing `/`", and `x.com` and `x.com/` become equal.
+- T014 (RUN-2026-11-30-T014-PLAN): Query filtering works on raw `&` segments, not parse and re-encode — remaining params stay byte-identical and ordered.
+- T014 (RUN-2026-11-30-T014-PLAN): `normalise_domain` requires a dot and `[a-z0-9-]` labels, and rejects ports, paths and userinfo — the task says reject URL-shaped input, and single-label names are never recipe sites.
+- T014 (RUN-2026-11-30-T014-PLAN): Add a pure `url_host` helper to `domains.py` — T017 and T019 both need a host from a normalised URL.
+- T014 (RUN-2026-11-30-T014-PLAN): New messages `INVALID_DOMAIN`, `INVALID_SITE_RULE`, `SITE_SAVED` and an `error-rule` testid — the PRD gives no wording and a tampered rule needs a visible error.
+- T014 (RUN-2026-11-30-T014-PLAN): Site routes live in `routes/settings.py`, already guarded — matches the design standard's route table.
+- T014 (RUN-2026-11-30-T014-PLAN): Removing an unknown or unnormalisable domain is a quiet 200 — deletion is idempotent.
+- T014 (RUN-2026-11-30-T014-PLAN): `rule_for` filters all rows in Python with `domain_matches` — one matching definition; lists are tiny.
+- T014 (RUN-2026-11-30-T014-PLAN): The F08 "moves between lists" marker is removed only locally to verify, then restored — the task forbids removing markers.
