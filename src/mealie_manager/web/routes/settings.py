@@ -11,6 +11,15 @@ from pydantic import ValidationError
 
 from mealie_manager.domain.ingredients import parse_staples
 from mealie_manager.domain.models import SiteRuleKind
+from mealie_manager.messages import (
+    CONNECTION_SAVED,
+    INVALID_DOMAIN,
+    INVALID_SITE_RULE,
+    NO_CONNECTION_SAVED,
+    PLANNING_SAVED,
+    SITE_SAVED,
+    STORED_KEY_UNREADABLE,
+)
 from mealie_manager.services.settings import (
     ConnectionResult,
     MealieSettingsService,
@@ -20,15 +29,6 @@ from mealie_manager.services.settings import (
 from mealie_manager.services.site_rules import InvalidSiteRuleError, SiteRulesService
 from mealie_manager.web.deps import MealieSettingsDep, PlanningSettingsDep, SiteRulesDep
 from mealie_manager.web.forms import MealieForm, PlanningForm, field_errors
-from mealie_manager.web.messages import (
-    CONNECTION_SAVED,
-    INVALID_DOMAIN,
-    INVALID_SITE_RULE,
-    NO_CONNECTION_SAVED,
-    PLANNING_SAVED,
-    SITE_SAVED,
-    STORED_KEY_UNREADABLE,
-)
 from mealie_manager.web.rendering import render
 
 router = APIRouter()

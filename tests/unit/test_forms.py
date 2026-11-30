@@ -167,6 +167,34 @@ def test_planning_form_suggestion_count_refused(count: str) -> None:
     }
 
 
+ARABIC_THREE = chr(0x0663)
+FULLWIDTH_FIVE = chr(0xFF15)
+NOT_ASCII_DIGITS = ["+5", "-5", "5 5", ARABIC_THREE, FULLWIDTH_FIVE, "1_000"]
+
+
+@pytest.mark.parametrize("value", NOT_ASCII_DIGITS)
+def test_integer_fields_refuse_anything_but_ascii_digits(value: str) -> None:
+    assert _plan_errors(days=value) == {"days": "Must be between 1 and 14"}
+    assert _plan_errors(people=value) == {"people": "Must be between 1 and 12"}
+    assert _planning_errors(no_repeat_days=value) == {"no_repeat_days": "Must be between 0 and 365"}
+    assert _planning_errors(suggestion_count=value) == {
+        "suggestion_count": "Must be between 0 and 10"
+    }
+
+
+@pytest.mark.parametrize("value", ["7", " 7 "])
+def test_integer_fields_accept_surrounding_whitespace(value: str) -> None:
+    form = _plan(days=value, people=value)
+    assert (form.days, form.people) == (7, 7)
+    planning = PlanningForm(no_repeat_days=value, suggestion_count=value, staples="")
+    assert (planning.no_repeat_days, planning.suggestion_count) == (7, 7)
+
+
+@pytest.mark.parametrize("seed", ["+5", ARABIC_THREE, FULLWIDTH_FIVE, "1_000"])
+def test_plan_form_seed_ignores_non_ascii_digit_input(seed: str) -> None:
+    assert _plan(seed=seed).seed is None
+
+
 def test_spaces_are_kept() -> None:
     form = SetupForm(password="  a b  ", password_confirm="  a b  ")
     assert form.password == "  a b  "

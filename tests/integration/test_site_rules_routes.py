@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from mealie_manager.web.messages import INVALID_DOMAIN, INVALID_SITE_RULE, SITE_SAVED
+from mealie_manager.messages import INVALID_DOMAIN, INVALID_SITE_RULE, SITE_SAVED
 from tests.acceptance.helpers import Page, page
 
 

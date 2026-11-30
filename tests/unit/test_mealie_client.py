@@ -7,6 +7,8 @@ from mealie_manager.clients.mealie import (
     MealieApiError,
     MealieAuthError,
     MealieClient,
+    MealieError,
+    MealieRedirectError,
     MealieUnreachableError,
     MealieVersionError,
     check_version,
@@ -179,16 +181,60 @@ def test_list_recipes_reports_total_pages() -> None:
         {"items": "x", "total_pages": 1},
         {"items": []},
         {"items": [], "total_pages": "1"},
-        {"items": [{"slug": "a", "name": "A"}], "total_pages": 1},
-        {"items": [{"id": "1", "name": "A"}], "total_pages": 1},
-        {"items": [{"id": "1", "slug": "a"}], "total_pages": 1},
-        {"items": ["x"], "total_pages": 1},
     ],
 )
 def test_list_recipes_malformed_body_is_api_error(body: dict[str, object]) -> None:
     client, _ = _scripted(httpx.Response(200, json=body))
     with pytest.raises(MealieApiError):
         client.list_recipes(1)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [{"slug": "a", "name": "A"}, {"id": "1", "name": "A"}, {"id": "1", "slug": "a"}, "x"],
+)
+def test_list_recipes_skips_a_malformed_entry_and_counts_it(bad: object) -> None:
+    good = {"id": "1", "slug": "a", "name": "A"}
+    other = {"id": "2", "slug": "b", "name": "B"}
+    body = {"items": [good, bad, other], "total_pages": 1}
+    client, _ = _scripted(httpx.Response(200, json=body))
+    page = client.list_recipes(1)
+    assert [item.id for item in page.items] == ["1", "2"]
+    assert page.skipped == 1
+
+
+@pytest.mark.parametrize("status", [301, 307])
+def test_redirect_is_not_followed(status: int) -> None:
+    client, calls = _scripted(
+        httpx.Response(status, headers={"Location": "https://m.example.com/elsewhere"})
+    )
+    with pytest.raises(MealieRedirectError) as info:
+        client.about()
+    assert len(calls) == 1
+    assert info.value.user_message == (
+        f"Mealie redirected the request ({status}) — check the URL, including http or https"
+    )
+    assert "elsewhere" not in info.value.user_message
+
+
+def test_redirect_on_delete_is_redirect_error() -> None:
+    client, _ = _scripted(httpx.Response(302))
+    with pytest.raises(MealieRedirectError):
+        client.delete_mealplan_entry("1")
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        MealieAuthError(403),
+        MealieUnreachableError("https://m.example.com"),
+        MealieVersionError("v1.0.0"),
+        MealieRedirectError(301),
+        MealieApiError(500, "detail"),
+    ],
+)
+def test_user_message_is_the_exception_text(error: MealieError) -> None:
+    assert error.user_message == str(error)
 
 
 def test_get_recipe_maps_detail() -> None:

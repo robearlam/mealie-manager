@@ -6,7 +6,7 @@ from pydantic import BaseModel, ValidationError, field_validator, model_validato
 from pydantic_core import PydanticCustomError
 
 from mealie_manager.domain.models import MEAL_ORDER, LeftoverMode, Meal, PlanRequest
-from mealie_manager.web.messages import (
+from mealie_manager.messages import (
     CHOOSE_AT_LEAST_ONE_MEAL,
     CHOOSE_LEFTOVERS,
     DAYS_RANGE,
@@ -66,11 +66,21 @@ PEOPLE_RANGE_BOUNDS = (1, 12)
 MAX_SEED = 2**63
 
 
+def parse_ascii_int(value: object) -> int | None:
+    """An integer from ASCII digits only (surrounding whitespace allowed), else None.
+
+    ``int()`` alone also takes ``+5``, ``-5``, ``1_000`` and non-ASCII digits such as ``٣``.
+    """
+    text = str(value).strip()
+    if not (text.isascii() and text.isdigit()):
+        return None
+    return int(text)
+
+
 def _bounded_int(value: object, bounds: tuple[int, int], error: PydanticCustomError) -> int:
-    try:
-        number = int(str(value).strip())
-    except ValueError:
-        raise error from None
+    number = parse_ascii_int(value)
+    if number is None:
+        raise error
     if not bounds[0] <= number <= bounds[1]:
         raise error
     return number
@@ -126,11 +136,8 @@ class PlanForm(BaseModel):
     @field_validator("seed", mode="before")
     @classmethod
     def _parse_seed(cls, value: object) -> int | None:
-        try:
-            number = int(str(value).strip())
-        except ValueError:
-            return None
-        return number if 0 <= number < MAX_SEED else None
+        number = parse_ascii_int(value)
+        return number if number is not None and number < MAX_SEED else None
 
     @model_validator(mode="after")
     def _check_leftover_meal(self) -> "PlanForm":

@@ -97,6 +97,14 @@ def test_bad_query_values_fall_back_to_defaults(logged_in_client: TestClient) ->
     assert _checked(doc, "leftovers") == ["none"]
 
 
+def test_signed_and_non_ascii_digit_query_values_fall_back_to_defaults(
+    logged_in_client: TestClient,
+) -> None:
+    response = logged_in_client.get("/", params={"days": "+5", "people": "٣"})
+    doc = page(response)
+    assert (_value(doc, "days"), _value(doc, "people")) == ("7", "2")
+
+
 def test_htmx_gets_partial_with_same_form_markup(logged_in_client: TestClient) -> None:
     partial = logged_in_client.get("/", headers={"HX-Request": "true"})
     full = logged_in_client.get("/")
