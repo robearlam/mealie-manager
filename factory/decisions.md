@@ -7,6 +7,10 @@
 - T019 (RUN-2026-12-01-T019-PLAN): `test_f09_imported_recipe_has_its_fetched_source_url` is enabled here and AT-012 set `enabled = true` — T018 deferred that test to this task.
 - T019 (RUN-2026-12-01-T019-PLAN): An auto-imported recipe that cannot be placed keeps status `auto_imported`; its message goes into the discovery status — avoids a new status value or migration.
 - T019 (RUN-2026-12-01-T019-PLAN): Label text "Auto-imported (site is on your allow list)" — PRD gives no wording; `data-testid="suggestion-state"` reused.
+- T021 (RUN-2026-12-01-T021-PLAN): No `HX-Trigger` or multi-fragment response; approve and deny keep targeting `#plan-grid`, which already contains both the slot grid and the queue — one swap refreshes both.
+- T021 (RUN-2026-12-01-T021-PLAN): "Denied one gone from the queue" is asserted as `data-status="denied"` with no Approve/Deny buttons left, because the template keeps decided rows with a state label — changing that is a UI change beyond this task.
+- T021 (RUN-2026-12-01-T021-PLAN): The browser test leaves the plan form at its defaults — each field change re-renders the form over HTMX and waiting on it needs `networkidle`, which the task forbids.
+- T021 (RUN-2026-12-01-T021-PLAN): Template changes are made only if the browser run exposes a defect, each with an integration test; none is expected.
 
 ## T018 Plan (RUN-2026-11-30-T018-PLAN)
 
