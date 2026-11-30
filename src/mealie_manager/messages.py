@@ -1,0 +1,59 @@
+"""User-facing message strings."""
+# ruff: noqa: S105 - these are UI messages that mention passwords, not credentials
+
+SET_PASSWORD_HEADING = "Set admin password"
+PASSWORD_REQUIRED = "Enter a password"
+PASSWORDS_DONT_MATCH = "Passwords don't match"
+INCORRECT_PASSWORD = "Incorrect password"
+
+# Mealie connection (F01). Failure texts for Mealie errors live on the client's exceptions.
+MEALIE_CONNECTED = "Connected — Mealie {version}, {count} {noun}"
+MEALIE_SAVED_SUFFIX = ". Saved."
+STORED_KEY_UNREADABLE = "Stored key can't be read (secret key changed) — enter it again"
+ENTER_MEALIE_URL = "Enter the Mealie URL"
+URL_MUST_BE_HTTP = "Enter a URL starting with http:// or https://"
+ENTER_API_KEY = "Enter the API key"
+NO_CONNECTION_SAVED = "No Mealie connection saved"
+CONNECTION_SAVED = "Connection saved"
+
+# Plan form (F03). The PRD gives the first; the rest follow its style.
+CHOOSE_AT_LEAST_ONE_MEAL = "Choose at least one meal"
+DAYS_RANGE = "Must be between 1 and 14"
+PEOPLE_RANGE = "Must be between 1 and 12"
+INVALID_DATE = "Enter a valid date"
+NEXT_DAY_LUNCH_NEEDS_LUNCH = "Next day's lunch needs lunch selected"
+CHOOSE_LEFTOVERS = "Choose where leftovers go"
+MEALIE_NOT_CONNECTED = "Connect Mealie in Settings first"
+NO_RECIPE_SLOT = "No recipe — find more or leave empty"
+
+# Planning settings (F12). The PRD gives the first; the rest follow its style.
+NO_REPEAT_RANGE = "Must be between 0 and 365"
+SUGGESTION_COUNT_RANGE = "Must be between 0 and 10"
+PLANNING_SAVED = "Planning settings saved"
+
+# Site lists (F08). The PRD names no wording.
+INVALID_DOMAIN = "Enter a domain such as bbcgoodfood.com"
+INVALID_SITE_RULE = "Choose Always allow or Always deny"
+SITE_SAVED = "Site list updated"
+
+# Planner cut-off (F04). The PRD names no wording.
+PLAN_APPROXIMATE = "Approximate plan: the search was cut short"
+
+# Plan editing (F10). The PRD names no wording; these follow its style.
+SWAP_NOT_ALLOWED = "That recipe can't be used in this slot"
+NO_SWAP_OPTIONS = "No other recipe is allowed here"
+
+# Save to Mealie (F10). The PRD names no wording; these follow its style.
+ALREADY_SAVED_WARNING = (
+    "This plan was already saved. Saving again writes only entries that failed or changed."
+)
+SAVE_NOTHING_TO_DO = "Nothing to save — the plan has no recipes"
+SAVE_NOTHING_NEW = "Nothing new to save — every entry is already in Mealie"
+SAVE_IN_PROGRESS = "Save already running"
+SAVE_REMOVED = "Removed {removed} earlier {noun} from Mealie"
+SAVE_RESULT_SAVED = "Saved"
+SAVE_RESULT_FAILED = "Failed — {error}"
+SAVE_SUMMARY = "Saved {saved} of {total} entries"
+SAVE_SUMMARY_FAILED = " — {failed} failed"
+SAVE_LIST_CREATED = "Shopping list: {name}"
+SAVE_LIST_FAILED = "Shopping list failed — {error}"

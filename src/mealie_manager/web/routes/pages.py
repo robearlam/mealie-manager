@@ -9,24 +9,7 @@ from pydantic import ValidationError
 
 from mealie_manager.clients.mealie import MealieError
 from mealie_manager.domain.models import MEAL_ORDER, LeftoverMode, Meal, PlanStatus
-from mealie_manager.services.plan_editing import SlotOptions, SwapResult
-from mealie_manager.services.planning import PlanService, PlanView
-from mealie_manager.services.save import SaveOutcome
-from mealie_manager.web.deps import (
-    PlanEditServiceDep,
-    PlanServiceDep,
-    SaveGuardDep,
-    SaveServiceDep,
-    get_clock,
-)
-from mealie_manager.web.forms import (
-    DAYS_RANGE_BOUNDS,
-    MAX_SEED,
-    PEOPLE_RANGE_BOUNDS,
-    PlanForm,
-    field_errors,
-)
-from mealie_manager.web.messages import (
+from mealie_manager.messages import (
     ALREADY_SAVED_WARNING,
     MEALIE_NOT_CONNECTED,
     NO_RECIPE_SLOT,
@@ -44,6 +27,24 @@ from mealie_manager.web.messages import (
     SAVE_SUMMARY_FAILED,
     SWAP_NOT_ALLOWED,
 )
+from mealie_manager.services.plan_editing import SlotOptions, SwapResult
+from mealie_manager.services.planning import PlanService, PlanView
+from mealie_manager.services.save import SaveOutcome
+from mealie_manager.web.deps import (
+    PlanEditServiceDep,
+    PlanServiceDep,
+    SaveGuardDep,
+    SaveServiceDep,
+    get_clock,
+)
+from mealie_manager.web.forms import (
+    DAYS_RANGE_BOUNDS,
+    MAX_SEED,
+    PEOPLE_RANGE_BOUNDS,
+    PlanForm,
+    field_errors,
+    parse_ascii_int,
+)
 from mealie_manager.web.rendering import render
 
 router = APIRouter()
@@ -60,9 +61,8 @@ def _known_meals(raw: list[str]) -> list[str]:
 
 
 def _in_range(raw: str | None, bounds: tuple[int, int], default: int) -> int:
-    try:
-        number = int((raw or "").strip())
-    except ValueError:
+    number = parse_ascii_int(raw or "")
+    if number is None:
         return default
     return number if bounds[0] <= number <= bounds[1] else default
 

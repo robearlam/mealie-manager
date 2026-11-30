@@ -88,6 +88,8 @@ class FakeMealie:
         self._local_hosts: set[str] = set()
         self._failing_mealplans: set[tuple[dt.date, str]] = set()
         self._failing_deletes: set[str] = set()
+        self._failing_details: dict[str, int] = {}
+        self._malformed_list_entries = 0
         self._counter = 0
         self._updates = 0
         self.transport = httpx.MockTransport(self.handle)
@@ -187,6 +189,17 @@ class FakeMealie:
 
     def allow_delete_on(self, entry_id: str) -> None:
         self._failing_deletes.discard(entry_id)
+
+    def add_malformed_list_entry(self) -> None:
+        """Make the recipe list (never the detail) carry one entry with no id, slug or name."""
+        self._malformed_list_entries += 1
+
+    def fail_detail_on(self, slug: str, status: int = 500) -> None:
+        """Make ``GET /api/recipes/{slug}`` answer ``status`` until ``allow_detail_on``."""
+        self._failing_details[slug] = status
+
+    def allow_detail_on(self, slug: str) -> None:
+        self._failing_details.pop(slug, None)
 
     def should_fail_mealplan(self, day: dt.date, meal: str) -> bool:
         return (day, meal) in self._failing_mealplans
@@ -385,6 +398,10 @@ class FakeMealie:
             }
             for r in self.recipes[start : start + per_page]
         ]
+        if page == 1:
+            items.extend(
+                {"id": None, "slug": "", "name": None} for _ in range(self._malformed_list_entries)
+            )
         body = {
             "page": page,
             "per_page": per_page,
@@ -426,6 +443,8 @@ class FakeMealie:
         return httpx.Response(200, content=json.dumps(body))
 
     def _get_recipe(self, slug: str) -> httpx.Response:
+        if slug in self._failing_details:
+            return httpx.Response(self._failing_details[slug], json={"detail": "failed"})
         recipe = next((r for r in self.recipes if r.slug == slug), None)
         if recipe is None:
             return httpx.Response(404, json={"detail": {"message": "Not found"}})

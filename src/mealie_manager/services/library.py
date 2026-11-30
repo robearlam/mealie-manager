@@ -1,24 +1,23 @@
 """Recipe library: keep the local cache in step with Mealie (F03, ADR-004)."""
 
+import logging
 from concurrent.futures import ThreadPoolExecutor
 
 from sqlalchemy.orm import Session
 
-from mealie_manager.clients.mealie import MealieClient, MealieError
+from mealie_manager.clients.mealie import MealieApiError, MealieClient, MealieError
 from mealie_manager.db.repositories import RecipeCacheRepository
 from mealie_manager.domain.ingredients import ingredient_keys
-from mealie_manager.domain.models import Recipe, RecipeSummary
-from mealie_manager.web.messages import MEALIE_NOT_CONNECTED
+from mealie_manager.domain.models import Recipe, RecipeDetail, RecipeSummary
+from mealie_manager.messages import MEALIE_NOT_CONNECTED
 
 DETAIL_WORKERS = 8
 
+logger = logging.getLogger(__name__)
+
 
 class MealieNotConnectedError(MealieError):
-    """No usable Mealie connection is saved."""
-
-    @property
-    def user_message(self) -> str:
-        return MEALIE_NOT_CONNECTED
+    """No usable Mealie connection is saved; its message is the text shown to the user."""
 
 
 class LibraryService:
@@ -28,16 +27,23 @@ class LibraryService:
         self._session = session
         self._client = client
         self._cache = RecipeCacheRepository(session)
+        self.problems: tuple[str, ...] = ()
 
     def refresh(self) -> tuple[Recipe, ...]:
         """Sync the cache with Mealie and return it (F03).
 
         Nothing is committed until every call has succeeded, so a failure keeps the old cache.
+        A recipe Mealie cannot describe is skipped and named in ``problems``; an auth or
+        unreachable error still fails the whole refresh.
         """
+        self.problems = ()
         client = self._client
         if client is None:
             raise MealieNotConnectedError(MEALIE_NOT_CONNECTED)
-        summaries = self._list_all(client)
+        problems: list[str] = []
+        summaries, skipped = self._list_all(client)
+        if skipped:
+            problems.append(f"Skipped {skipped} recipe(s) the list could not read")
         cached = {row.mealie_id: row.date_updated for row in self._cache.all()}
         changed = [
             item
@@ -47,8 +53,11 @@ class LibraryService:
             or cached[item.id] != item.date_updated
         ]
         with ThreadPoolExecutor(max_workers=DETAIL_WORKERS) as pool:
-            details = list(pool.map(lambda item: client.get_recipe(item.slug), changed))
+            details = list(pool.map(lambda item: self._fetch_detail(client, item), changed))
         for item, detail in zip(changed, details, strict=True):
+            if isinstance(detail, MealieApiError):
+                problems.append(f"Skipped {item.name}: Mealie returned an error ({detail.status})")
+                continue
             self._cache.upsert(
                 mealie_id=item.id,
                 slug=detail.slug,
@@ -60,6 +69,9 @@ class LibraryService:
             )
         self._cache.delete_missing({item.id for item in summaries})
         self._session.commit()
+        for problem in problems:
+            logger.warning("Library refresh: %s", problem)
+        self.problems = tuple(problems)
         return self.cached()
 
     def cached(self) -> tuple[Recipe, ...]:
@@ -77,13 +89,23 @@ class LibraryService:
         )
 
     @staticmethod
-    def _list_all(client: MealieClient) -> list[RecipeSummary]:
+    def _fetch_detail(client: MealieClient, item: RecipeSummary) -> RecipeDetail | MealieApiError:
+        """One recipe's detail, or the API error that made it unreadable (others propagate)."""
+        try:
+            return client.get_recipe(item.slug)
+        except MealieApiError as exc:
+            return exc
+
+    @staticmethod
+    def _list_all(client: MealieClient) -> tuple[list[RecipeSummary], int]:
         found: dict[str, RecipeSummary] = {}
+        skipped = 0
         page_number = 1
         while True:
             page = client.list_recipes(page_number)
+            skipped += page.skipped
             for item in page.items:
                 found[item.id] = item
             if page_number >= page.total_pages:
-                return list(found.values())
+                return list(found.values()), skipped
             page_number += 1

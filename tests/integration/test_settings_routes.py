@@ -107,6 +107,16 @@ def test_unreachable_and_old_version_and_api_error_messages(
     assert page(old).text("mealie-status") == "Mealie v2 or later is required (found v1.12.0)"
 
 
+@pytest.mark.parametrize("path", ["/settings/mealie", "/settings/mealie/test"])
+def test_unparseable_url_is_unreachable_not_a_500(
+    authed_client: TestClient, app: FastAPI, fake_mealie: FakeMealie, path: str
+) -> None:
+    response = authed_client.post(path, data=_form(fake_mealie, base_url="http://[abc"))
+    assert response.status_code == 200
+    assert page(response).text("mealie-status") == "Could not reach Mealie at http://[abc"
+    assert _stored(app) == (None, None)
+
+
 def test_blank_key_uses_stored_key(logged_in_client: TestClient, fake_mealie: FakeMealie) -> None:
     fake_mealie.requests.clear()
     response = logged_in_client.post("/settings/mealie/test", data=_form(fake_mealie, api_key=""))

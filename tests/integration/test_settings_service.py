@@ -1,3 +1,5 @@
+import httpx
+import pytest
 from fastapi import FastAPI
 from sqlalchemy.orm import Session
 
@@ -120,6 +122,63 @@ def test_connection_is_none_until_saved_and_when_key_unreadable(
         )
         assert fake_mealie.api_key not in repr(connection)
         assert _service(app, session, secret_key + "-changed").connection() is None
+
+
+@pytest.mark.parametrize("url", ["http://[abc", "http://host:notaport"])
+def test_unparseable_url_is_unreachable_and_not_saved(
+    app: FastAPI, fake_mealie: FakeMealie, secret_key: str, url: str
+) -> None:
+    with _session(app) as session:
+        service = _service(app, session, secret_key)
+        expected = f"Could not reach Mealie at {url}"
+        tested = service.test(url, "k")
+        saved = service.save(url, "k")
+        assert (tested.ok, tested.message) == (False, expected)
+        assert (saved.ok, saved.saved, saved.message) == (False, False, expected)
+        assert service.view().base_url == ""
+    assert fake_mealie.requests == []
+
+
+def test_decoding_error_is_unreachable(app: FastAPI, secret_key: str) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        raise httpx.DecodingError("bad body", request=request)
+
+    with _session(app) as session:
+        service = MealieSettingsService(session, secret_key, httpx.MockTransport(handle))
+        result = service.test("https://m.example.com", "k")
+    assert result.message == "Could not reach Mealie at https://m.example.com"
+
+
+def test_redirect_has_its_own_message(app: FastAPI, secret_key: str) -> None:
+    transport = httpx.MockTransport(lambda request: httpx.Response(301))
+    with _session(app) as session:
+        service = MealieSettingsService(session, secret_key, transport)
+        result = service.test("http://m.example.com", "k")
+    assert (result.ok, result.message) == (
+        False,
+        "Mealie redirected the request (301) — check the URL, including http or https",
+    )
+
+
+def test_save_resolves_the_key_once(
+    app: FastAPI,
+    fake_mealie: FakeMealie,
+    secret_key: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with _session(app) as session:
+        service = _service(app, session, secret_key)
+        service.save(fake_mealie.base_url, fake_mealie.api_key)
+        calls: list[str] = []
+        original = service._resolve_key
+
+        def spy(api_key: str) -> str:
+            calls.append(api_key)
+            return original(api_key)
+
+        monkeypatch.setattr(service, "_resolve_key", spy)
+        assert service.save(fake_mealie.base_url, "").saved
+    assert calls == [""]
 
 
 def test_planning_defaults_then_save_and_read_back(app: FastAPI) -> None:

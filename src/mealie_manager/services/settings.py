@@ -5,15 +5,20 @@ from dataclasses import dataclass, field
 import httpx
 from sqlalchemy.orm import Session
 
-from mealie_manager.clients.mealie import MealieClient, MealieError, check_version
+from mealie_manager.clients.mealie import (
+    MealieClient,
+    MealieError,
+    MealieUnreachableError,
+    check_version,
+)
 from mealie_manager.db.repositories import SettingsRepository
-from mealie_manager.security import SecretUnreadableError, decrypt, encrypt, mask
-from mealie_manager.web.messages import (
+from mealie_manager.messages import (
     ENTER_API_KEY,
     MEALIE_CONNECTED,
     MEALIE_SAVED_SUFFIX,
     STORED_KEY_UNREADABLE,
 )
+from mealie_manager.security import SecretUnreadableError, decrypt, encrypt, mask
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +70,14 @@ class PlanningSettingsService:
         self._session.commit()
 
 
+@dataclass(frozen=True, slots=True)
+class _Checked:
+    """A connection check: the result and the resolved key (None when the check failed)."""
+
+    result: ConnectionResult
+    key: str | None = field(repr=False)
+
+
 class _KeyProblemError(Exception):
     def __init__(self, result: ConnectionResult) -> None:
         super().__init__(result.message)
@@ -110,17 +123,16 @@ class MealieSettingsService:
 
     def test(self, base_url: str, api_key: str) -> ConnectionResult:
         """Check the connection without writing anything (F01)."""
-        return self._check(base_url, api_key)
+        return self._check(base_url, api_key).result
 
     def save(self, base_url: str, api_key: str) -> ConnectionResult:
         """Test, and persist the connection only when the test succeeds (F01)."""
-        result = self._check(base_url, api_key)
-        if not result.ok:
-            return result
-        key = self._resolve_key(api_key)
-        self._settings.set_mealie_connection(base_url, encrypt(self._secret_key, key))
+        checked = self._check(base_url, api_key)
+        if not checked.result.ok or checked.key is None:
+            return checked.result
+        self._settings.set_mealie_connection(base_url, encrypt(self._secret_key, checked.key))
         self._session.commit()
-        return ConnectionResult(True, result.message + MEALIE_SAVED_SUFFIX, saved=True)
+        return ConnectionResult(True, checked.result.message + MEALIE_SAVED_SUFFIX, saved=True)
 
     def _resolve_key(self, api_key: str) -> str:
         """Use the submitted key, or the stored one when the field was left blank."""
@@ -134,18 +146,22 @@ class MealieSettingsService:
         except SecretUnreadableError:
             raise _KeyProblemError(ConnectionResult(False, STORED_KEY_UNREADABLE)) from None
 
-    def _check(self, base_url: str, api_key: str) -> ConnectionResult:
+    def _check(self, base_url: str, api_key: str) -> "_Checked":
         try:
             key = self._resolve_key(api_key)
         except _KeyProblemError as problem:
-            return problem.result
+            return _Checked(problem.result, None)
         try:
             with MealieClient(base_url, key, self._transport) as client:
                 about = client.about()
                 check_version(about)
                 count = client.recipe_count()
         except MealieError as exc:
-            return ConnectionResult(False, exc.user_message)
+            return _Checked(ConnectionResult(False, exc.user_message), None)
+        except (httpx.InvalidURL, httpx.RequestError):
+            # A URL httpx cannot parse (bad IPv6 or port) or a reply it cannot decode.
+            message = MealieUnreachableError(base_url).user_message
+            return _Checked(ConnectionResult(False, message), None)
         noun = "recipe" if count == 1 else "recipes"
         message = MEALIE_CONNECTED.format(version=about.version, count=count, noun=noun)
-        return ConnectionResult(True, message)
+        return _Checked(ConnectionResult(True, message), key)

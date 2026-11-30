@@ -31,16 +31,14 @@ class MealieError(Exception):
 
     @property
     def user_message(self) -> str:
-        return "Mealie returned an error"
+        return str(self) or "Mealie returned an error"
 
 
 class MealieAuthError(MealieError):
     def __init__(self, status: int = 401) -> None:
-        super().__init__(f"Mealie rejected the API key ({status})")
-
-    @property
-    def user_message(self) -> str:
-        return "Mealie rejected the API key (401)"
+        # Mealie answers 401 or 403 for a bad key; the user always sees 401.
+        super().__init__("Mealie rejected the API key (401)")
+        self.status = status
 
 
 class MealieUnreachableError(MealieError):
@@ -48,19 +46,21 @@ class MealieUnreachableError(MealieError):
         super().__init__(f"Could not reach Mealie at {url}")
         self.url = url
 
-    @property
-    def user_message(self) -> str:
-        return f"Could not reach Mealie at {self.url}"
-
 
 class MealieVersionError(MealieError):
     def __init__(self, version: str) -> None:
         super().__init__(f"Mealie v2 or later is required (found {version})")
         self.version = version
 
-    @property
-    def user_message(self) -> str:
-        return f"Mealie v2 or later is required (found {self.version})"
+
+class MealieRedirectError(MealieError):
+    """Mealie answered 3xx; redirects are never followed and the target is never shown."""
+
+    def __init__(self, status: int) -> None:
+        super().__init__(
+            f"Mealie redirected the request ({status}) — check the URL, including http or https"
+        )
+        self.status = status
 
 
 class MealieApiError(MealieError):
@@ -69,9 +69,16 @@ class MealieApiError(MealieError):
         self.status = status
         self.detail = detail
 
-    @property
-    def user_message(self) -> str:
-        return f"Mealie returned an error ({self.status})"
+
+def _check_status(response: httpx.Response) -> None:
+    """Raise the matching MealieError for a non-2xx reply; redirects are not followed."""
+    status = response.status_code
+    if status in (401, 403):
+        raise MealieAuthError(status)
+    if 300 <= status < 400:
+        raise MealieRedirectError(status)
+    if not response.is_success:
+        raise MealieApiError(status, response.text[:200])
 
 
 def check_version(about: MealieAbout) -> None:
@@ -245,8 +252,14 @@ class MealieClient:
             raise MealieApiError(200, "missing items")
         if not isinstance(total_pages, int) or isinstance(total_pages, bool):
             raise MealieApiError(200, "missing total_pages")
-        items = tuple(_summary(item) for item in raw_items)
-        return RecipePage(items=items, page=page, total_pages=total_pages)
+        items: list[RecipeSummary] = []
+        skipped = 0
+        for raw in raw_items:
+            try:
+                items.append(_summary(raw))
+            except MealieApiError:
+                skipped += 1
+        return RecipePage(items=tuple(items), page=page, total_pages=total_pages, skipped=skipped)
 
     def get_recipe(self, slug: str) -> RecipeDetail:
         """Return one recipe with its ingredients (``GET /api/recipes/{slug}``)."""
@@ -324,12 +337,9 @@ class MealieClient:
             response = self._http.delete(f"api/households/mealplans/{quote(entry_id, safe='')}")
         except httpx.TransportError as exc:
             raise MealieUnreachableError(self._base_url) from exc
-        if response.status_code in (401, 403):
-            raise MealieAuthError(response.status_code)
         if response.status_code == 404:
             return
-        if not response.is_success:
-            raise MealieApiError(response.status_code, response.text[:200])
+        _check_status(response)
 
     def create_shopping_list(self, name: str) -> ShoppingList:
         """Create an empty shopping list (``POST /api/households/shopping/lists``) (F10)."""
@@ -388,10 +398,7 @@ class MealieClient:
                 response = self._http.post(path, json=payload, timeout=timeout)
         except httpx.TransportError as exc:
             raise MealieUnreachableError(self._base_url) from exc
-        if response.status_code in (401, 403):
-            raise MealieAuthError(response.status_code)
-        if not response.is_success:
-            raise MealieApiError(response.status_code, response.text[:200])
+        _check_status(response)
         return response
 
     def _post_json(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -405,10 +412,7 @@ class MealieClient:
 
     def _get_json(self, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         response = self._get(path, params)
-        if response.status_code in (401, 403):
-            raise MealieAuthError(response.status_code)
-        if not response.is_success:
-            raise MealieApiError(response.status_code, response.text[:200])
+        _check_status(response)
         try:
             body = response.json()
         except ValueError as exc:

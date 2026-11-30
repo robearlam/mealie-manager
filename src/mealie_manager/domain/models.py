@@ -87,6 +87,7 @@ class RecipePage:
     items: tuple[RecipeSummary, ...]
     page: int
     total_pages: int
+    skipped: int = 0  # list entries the client dropped as malformed
 
 
 @dataclass(frozen=True, slots=True)

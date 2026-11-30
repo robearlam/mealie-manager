@@ -6,9 +6,9 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse, Response
 from pydantic import ValidationError
 
+from mealie_manager.messages import INCORRECT_PASSWORD
 from mealie_manager.web.deps import AuthDep
 from mealie_manager.web.forms import SetupForm, field_errors
-from mealie_manager.web.messages import INCORRECT_PASSWORD
 from mealie_manager.web.rendering import render
 
 router = APIRouter()

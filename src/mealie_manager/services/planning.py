@@ -82,7 +82,7 @@ class PlanService:
         session: Session,
         library: LibraryService,
         clock: Clock,
-        client: MealieClient | None = None,
+        client: MealieClient | None,
     ) -> None:
         self._session = session
         self._library = library

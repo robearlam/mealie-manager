@@ -96,6 +96,67 @@ def test_not_connected_raises_with_the_user_message(app: FastAPI) -> None:
     assert info.value.user_message == "Connect Mealie in Settings first"
 
 
+def test_malformed_list_entry_is_skipped_and_reported(
+    app: FastAPI, fake_mealie: FakeMealie, caplog: pytest.LogCaptureFixture
+) -> None:
+    fake_mealie.add_recipe("Soup", ["leek"])
+    fake_mealie.add_recipe("Stew", ["beef"])
+    fake_mealie.add_malformed_list_entry()
+    with _session(app) as session, caplog.at_level("WARNING"):
+        service = _service(session, fake_mealie)
+        recipes = service.refresh()
+        assert sorted(recipe.name for recipe in recipes) == ["Soup", "Stew"]
+        assert len(RecipeCacheRepository(session).all()) == 2
+    assert service.problems == ("Skipped 1 recipe(s) the list could not read",)
+    assert any(record.levelname == "WARNING" for record in caplog.records)
+
+
+def test_failed_detail_is_skipped_and_reported(
+    app: FastAPI, fake_mealie: FakeMealie, caplog: pytest.LogCaptureFixture
+) -> None:
+    fake_mealie.add_recipe("Soup", ["leek"])
+    fake_mealie.add_recipe("Stew", ["beef"])
+    fake_mealie.fail_detail_on("stew")
+    with _session(app) as session, caplog.at_level("WARNING"):
+        service = _service(session, fake_mealie)
+        assert [recipe.name for recipe in service.refresh()] == ["Soup"]
+    assert service.problems == ("Skipped Stew: Mealie returned an error (500)",)
+    assert any("Stew" in record.getMessage() for record in caplog.records)
+
+
+def test_failed_detail_keeps_the_previous_cached_row(app: FastAPI, fake_mealie: FakeMealie) -> None:
+    soup = fake_mealie.add_recipe("Soup", ["leek"])
+    fake_mealie.add_recipe("Stew", ["beef"])
+    with _session(app) as session:
+        service = _service(session, fake_mealie)
+        service.refresh()
+        fake_mealie.update_recipe(soup, ingredients=["onion"])
+        fake_mealie.fail_detail_on("soup")
+        recipes = {recipe.name: recipe for recipe in service.refresh()}
+    assert recipes["Soup"].ingredient_keys == frozenset({"leek"})
+    assert recipes["Stew"].ingredient_keys == frozenset({"beef"})
+    assert len(service.problems) == 1
+
+
+def test_problems_reset_on_a_clean_refresh(app: FastAPI, fake_mealie: FakeMealie) -> None:
+    fake_mealie.add_recipe("Soup", ["leek"])
+    fake_mealie.fail_detail_on("soup")
+    with _session(app) as session:
+        service = _service(session, fake_mealie)
+        service.refresh()
+        assert service.problems
+        fake_mealie.allow_detail_on("soup")
+        assert [recipe.name for recipe in service.refresh()] == ["Soup"]
+        assert service.problems == ()
+
+
+def test_auth_error_on_detail_fails_the_refresh(app: FastAPI, fake_mealie: FakeMealie) -> None:
+    fake_mealie.add_recipe("Soup", ["leek"])
+    fake_mealie.fail_detail_on("soup", status=401)
+    with _session(app) as session, pytest.raises(MealieAuthError):
+        _service(session, fake_mealie).refresh()
+
+
 def test_failure_keeps_the_old_cache(app: FastAPI, fake_mealie: FakeMealie) -> None:
     fake_mealie.add_recipe("Soup", ["leek"])
     with _session(app) as session:
