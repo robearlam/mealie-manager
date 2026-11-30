@@ -35,6 +35,8 @@ EXPECTED = {
         "seed",
         "status",
         "exhaustive",
+        "mealie_list_id",
+        "stale_entry_ids",
     },
     "plan_slots": {
         "id",
@@ -47,6 +49,7 @@ EXPECTED = {
         "leftover_of_slot_id",
         "save_status",
         "save_error",
+        "mealie_entry_id",
     },
     "recipe_cache": {
         "mealie_id",
@@ -134,7 +137,34 @@ def test_existing_plans_read_as_exhaustive_after_0002(tmp_path: Path) -> None:
     run_migrations(path)
     with engine.connect() as conn:
         assert conn.execute(text("SELECT exhaustive FROM plans")).scalar_one() == 1
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0002"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0003"
+
+
+def test_existing_saved_plans_get_empty_tracking_after_0003(tmp_path: Path) -> None:
+    path = tmp_path / "old.db"
+    command.upgrade(alembic_config(path), "0002")
+    engine = make_engine(path)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO plans (created_at, start_date, days, people, meals, leftovers, seed,"
+                " status) VALUES ('2026-11-30 00:00:00', '2026-12-01', 1, 2, '[\"dinner\"]',"
+                " 'none', 1, 'saved')"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO plan_slots (plan_id, date, meal, kind, save_status)"
+                " VALUES (1, '2026-12-01', 'dinner', 'recipe', 'saved')"
+            )
+        )
+    run_migrations(path)
+    with engine.connect() as conn:
+        plan = conn.execute(text("SELECT mealie_list_id, stale_entry_ids FROM plans")).one()
+        assert plan.mealie_list_id is None
+        assert plan.stale_entry_ids == "[]"
+        slot = conn.execute(text("SELECT mealie_entry_id, save_status FROM plan_slots")).one()
+        assert (slot.mealie_entry_id, slot.save_status) == (None, "saved")
 
 
 def test_foreign_key_check_is_clean(db_path: Path) -> None:

@@ -13,6 +13,7 @@ from mealie_manager.clock import Clock, SystemClock
 from mealie_manager.config import Settings, load_settings
 from mealie_manager.db.session import make_engine, make_session_factory, run_migrations
 from mealie_manager.security import session_secret
+from mealie_manager.services.save_guard import SaveGuard
 from mealie_manager.web.csrf import csrf_middleware
 from mealie_manager.web.deps import LoginRedirect, require_login
 from mealie_manager.web.routes import auth, health, pages
@@ -60,6 +61,7 @@ def create_app(settings: Settings | None = None, overrides: Overrides | None = N
     app.state.session_factory = make_session_factory(engine)
     app.state.clock = overrides.clock if overrides.clock is not None else SystemClock()
     app.state.mealie_transport = overrides.mealie_transport
+    app.state.save_guard = SaveGuard()
     app.state.templates = Environment(
         loader=FileSystemLoader(WEB_DIR / "templates"),
         autoescape=select_autoescape(["html"]),

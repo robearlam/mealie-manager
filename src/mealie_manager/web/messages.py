@@ -1,6 +1,8 @@
 """User-facing message strings."""
 # ruff: noqa: S105 - these are UI messages that mention passwords, not credentials
 
+from mealie_manager.services.save import STALE_LEFT as SAVE_STALE_LEFT  # noqa: F401
+
 SET_PASSWORD_HEADING = "Set admin password"
 PASSWORD_REQUIRED = "Enter a password"
 PASSWORDS_DONT_MATCH = "Passwords don't match"
@@ -39,8 +41,13 @@ SWAP_NOT_ALLOWED = "That recipe can't be used in this slot"
 NO_SWAP_OPTIONS = "No other recipe is allowed here"
 
 # Save to Mealie (F10). The PRD names no wording; these follow its style.
-ALREADY_SAVED_WARNING = "This plan was already saved. Saving again adds another shopping list."
+ALREADY_SAVED_WARNING = (
+    "This plan was already saved. Saving again writes only entries that failed or changed."
+)
 SAVE_NOTHING_TO_DO = "Nothing to save — the plan has no recipes"
+SAVE_NOTHING_NEW = "Nothing new to save — every entry is already in Mealie"
+SAVE_IN_PROGRESS = "Save already running"
+SAVE_REMOVED = "Removed {removed} earlier {noun} from Mealie"
 SAVE_RESULT_SAVED = "Saved"
 SAVE_RESULT_FAILED = "Failed — {error}"
 SAVE_SUMMARY = "Saved {saved} of {total} entries"

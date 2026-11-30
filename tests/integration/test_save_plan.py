@@ -128,7 +128,7 @@ def test_all_good_saves_mark_the_plan_saved(
     assert {row.save_status for row in _slot_rows(app, pid)} == {"saved"}
 
 
-def test_second_save_warns_and_makes_a_second_list(
+def test_second_save_warns_and_makes_no_second_list(
     logged_in_client: TestClient, fake_mealie: FakeMealie
 ) -> None:
     _recipes(fake_mealie, 2)
@@ -137,7 +137,7 @@ def test_second_save_warns_and_makes_a_second_list(
     second = page(logged_in_client.post(f"/plans/{pid}/save"))
     assert not first.has("save-warning")
     assert "already saved" in second.text("save-warning")
-    assert len(fake_mealie.shopping_lists) == 2
+    assert len(fake_mealie.shopping_lists) == 1
     assert page(logged_in_client.get(f"/plans/{pid}")).has("save-warning")
 
 
@@ -235,7 +235,7 @@ def test_list_create_failure_sets_partial_and_skips_the_adds(
     pid = _service_plan(app, fake_mealie, clock, logged_in_client)
     client = _failing_list_client(fake_mealie, "/shopping/lists")
     with app.state.session_factory() as session:
-        outcome = SaveService(session, client, clock).save(pid)
+        outcome = SaveService(session, client).save(pid)
     assert outcome is not None
     assert outcome.plan_status == "partial"
     assert outcome.list_error == "Mealie returned an error (500)"
@@ -250,7 +250,7 @@ def test_list_add_failure_sets_partial_and_keeps_going(
     pid = _service_plan(app, fake_mealie, clock, logged_in_client)
     client = _failing_list_client(fake_mealie, "/recipe/")
     with app.state.session_factory() as session:
-        outcome = SaveService(session, client, clock).save(pid)
+        outcome = SaveService(session, client).save(pid)
     assert outcome is not None
     assert outcome.plan_status == "partial"
     assert outcome.list_error is not None
@@ -264,7 +264,7 @@ def test_rejected_key_fails_every_slot_and_leaves_the_plan_partial(
     pid = _service_plan(app, fake_mealie, clock, logged_in_client)
     client = MealieClient(fake_mealie.base_url, "wrong-key", fake_mealie.transport)
     with app.state.session_factory() as session:
-        outcome = SaveService(session, client, clock).save(pid)
+        outcome = SaveService(session, client).save(pid)
     assert outcome is not None
     assert (outcome.saved, outcome.failed) == (0, 2)
     assert outcome.plan_status == "partial"
@@ -278,4 +278,4 @@ def test_save_of_a_missing_plan_returns_none(
 ) -> None:
     client = MealieClient(fake_mealie.base_url, fake_mealie.api_key, fake_mealie.transport)
     with app.state.session_factory() as session:
-        assert SaveService(session, client, clock).save(404) is None
+        assert SaveService(session, client).save(404) is None

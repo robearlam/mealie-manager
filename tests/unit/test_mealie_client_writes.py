@@ -55,6 +55,53 @@ def test_note_entry_body_has_title_and_text_and_no_recipe_id() -> None:
     }
 
 
+def test_create_mealplan_entry_returns_the_entry_id() -> None:
+    client, _ = _scripted(httpx.Response(201, json={"id": "e-1"}), httpx.Response(201, json={}))
+    assert client.create_mealplan_entry(DAY, "dinner", recipe_id="r-1") == "e-1"
+    assert client.create_mealplan_entry(DAY, "dinner", recipe_id="r-1") is None
+
+
+def test_delete_mealplan_entry_path_and_quoting() -> None:
+    client, calls = _scripted(httpx.Response(200, json={}))
+    client.delete_mealplan_entry("e/1")
+    assert calls[0].method == "DELETE"
+    assert calls[0].url.raw_path == b"/api/households/mealplans/e%2F1"
+
+
+def test_delete_mealplan_entry_404_means_already_gone() -> None:
+    client, _ = _scripted(httpx.Response(404, json={}))
+    client.delete_mealplan_entry("e-1")
+
+
+def test_delete_mealplan_entry_errors_and_no_retry() -> None:
+    request = httpx.Request("DELETE", "https://m.example.com")
+    client, calls = _scripted(
+        httpx.Response(401),
+        httpx.Response(500, text="boom"),
+        httpx.ConnectError("down", request=request),
+        httpx.Response(200, json={}),
+    )
+    with pytest.raises(MealieAuthError):
+        client.delete_mealplan_entry("e-1")
+    with pytest.raises(MealieApiError):
+        client.delete_mealplan_entry("e-1")
+    with pytest.raises(MealieUnreachableError):
+        client.delete_mealplan_entry("e-1")
+    assert len(calls) == 3
+
+
+def test_fake_mealie_records_deletes_and_still_rejects_unknown_paths() -> None:
+    fake = FakeMealie()
+    entry = fake.add_mealplan(DAY)
+    client = MealieClient(fake.base_url, fake.api_key, fake.transport)
+    client.delete_mealplan_entry(entry.id)
+    assert fake.mealplans == []
+    assert [r.method for r in fake.writes] == ["DELETE"]
+    client.delete_mealplan_entry(entry.id)
+    with pytest.raises(AssertionError):
+        client._http.delete("api/households/other/1")
+
+
 def test_create_shopping_list_reads_back_the_id() -> None:
     client, calls = _scripted(httpx.Response(201, json={"id": "l-1", "name": "Plan"}))
     assert client.create_shopping_list("Plan") == ShoppingList("l-1", "Plan")

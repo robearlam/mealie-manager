@@ -12,7 +12,13 @@ from mealie_manager.domain.models import MEAL_ORDER, LeftoverMode, Meal, PlanSta
 from mealie_manager.services.plan_editing import SlotOptions, SwapResult
 from mealie_manager.services.planning import PlanService, PlanView
 from mealie_manager.services.save import SaveOutcome
-from mealie_manager.web.deps import PlanEditServiceDep, PlanServiceDep, SaveServiceDep, get_clock
+from mealie_manager.web.deps import (
+    PlanEditServiceDep,
+    PlanServiceDep,
+    SaveGuardDep,
+    SaveServiceDep,
+    get_clock,
+)
 from mealie_manager.web.forms import (
     DAYS_RANGE_BOUNDS,
     MAX_SEED,
@@ -26,9 +32,12 @@ from mealie_manager.web.messages import (
     NO_RECIPE_SLOT,
     NO_SWAP_OPTIONS,
     PLAN_APPROXIMATE,
+    SAVE_IN_PROGRESS,
     SAVE_LIST_CREATED,
     SAVE_LIST_FAILED,
+    SAVE_NOTHING_NEW,
     SAVE_NOTHING_TO_DO,
+    SAVE_REMOVED,
     SAVE_RESULT_FAILED,
     SAVE_RESULT_SAVED,
     SAVE_SUMMARY,
@@ -159,14 +168,23 @@ def _summary(outcome: SaveOutcome) -> str:
     """The one-line result of a save, with the list name or the list failure."""
     if outcome.nothing_to_save:
         return SAVE_NOTHING_TO_DO
-    text = SAVE_SUMMARY.format(saved=outcome.saved, total=outcome.saved + outcome.failed)
-    if outcome.failed:
-        text += SAVE_SUMMARY_FAILED.format(failed=outcome.failed)
+    if outcome.nothing_new:
+        return SAVE_NOTHING_NEW
+    parts: list[str] = []
+    total = outcome.saved + outcome.failed
+    if total:
+        text = SAVE_SUMMARY.format(saved=outcome.saved, total=total)
+        if outcome.failed:
+            text += SAVE_SUMMARY_FAILED.format(failed=outcome.failed)
+        parts.append(text)
+    if outcome.removed:
+        noun = "entry" if outcome.removed == 1 else "entries"
+        parts.append(SAVE_REMOVED.format(removed=outcome.removed, noun=noun))
     if outcome.list_error is not None:
-        return f"{text}. {SAVE_LIST_FAILED.format(error=outcome.list_error)}"
-    if outcome.list_name is not None:
-        return f"{text}. {SAVE_LIST_CREATED.format(name=outcome.list_name)}"
-    return text
+        parts.append(SAVE_LIST_FAILED.format(error=outcome.list_error))
+    elif outcome.list_name is not None:
+        parts.append(SAVE_LIST_CREATED.format(name=outcome.list_name))
+    return ". ".join(parts)
 
 
 def _render_plan(
@@ -292,16 +310,25 @@ def _seed_or_none(raw: str) -> int | None:
 
 @router.post("/plans/{plan_id}/save")
 def save_plan(
-    request: Request, plan_id: int, plans: PlanServiceDep, saver: SaveServiceDep
+    request: Request,
+    plan_id: int,
+    plans: PlanServiceDep,
+    saver: SaveServiceDep,
+    guard: SaveGuardDep,
 ) -> HTMLResponse:
     """Write the plan to Mealie and show per-slot results (F10)."""
     plan = plans.get(plan_id)
     if plan is None:
         raise HTTPException(status_code=404, detail="Plan not found")
+    warning = plan.status != PlanStatus.DRAFT.value
     if saver is None:
-        warning = plan.status != PlanStatus.DRAFT.value
         return _render_plan(request, plan, warning=warning, status=MEALIE_NOT_CONNECTED)
-    outcome = saver.save(plan_id)
+    if not guard.acquire(plan_id):
+        return _render_plan(request, plan, warning=warning, status=SAVE_IN_PROGRESS)
+    try:
+        outcome = saver.save(plan_id)
+    finally:
+        guard.release(plan_id)
     if outcome is None:
         raise HTTPException(status_code=404, detail="Plan not found")
     fresh = plans.get(plan_id)
