@@ -114,6 +114,16 @@ class SiteRule(Base):
     rule: Mapped[str] = mapped_column(String, nullable=False)
 
 
+class LlmProvider(Base):
+    """A linked LLM provider; a NULL model means the provider default."""
+
+    __tablename__ = "llm_providers"
+
+    provider: Mapped[str] = mapped_column(String, primary_key=True)
+    api_key_enc: Mapped[str] = mapped_column(String, nullable=False)
+    model: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
 class RecipeCache(Base):
     __tablename__ = "recipe_cache"
 

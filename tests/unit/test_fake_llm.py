@@ -1,6 +1,7 @@
 import pytest
 
-from tests.fakes.fake_llm import FakeLlmAuthError, FakeUrlFinder
+from mealie_manager.clients.llm.base import LlmAuthError
+from tests.fakes.fake_llm import FakeUrlFinder
 
 
 def test_records_calls_and_returns_urls() -> None:
@@ -22,12 +23,27 @@ def test_defaults_are_empty() -> None:
     assert finder.find_recipe_urls([], 1, []) == []
 
 
-def test_rejected_keys_fail_check_key() -> None:
+def test_rejected_keys_raise_the_real_auth_error() -> None:
     finder = FakeUrlFinder(api_key="sk-bad")
     finder.check_key()
     finder.rejected_keys.add("sk-bad")
-    with pytest.raises(FakeLlmAuthError):
+    with pytest.raises(LlmAuthError) as excinfo:
         finder.check_key()
-    with pytest.raises(FakeLlmAuthError):
+    assert excinfo.value.user_message == "Anthropic rejected the API key"
+    with pytest.raises(LlmAuthError, match="Anthropic rejected the API key"):
         finder.find_recipe_urls([], 1, [])
     assert finder.calls == []
+
+
+def test_auth_error_uses_the_display_name() -> None:
+    finder = FakeUrlFinder(api_key="k", provider="openai", rejected_keys={"k"})
+    with pytest.raises(LlmAuthError, match="OpenAI rejected the API key"):
+        finder.check_key()
+
+
+def test_check_key_calls_are_recorded() -> None:
+    finder = FakeUrlFinder(api_key="k1")
+    finder.check_key()
+    finder.api_key = "k2"
+    finder.check_key()
+    assert finder.key_checks == ["k1", "k2"]

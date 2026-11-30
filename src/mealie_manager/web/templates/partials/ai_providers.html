@@ -1,0 +1,9 @@
+<section id="ai-providers">
+  <h2>AI providers</h2>
+  <p data-testid="active-provider">{{ providers.active_label }}</p>
+  <p role="status" data-testid="providers-status">{{ providers.status }}</p>
+  {% if providers.errors.provider %}<p role="alert" data-testid="error-provider">{{ providers.errors.provider }}</p>{% endif %}
+  {% for provider in providers.entries %}
+  {% include "partials/provider_section.html" %}
+  {% endfor %}
+</section>
