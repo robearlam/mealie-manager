@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+</head>
+<body>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;family=IBM+Plex+Mono:wght@500&amp;family=Inter:wght@400;600&amp;display=swap">
+<style>
+body{margin:0;background:#f5f8f3;color:#17221b;font-family:"Inter",system-ui,sans-serif}
+a{color:#2d7a4e}a:hover{color:#1f5c3a}
+.mm{--ground:#f5f8f3;--surface:#ffffff;--sunk:#e9efe6;--line:#d3ddd0;--ink:#17221b;--muted:#56655b;--basil:#2d7a4e;--success:#1f6e43;--success-tint:#e0f2e6;--danger:#b42318;--danger-tint:#fde4e1}
+.nav{height:56px;display:flex;align-items:center;gap:24px;padding:0 32px;background:var(--surface);border-bottom:1px solid var(--line)}
+.brand{font:700 18px/24px "Bricolage Grotesque",sans-serif;margin-right:auto}
+.nav a{font:600 13px/18px "Inter",sans-serif;color:var(--ink);text-decoration:none;padding:18px 0}
+.nav a.on{color:var(--basil);box-shadow:inset 0 -2px var(--basil)}
+.quiet{background:none;border:0;color:var(--basil);font:600 13px/18px "Inter",sans-serif;padding:4px 8px;cursor:pointer}
+.btn{height:40px;padding:0 16px;border-radius:6px;font:600 13px/18px "Inter",sans-serif;letter-spacing:.02em;border:1px solid transparent;cursor:pointer}
+.primary{background:var(--basil);color:#fff}.secondary{background:var(--surface);color:var(--ink);border-color:var(--line)}
+.sec{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:32px;padding:28px 0;border-top:1px solid var(--line)}
+.sec h2{margin:0 0 6px;font:650 20px/26px "Bricolage Grotesque",sans-serif}
+.sec p{margin:0;font:400 14px/20px "Inter",sans-serif;color:var(--muted)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:16px}
+.f{display:flex;flex-direction:column;gap:8px}
+.f label{font:600 13px/18px "Inter",sans-serif;letter-spacing:.02em}
+.f input,.f textarea,.f select{padding:0 12px;height:40px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font:400 15px/22px "Inter",sans-serif}
+.f textarea{height:auto;padding:8px 12px;font:500 13px/20px "IBM Plex Mono",monospace}
+.hint{font:400 13px/18px "Inter",sans-serif;color:var(--muted)}
+.err input{border-color:var(--danger)}.err .hint{color:var(--danger)}
+.msg{padding:10px 12px;border-radius:6px;font:400 14px/20px "Inter",sans-serif}
+.ok{background:var(--success-tint);color:var(--success)}
+.rule{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;font:500 13px/18px "IBM Plex Mono",monospace}
+.pill{font:600 11px/16px "Inter",sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px}
+.allow{background:var(--success-tint);color:var(--success)}.deny{background:var(--danger-tint);color:var(--danger)}
+.prov{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:6px}
+.prov.on{border-color:var(--basil);box-shadow:inset 0 0 0 1px var(--basil)}
+</style>
+<div class="mm" style="min-height: 1180px; background: var(--ground);">
+<nav class="nav" aria-label="Main"><span class="brand">Mealie Manager</span><a href="#">Plan</a><a class="on" href="#" aria-current="page">Settings</a><button class="quiet">Log out</button></nav>
+<main style="max-width: 1120px; margin: 0 auto; padding: 32px; display: flex; flex-direction: column;">
+<h1 style="margin: 0 0 24px; font: 700 32px/38px 'Bricolage Grotesque', sans-serif; letter-spacing: -0.01em;">Settings</h1>
+<section class="sec" aria-labelledby="s1">
+<div><h2 id="s1">Mealie connection</h2><p>Where your recipes live. The API key is stored encrypted and only its last four characters are shown.</p></div>
+<div class="panel">
+<div class="f"><label for="url">Mealie URL</label><input id="url" value="https://mealie.home.example"></div>
+<div class="f"><label for="key">API key</label><input id="key" type="password" placeholder="Stored: ••••3f9a"></div>
+<div style="display: flex; gap: 8px;"><button class="btn primary">Save</button><button class="btn secondary">Test connection</button></div>
+<div class="msg ok" role="status">Connected — Mealie v2.8.0, 214 recipes</div>
+</div>
+</section>
+<section class="sec" aria-labelledby="s2">
+<div><h2 id="s2">AI providers</h2><p>Optional. Used only to find real recipes on the web. Planning from your library works without one.</p></div>
+<div class="panel">
+<div class="prov on"><span style="flex: 1; display: flex; flex-direction: column;"><b style="font: 600 15px/22px Inter, sans-serif;">Anthropic</b><span class="hint">Model: claude-sonnet-5-5 · key ••••a21c</span></span><span class="pill allow">Active</span><button class="quiet">Test</button></div>
+<div class="prov"><span style="flex: 1; display: flex; flex-direction: column;"><b style="font: 600 15px/22px Inter, sans-serif;">OpenAI</b><span class="hint">No key linked</span></span><button class="quiet">Add key</button></div>
+<div class="prov"><span style="flex: 1; display: flex; flex-direction: column;"><b style="font: 600 15px/22px Inter, sans-serif;">Google Gemini</b><span class="hint">No key linked</span></span><button class="quiet">Add key</button></div>
+</div>
+</section>
+<section class="sec" aria-labelledby="s3">
+<div><h2 id="s3">Planning</h2><p>How plans are built from your library.</p></div>
+<div class="panel">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;">
+<div class="f err"><label for="nr">No repeat within (days)</label><input id="nr" value="400"><span class="hint">Must be between 0 and 365</span></div>
+<div class="f"><label for="sc">Web suggestions per plan</label><input id="sc" value="3"><span class="hint">0 turns suggestions off when the library can fill the plan</span></div>
+</div>
+<div class="f"><label for="st">Staples (ignored when counting ingredients)</label><textarea id="st" rows="4">salt
+pepper
+olive oil
+water</textarea><span class="hint">One per line</span></div>
+<div><button class="btn primary">Save</button></div>
+</div>
+</section>
+<section class="sec" aria-labelledby="s4">
+<div><h2 id="s4">Recipe sites</h2><p>Allowed sites import without review. Blocked sites are never suggested.</p></div>
+<div class="panel">
+<div class="rule"><span style="flex: 1;">bbcgoodfood.com</span><span class="pill allow">Always allow</span><button class="quiet">Remove</button></div>
+<div class="rule"><span style="flex: 1;">allrecipes.com</span><span class="pill deny">Always block</span><button class="quiet">Remove</button></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end;">
+<div class="f" style="flex: 1 1 240px;"><label for="dom">Site</label><input id="dom" placeholder="example.com"></div>
+<button class="btn secondary">Always allow</button><button class="btn secondary">Always block</button>
+</div>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

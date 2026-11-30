@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New plan</title>
+</head>
+<body>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;family=IBM+Plex+Mono:wght@500&amp;family=Inter:wght@400;600&amp;display=swap">
+<style>
+body{margin:0;background:#f5f8f3;color:#17221b;font-family:"Inter",system-ui,sans-serif}
+a{color:#2d7a4e}a:hover{color:#1f5c3a}
+.mm{--ground:#f5f8f3;--surface:#ffffff;--sunk:#e9efe6;--line:#d3ddd0;--ink:#17221b;--muted:#56655b;--basil:#2d7a4e;--beet:#9a2d5b;--beet-tint:#f5dfe8;--saffron-tint:#fbedc8}
+.nav{height:56px;display:flex;align-items:center;gap:24px;padding:0 32px;background:var(--surface);border-bottom:1px solid var(--line)}
+.brand{font:700 18px/24px "Bricolage Grotesque",sans-serif;margin-right:auto}
+.nav a{font:600 13px/18px "Inter",sans-serif;color:var(--ink);text-decoration:none;padding:18px 0}
+.nav a.on{color:var(--basil);box-shadow:inset 0 -2px var(--basil)}
+.quiet{background:none;border:0;color:var(--basil);font:600 13px/18px "Inter",sans-serif;padding:4px 8px;cursor:pointer}
+.btn{height:44px;padding:0 20px;border-radius:6px;font:600 14px/18px "Inter",sans-serif;letter-spacing:.02em;border:1px solid transparent;cursor:pointer}
+.primary{background:var(--basil);color:#fff}
+.f{display:flex;flex-direction:column;gap:8px}
+.f label,.legend{font:600 13px/18px "Inter",sans-serif;letter-spacing:.02em}
+.f input{height:44px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font:400 15px/22px "Inter",sans-serif}
+.hint{font:400 13px/18px "Inter",sans-serif;color:var(--muted)}
+.opt{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font:400 15px/22px "Inter",sans-serif}
+.opt.on{border-color:var(--basil);box-shadow:inset 0 0 0 1px var(--basil)}
+.opt input{accent-color:#2d7a4e;width:18px;height:18px;margin:0}
+.opt.off{color:var(--muted);background:var(--sunk)}
+</style>
+<div class="mm" style="min-height: 860px; background: var(--ground);">
+<nav class="nav" aria-label="Main"><span class="brand">Mealie Manager</span><a class="on" href="#" aria-current="page">Plan</a><a href="#">Settings</a><button class="quiet">Log out</button></nav>
+<main style="max-width: 1120px; margin: 0 auto; padding: 40px 32px; display: flex; flex-wrap: wrap; gap: 48px;">
+<form style="flex: 1 1 520px; max-width: 560px; display: flex; flex-direction: column; gap: 24px;">
+<div style="display: flex; flex-direction: column; gap: 6px;">
+<h1 style="margin: 0; font: 700 32px/38px 'Bricolage Grotesque', sans-serif; letter-spacing: -0.01em;">Plan your meals</h1>
+<p style="margin: 0; font: 400 15px/22px Inter, sans-serif; color: var(--muted);">Recipes come from your Mealie library. Plans favour recipes that share ingredients, so the shopping list stays short.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;">
+<div class="f"><label for="start">Start date</label><input id="start" value="Tue 01 Dec"></div>
+<div class="f"><label for="days">Days</label><input id="days" value="5"></div>
+<div class="f"><label for="people">People eating</label><input id="people" value="2"></div>
+</div>
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px;">
+<legend class="legend" style="margin-bottom: 8px;">Meals</legend>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;">
+<label class="opt"><input type="checkbox"> Breakfast</label>
+<label class="opt on"><input type="checkbox" checked> Lunch</label>
+<label class="opt on"><input type="checkbox" checked> Dinner</label>
+</div>
+</fieldset>
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px;">
+<legend class="legend" style="margin-bottom: 8px;">Leftovers</legend>
+<label class="opt"><input type="radio" name="lo"> Don't use leftovers</label>
+<label class="opt"><input type="radio" name="lo"> Same meal the next day</label>
+<label class="opt on"><input type="radio" name="lo" checked> Next day's lunch</label>
+<span class="hint">"Next day's lunch" needs lunch to be one of the meals.</span>
+</fieldset>
+<div style="display: flex; align-items: center; gap: 16px;"><button class="btn primary" type="button">Make plan</button><span class="hint">10 slots · about 5 recipes to cook</span></div>
+</form>
+<aside style="flex: 1 1 320px; max-width: 400px; align-self: flex-start; display: flex; flex-direction: column; gap: 12px; padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;">
+<h2 style="margin: 0; font: 650 18px/24px 'Bricolage Grotesque', sans-serif;">How plans are made</h2>
+<ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font: 400 14px/20px Inter, sans-serif; color: var(--ink);">
+<li>Fewest distinct ingredients to buy. Salt, pepper and oils don't count.</li>
+<li>No recipe repeats within <span style="font: 500 13px/18px 'IBM Plex Mono', monospace;">14 days</span> of when it was last cooked.</li>
+<li>Recipes that serve more than you need fill the next day's lunch.</li>
+<li>Web recipes are suggested, never invented. You approve each one.</li>
+</ul>
+<a href="#" style="font: 600 13px/18px Inter, sans-serif;">Change planning settings</a>
+</aside>
+</main>
+</div>
+</body>
+</html>
