@@ -14,12 +14,14 @@ from mealie_manager.domain.models import (
     RecipeDetail,
     RecipePage,
     RecipeSummary,
+    ScrapePreview,
     ShoppingList,
     major_version,
 )
 
 RECIPE_PAGE_SIZE = 100
 TIMEOUT = httpx.Timeout(10.0)
+SCRAPE_TIMEOUT = httpx.Timeout(30.0)
 RETRY_STATUSES = {502, 503, 504}
 MIN_MAJOR_VERSION = 2
 
@@ -135,6 +137,28 @@ def _ingredient_line(raw: object) -> IngredientLine:
         "",
     )
     return IngredientLine(food_name, text)
+
+
+def _scrape_preview(body: dict[str, Any], url: str) -> ScrapePreview:
+    """Map a test-scrape reply; a blank name or no usable ingredient line is an error."""
+    name = _optional_str(body.get("name"))
+    if name is None or not name.strip():
+        raise MealieApiError(200, "page has no recipe name")
+    raw_lines = body.get("recipeIngredient")
+    lines = raw_lines if isinstance(raw_lines, list) else []
+    ingredients = tuple(
+        line
+        for line in (_ingredient_line(raw) for raw in lines)
+        if line.food_name is not None or line.text
+    )
+    if not ingredients:
+        raise MealieApiError(200, "page has no ingredients")
+    return ScrapePreview(
+        name=name,
+        ingredients=ingredients,
+        servings=_servings(body.get("recipeServings")),
+        url=url,
+    )
 
 
 def _mealplan_entry(item: object) -> MealplanEntry:
@@ -321,16 +345,58 @@ class MealieClient:
         path = f"{lists}/{quote(list_id, safe='')}/recipe/{quote(recipe_id, safe='')}"
         self._post_json(path, {"recipeIncrementQuantity": 1})
 
-    def _post_json(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
-        """POST JSON once (writes are never retried, ADR-005); return the JSON object or ``{}``."""
+    def test_scrape(self, url: str) -> ScrapePreview:
+        """Preview what Mealie would import from ``url``; writes nothing (F06, F07).
+
+        ``POST /api/recipes/test-scrape-url``, once, 30 s timeout (ADR-005).
+        """
+        response = self._post(
+            "api/recipes/test-scrape-url", {"url": url, "useOpenAI": False}, SCRAPE_TIMEOUT
+        )
         try:
-            response = self._http.post(path, json=payload)
+            body = response.json()
+        except ValueError as exc:
+            raise MealieApiError(response.status_code, "response is not JSON") from exc
+        if not isinstance(body, dict):
+            raise MealieApiError(response.status_code, "unexpected response shape")
+        return _scrape_preview(body, url)
+
+    def create_from_url(self, url: str) -> str:
+        """Have Mealie import ``url`` as a recipe; return its slug (F09).
+
+        ``POST /api/recipes/create/url``, once, 30 s timeout (ADR-005).
+        """
+        response = self._post(
+            "api/recipes/create/url", {"url": url, "includeTags": False}, SCRAPE_TIMEOUT
+        )
+        try:
+            slug = response.json()
+        except ValueError as exc:
+            raise MealieApiError(response.status_code, "response is not JSON") from exc
+        if not isinstance(slug, str) or not slug:
+            raise MealieApiError(response.status_code, "missing slug")
+        return slug
+
+    def _post(
+        self, path: str, payload: dict[str, Any], timeout: httpx.Timeout | None = None
+    ) -> httpx.Response:
+        """POST JSON once (writes are never retried, ADR-005); map failures to MealieError."""
+        try:
+            if timeout is None:
+                response = self._http.post(path, json=payload)
+            else:
+                response = self._http.post(path, json=payload, timeout=timeout)
         except httpx.TransportError as exc:
             raise MealieUnreachableError(self._base_url) from exc
         if response.status_code in (401, 403):
             raise MealieAuthError(response.status_code)
         if not response.is_success:
             raise MealieApiError(response.status_code, response.text[:200])
+        return response
+
+    def _post_json(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+        """POST JSON once; return the JSON object or ``{}`` when the reply is not one."""
+        response = self._post(path, payload)
         try:
             body = response.json()
         except ValueError:
