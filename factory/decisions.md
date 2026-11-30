@@ -1,5 +1,9 @@
 # Decisions
 
+## T016 QA (RUN-2026-11-30-T016-QA)
+
+- Correctness-pass findings on `place`/schema contradict recorded plan decisions and are non-blocking: `cooks` is the caller's list of other cooks of the suggested recipe (T017 must exclude the target slot's own date); swapping a leftover source is left to T018's recompute; `target_slot_id` SET NULL stays, so T018 must treat a fill/swap suggestion with a NULL target as unplaced.
+
 ## Decomposition (RUN-2026-11-29-PROJECT-DECOMP)
 
 - **Feature 9 split across milestones.** The PRD's Delivery Milestones put feature 9 wholly in
@@ -243,3 +247,14 @@
 - T024 (RUN-2026-11-30-T024-QA-REV2): The "nothing new" re-save leaves a `partial` plan `partial` after an earlier list-add failure, and its text says every entry is already in Mealie. The text is true of entries, and the plan decides that a nothing-to-write re-save leaves status alone. Spec question, non-blocking; it shares the fix with the list-add retry in the follow-up task.
 - T024 (RUN-2026-11-30-T024-QA-REV2): The guard serialises saves of one plan only; swap, clear and regenerate during a save are not blocked. Criterion 8 requires only overlapping saves to write once. Non-blocking; each slot commits separately, and a concurrent edit just leaves that slot pending for the next save.
 - T024 (RUN-2026-11-30-T024-QA-REV2): Mealie v2.8.0 returns an integer meal-plan entry id; the client now stores it as a `str`, which the design standard's "ids stored as strings" rule matches. No change to the plan.
+
+## T016 Plan (RUN-2026-11-30-T016-PLAN)
+
+- T016 (RUN-2026-11-30-T016-PLAN): `place` returns the target as a slot key `(date, meal)`, not a database id — the domain stays free of persistence ids and T017 maps the key to `target_slot_id`.
+- T016 (RUN-2026-11-30-T016-PLAN): `place` takes `SlotState` slots, a recipe-id-to-keys map and a `cooks` date collection, and reuses public `variety.swap_allowed` — no variety logic is copied and nothing private is exposed.
+- T016 (RUN-2026-11-30-T016-PLAN): Distinct counts use `RECIPE` slots only — leftover slots repeat their source's keys, so they never change the union.
+- T016 (RUN-2026-11-30-T016-PLAN): `suggestions.target_slot_id` is `ON DELETE SET NULL` — regenerate and edits recreate slot rows, and a suggestion must survive that without an IntegrityError.
+- T016 (RUN-2026-11-30-T016-PLAN): `UtcDateTime` named in the task does not exist, so `denied_at` uses `DateTime(timezone=True)` like `Plan.created_at` — a new type is not worth it for one column.
+- T016 (RUN-2026-11-30-T016-PLAN): No unique constraint on `(plan_id, url)` — ADR-004 gives none and the duplicate drop is a T017 pipeline check.
+- T016 (RUN-2026-11-30-T016-PLAN): `set_status` takes an optional `mealie_recipe_id` and denied-URL `add` is idempotent — T018 records the import in one update and denying twice must not fail.
+- T016 (RUN-2026-11-30-T016-PLAN): Swapping a slot that is a leftover source is allowed by `place` (the spec ranks by count only); T018's leftover recompute empties the orphaned leftover slot.
