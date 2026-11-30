@@ -57,3 +57,18 @@ factory/validate all
 Contract tests run against a real Mealie and are skipped unless `MEALIE_TEST_URL` is set, for
 example `MEALIE_TEST_URL=http://localhost:9925` with the compose Mealie. They log in as Mealie's
 default admin and clean up what they create. CI sets `MEALIE_TEST_REQUIRED=1` so they cannot skip.
+
+## Smoke tests
+
+Smoke tests call the real LLM providers to confirm the default models and web-search tool shapes
+still work. They make real, billed API calls (small ones), are run by hand, and never run in CI
+or in `factory/validate all`.
+
+```
+ANTHROPIC_API_KEY=... OPENAI_API_KEY=... GEMINI_API_KEY=... uv run pytest -m smoke
+```
+
+A provider whose variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY`) is unset is
+skipped. A failure may mean a default model was retired or a tool shape changed: update the
+constant in `src/mealie_manager/config.py` (and `tests/unit/test_llm_registry.py`) rather than
+assuming an adapter bug.
