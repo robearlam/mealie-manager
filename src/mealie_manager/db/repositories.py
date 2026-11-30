@@ -12,6 +12,7 @@ from mealie_manager.db.models import (
     Plan,
     PlanSlot,
     RecipeCache,
+    SiteRule,
     Suggestion,
 )
 from mealie_manager.domain.edits import SlotState
@@ -287,6 +288,30 @@ class DeniedUrlRepository:
         """Forget every denied URL; return how many were removed."""
         result = self._session.execute(delete(DeniedUrl))
         return int(result.rowcount)  # type: ignore[attr-defined]  # CursorResult has rowcount
+
+
+class SiteRuleRepository:
+    """Access to the ``site_rules`` table."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def all(self) -> Sequence[SiteRule]:
+        return self._session.scalars(select(SiteRule).order_by(SiteRule.domain)).all()
+
+    def set(self, domain: str, rule: str) -> None:
+        """Store the rule for a domain, replacing any earlier one."""
+        self._session.merge(SiteRule(domain=domain, rule=rule))
+        self._session.flush()
+
+    def delete(self, domain: str) -> bool:
+        """Remove a domain; True when it was there."""
+        row = self._session.get(SiteRule, domain)
+        if row is None:
+            return False
+        self._session.delete(row)
+        self._session.flush()
+        return True
 
 
 class SettingsRepository:

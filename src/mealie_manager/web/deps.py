@@ -16,6 +16,7 @@ from mealie_manager.services.planning import PlanService
 from mealie_manager.services.save import SaveService
 from mealie_manager.services.save_guard import SaveGuard
 from mealie_manager.services.settings import MealieSettingsService, PlanningSettingsService
+from mealie_manager.services.site_rules import SiteRulesService
 
 
 def get_db(request: Request) -> Iterator[Session]:
@@ -59,6 +60,13 @@ def get_planning_settings_service(
 
 
 PlanningSettingsDep = Annotated[PlanningSettingsService, Depends(get_planning_settings_service)]
+
+
+def get_site_rules_service(db: Annotated[Session, Depends(get_db)]) -> SiteRulesService:
+    return SiteRulesService(db)
+
+
+SiteRulesDep = Annotated[SiteRulesService, Depends(get_site_rules_service)]
 
 
 def get_mealie_client(

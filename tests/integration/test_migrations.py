@@ -13,6 +13,7 @@ from mealie_manager.db.base import Base
 from mealie_manager.db.session import alembic_config, make_engine, run_migrations
 
 EXPECTED = {
+    "site_rules": {"domain", "rule"},
     "app_settings": {
         "id",
         "admin_password_hash",
@@ -151,7 +152,7 @@ def test_existing_plans_read_as_exhaustive_after_0002(tmp_path: Path) -> None:
     run_migrations(path)
     with engine.connect() as conn:
         assert conn.execute(text("SELECT exhaustive FROM plans")).scalar_one() == 1
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0004"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0005"
 
 
 def test_m1_saved_plan_survives_0004(tmp_path: Path) -> None:
@@ -177,7 +178,8 @@ def test_m1_saved_plan_survives_0004(tmp_path: Path) -> None:
         assert conn.execute(text("SELECT status FROM plans")).scalar_one() == "saved"
         assert conn.execute(text("SELECT save_status FROM plan_slots")).scalar_one() == "saved"
         assert conn.execute(text("SELECT count(*) FROM suggestions")).scalar_one() == 0
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0004"
+        assert conn.execute(text("SELECT count(*) FROM site_rules")).scalar_one() == 0
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0005"
 
 
 def test_existing_saved_plans_get_empty_tracking_after_0003(tmp_path: Path) -> None:

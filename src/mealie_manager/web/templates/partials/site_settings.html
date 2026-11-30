@@ -1,0 +1,35 @@
+<section id="site-settings">
+  <h2>Sites</h2>
+  <form method="post" action="/settings/sites" hx-post="/settings/sites" hx-target="#site-settings" hx-swap="outerHTML" data-testid="site-form">
+    <p>
+      <label for="site-domain">Domain</label>
+      <input id="site-domain" name="domain" type="text" value="{{ sites.fields.domain }}" placeholder="bbcgoodfood.com">
+      {% if sites.errors.domain %}<span role="alert" data-testid="error-domain">{{ sites.errors.domain }}</span>{% endif %}
+    </p>
+    <p>
+      <label for="site-rule">List</label>
+      <select id="site-rule" name="rule">
+        <option value="allow"{% if sites.fields.rule == "allow" %} selected{% endif %}>Always allow</option>
+        <option value="deny"{% if sites.fields.rule == "deny" %} selected{% endif %}>Always deny</option>
+      </select>
+      {% if sites.errors.rule %}<span role="alert" data-testid="error-rule">{{ sites.errors.rule }}</span>{% endif %}
+    </p>
+    <button type="submit">Save</button>
+  </form>
+  <p role="status" data-testid="sites-status">{{ sites.status }}</p>
+  {% if sites.entries %}
+  <ul>
+    {% for entry in sites.entries %}
+    <li data-testid="site-rule-{{ entry.domain }}" data-rule="{{ entry.rule.value }}">
+      <span>{{ entry.domain }}</span>
+      <span>{{ "Always allow" if entry.rule.value == "allow" else "Always deny" }}</span>
+      <form method="post" action="/settings/sites/{{ entry.domain }}/delete" hx-post="/settings/sites/{{ entry.domain }}/delete" hx-target="#site-settings" hx-swap="outerHTML">
+        <button type="submit">Remove</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>No sites listed</p>
+  {% endif %}
+</section>
