@@ -350,3 +350,13 @@
 - T012 (RUN-2026-11-30-T012-QA): An empty, blocked or safety-filtered reply (Gemini `response.text` None, OpenAI non-completed status) giving `[]` and no error follows criterion 3 ("a reply with no URL gives `[]` without an error") and the plan's design (`response.text or ""`). Spec question, non-blocking; surfacing a provider error for blocked or incomplete replies needs a new decision, with T020's live run.
 - T012 (RUN-2026-11-30-T012-QA): `httpx2` is imported directly by three adapters but not declared in `pyproject.toml`. The plan defers `uv add httpx2` to the T011 follow-up, and the locked install resolves it. Non-blocking; declare it in the follow-up.
 - T012 (RUN-2026-11-30-T012-QA): Setting `options.httpx_client` after construction instead of passing it to `HttpOptions(...)` is a small deviation from the plan's wording; tests prove the injected client is used. Non-blocking.
+
+## T020 plan (RUN-2026-11-30-T020-PLAN)
+
+- T020 (RUN-2026-11-30-T020-PLAN): Default model constants are left unchanged — the factory has no keys, so no replacement can be confirmed; notes record "not yet confirmed" and flag `claude-sonnet-4-5` as past end of life.
+- T020 (RUN-2026-11-30-T020-PLAN): Runtime `pytest.skip()` in a helper rather than `skipif` — the ban in the testing standard covers pending acceptance tests only, and the reason can name the variable.
+- T020 (RUN-2026-11-30-T020-PLAN): Three explicit tests, not one parametrised test — the task says one test per provider, and `-k <provider>` controls cost.
+- T020 (RUN-2026-11-30-T020-PLAN): Smoke assertions do not require a non-empty result — the task says to assert only list-of-http(s)-URLs and the count cap.
+- T020 (RUN-2026-11-30-T020-PLAN): Added `tests/unit/test_smoke_layout.py` (AST import allow-list and marker check) — those criteria cannot be shown by a keyless run.
+- T020 (RUN-2026-11-30-T020-PLAN): No `pyproject.toml` change — the `smoke` marker and `-m 'not smoke'` already exist; Build only verifies that a later `-m smoke` overrides it.
+- T020 (RUN-2026-11-30-T020-QA): The smoke test passing on an empty URL list contradicts no defect bar; criterion 2 and the plan forbid asserting non-empty. Spec question, non-blocking. A retired model or changed tool shape returning [] stays green; tightening needs a human decision after the first live run. The substring-based layout checks are Low and non-blocking.
