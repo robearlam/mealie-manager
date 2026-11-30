@@ -1,7 +1,16 @@
 import pytest
 
-from mealie_manager.domain.ingredients import ingredient_key, ingredient_keys, parse_staples
+from mealie_manager.domain.ingredients import (
+    ingredient_key,
+    ingredient_keys,
+    parse_staples,
+    staple_set,
+)
 from mealie_manager.domain.models import IngredientLine
+
+
+def test_staple_set_normalises() -> None:
+    assert staple_set([" Salt ", "Black  Pepper", ""]) == {"salt", "black pepper"}
 
 
 def test_parse_staples_normalises_and_deduplicates_in_entry_order() -> None:

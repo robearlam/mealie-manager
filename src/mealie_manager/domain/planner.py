@@ -6,6 +6,7 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
+from mealie_manager.domain.ingredients import staple_set
 from mealie_manager.domain.models import LeftoverMode, Recipe, SlotKind
 from mealie_manager.domain.slots import Slot, leftover_target
 from mealie_manager.domain.variety import is_allowed
@@ -200,7 +201,9 @@ def plan_meals(
     A recipe may fill a slot only when the no-repeat window allows it, counting
     ``last_cooked`` (recipe id -> last date from Mealie) and earlier slots of this plan.
     A cooked recipe serving at least twice ``people`` gives its target slot leftovers.
+    ``staples`` may be raw names or already normalised; both give the same outcome.
     """
+    staples = staple_set(staples)
     ordered = sorted(recipes, key=lambda recipe: recipe.id)
     key_ids: dict[str, int] = {}
     indexed = [

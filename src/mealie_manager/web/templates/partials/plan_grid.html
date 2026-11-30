@@ -53,6 +53,7 @@
       {% endfor %}
     </tbody>
   </table>
+  {% if not plan.exhaustive %}<p role="status" data-testid="plan-approximate">{{ approximate_text }}</p>{% endif %}
   {% if save_warning %}<p class="warning" data-testid="save-warning">{{ save_warning }}</p>{% endif %}
   {% if save_status %}<p role="status" data-testid="save-status">{{ save_status }}</p>{% endif %}
   {% if edit_status %}<p role="status" data-testid="edit-status">{{ edit_status }}</p>{% endif %}

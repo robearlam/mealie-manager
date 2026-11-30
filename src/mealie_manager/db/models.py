@@ -4,6 +4,7 @@ import datetime as dt
 
 from sqlalchemy import (
     JSON,
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -12,6 +13,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     text,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -51,6 +53,7 @@ class Plan(Base):
     leftovers: Mapped[str] = mapped_column(String, nullable=False)
     seed: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String, nullable=False, server_default="draft")
+    exhaustive: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=true())
 
 
 class PlanSlot(Base):

@@ -10,7 +10,6 @@ from sqlalchemy.orm import Session
 from mealie_manager.clients.mealie import MealieClient
 from mealie_manager.clock import Clock
 from mealie_manager.db.repositories import PlanRepository, SettingsRepository
-from mealie_manager.domain.ingredients import staple_set
 from mealie_manager.domain.models import (
     MEAL_ORDER,
     LeftoverMode,
@@ -19,7 +18,7 @@ from mealie_manager.domain.models import (
     Recipe,
     SlotKind,
 )
-from mealie_manager.domain.planner import PlanOutcome, plan_meals, serving_note
+from mealie_manager.domain.planner import MAX_NODES, PlanOutcome, plan_meals, serving_note
 from mealie_manager.domain.slots import Slot, build_slots
 from mealie_manager.domain.variety import history_window, last_cooks
 from mealie_manager.services.library import LibraryService
@@ -58,6 +57,7 @@ class PlanView:
     leftovers: str
     status: str
     slots: tuple[SlotView, ...]
+    exhaustive: bool = True
 
     @property
     def end(self) -> dt.date:
@@ -107,8 +107,10 @@ class PlanService:
         return plan_meals(
             recipes,
             slots,
-            staple_set(settings.staples),
+            settings.staples,
             seed,
+            # Read at call time: tests lower services.planning.MAX_NODES to force a cut-off.
+            max_nodes=MAX_NODES,
             no_repeat_days=no_repeat_days,
             last_cooked=history_for(self._client, start, no_repeat_days),
             people=people,
@@ -138,6 +140,7 @@ class PlanService:
             seed=new_seed,
         )
         self._plans.set_seed(plan_id, new_seed)
+        self._plans.set_exhaustive(plan_id, outcome.exhaustive)
         self._plans.replace_slots(plan_id, outcome.slots)
         self._session.commit()
         return True
@@ -166,6 +169,7 @@ class PlanService:
             leftovers=request.leftovers.value,
             seed=seed,
             slots=outcome.slots,
+            exhaustive=outcome.exhaustive,
         )
         self._session.commit()
         return plan_id
@@ -207,4 +211,5 @@ class PlanService:
             leftovers=plan.leftovers,
             status=plan.status,
             slots=slots,
+            exhaustive=plan.exhaustive,
         )

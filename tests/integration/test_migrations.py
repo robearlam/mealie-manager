@@ -3,13 +3,14 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 
 from mealie_manager.db.base import Base
-from mealie_manager.db.session import make_engine, run_migrations
+from mealie_manager.db.session import alembic_config, make_engine, run_migrations
 
 EXPECTED = {
     "app_settings": {
@@ -33,6 +34,7 @@ EXPECTED = {
         "leftovers",
         "seed",
         "status",
+        "exhaustive",
     },
     "plan_slots": {
         "id",
@@ -116,6 +118,23 @@ def test_slot_unique_constraint_and_cascade(db_path: Path) -> None:
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM plans WHERE id = 1"))
         assert conn.execute(text("SELECT count(*) FROM plan_slots")).scalar_one() == 0
+
+
+def test_existing_plans_read_as_exhaustive_after_0002(tmp_path: Path) -> None:
+    path = tmp_path / "old.db"
+    command.upgrade(alembic_config(path), "0001")
+    engine = make_engine(path)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO plans (created_at, start_date, days, people, meals, leftovers, seed)"
+                " VALUES ('2026-11-30 00:00:00', '2026-12-01', 1, 2, '[\"dinner\"]', 'none', 1)"
+            )
+        )
+    run_migrations(path)
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT exhaustive FROM plans")).scalar_one() == 1
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0002"
 
 
 def test_foreign_key_check_is_clean(db_path: Path) -> None:

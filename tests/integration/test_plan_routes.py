@@ -429,3 +429,61 @@ def test_changed_staples_through_the_settings_route_change_the_plan(
 def test_plan_page_heading_names_range_and_people(logged_in_client: TestClient) -> None:
     doc = page(post_plan(logged_in_client, days=3, people=4))
     assert doc.text("plan-heading") == "2026-12-01 to 2026-12-03, 4 people"
+
+
+APPROXIMATE = "Approximate plan: the search was cut short"
+_BUDGET = "mealie_manager.services.planning.MAX_NODES"
+
+
+def _four_recipes(fake: FakeMealie) -> None:
+    fake.add_recipe("A", ["chicken", "peppers", "rice", "soy sauce"])
+    fake.add_recipe("B", ["chicken", "peppers", "tortillas", "onion"])
+    fake.add_recipe("C", ["beef mince", "pasta sheets", "tomato", "cheese"])
+    fake.add_recipe("D", ["rice", "peppers", "egg", "soy sauce"])
+
+
+def _assert_approximate(doc: Page) -> None:
+    element = doc.one("plan-approximate")
+    assert element.text == APPROXIMATE
+    assert element.attrs.get("role") == "status"
+
+
+def test_cut_short_plan_shows_the_message_on_create_and_reload(
+    logged_in_client: TestClient,
+    app: FastAPI,
+    fake_mealie: FakeMealie,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _four_recipes(fake_mealie)
+    monkeypatch.setattr(_BUDGET, 1)
+    response = post_plan(logged_in_client, days=3)
+    _assert_approximate(page(response))
+    _assert_approximate(page(logged_in_client.get(f"/plans/{plan_id(response)}")))
+    assert [row.exhaustive for row in _rows(app, Plan)] == [False]
+
+
+def test_exhaustive_plan_has_no_message_on_create_or_reload(
+    logged_in_client: TestClient, app: FastAPI, fake_mealie: FakeMealie
+) -> None:
+    fake_mealie.add_recipe("Soup", ["leek"])
+    response = post_plan(logged_in_client, days=1)
+    assert not page(response).has("plan-approximate")
+    assert not page(logged_in_client.get(f"/plans/{plan_id(response)}")).has("plan-approximate")
+    assert [row.exhaustive for row in _rows(app, Plan)] == [True]
+
+
+def test_regenerate_reevaluates_the_flag(
+    logged_in_client: TestClient, fake_mealie: FakeMealie, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _four_recipes(fake_mealie)
+    with monkeypatch.context() as patch:
+        patch.setattr(_BUDGET, 1)
+        pid = plan_id(post_plan(logged_in_client, days=3))
+    assert page(logged_in_client.get(f"/plans/{pid}")).has("plan-approximate")
+    regenerated = logged_in_client.post(f"/plans/{pid}/regenerate")
+    assert not page(regenerated).has("plan-approximate")
+    assert not page(logged_in_client.get(f"/plans/{pid}")).has("plan-approximate")
+    monkeypatch.setattr(_BUDGET, 1)
+    again = logged_in_client.post(f"/plans/{pid}/regenerate")
+    _assert_approximate(page(again))
+    _assert_approximate(page(logged_in_client.get(f"/plans/{pid}")))
