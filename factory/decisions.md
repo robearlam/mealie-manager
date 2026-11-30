@@ -258,3 +258,23 @@
 - T016 (RUN-2026-11-30-T016-PLAN): No unique constraint on `(plan_id, url)` — ADR-004 gives none and the duplicate drop is a T017 pipeline check.
 - T016 (RUN-2026-11-30-T016-PLAN): `set_status` takes an optional `mealie_recipe_id` and denied-URL `add` is idempotent — T018 records the import in one update and denying twice must not fail.
 - T016 (RUN-2026-11-30-T016-PLAN): Swapping a slot that is a leftover source is allowed by `place` (the spec ranks by count only); T018's leftover recompute empties the orphaned leftover slot.
+
+## T015 Plan (RUN-2026-11-30-T015-PLAN)
+
+- T015 (RUN-2026-11-30-T015-PLAN): `test_scrape` returns a new domain type `ScrapePreview(name, ingredients: tuple[IngredientLine, ...], servings, url)` — reusing `IngredientLine` lets T017 derive keys with the existing `domain/ingredients.py`.
+- T015 (RUN-2026-11-30-T015-PLAN): A page with no name or no usable ingredient raises the existing `MealieApiError(200, "...")` and no new error class is added — the task says to reuse the existing messages, and the user-facing text stays "Mealie returned an error (200)"; callers only drop the URL.
+- T015 (RUN-2026-11-30-T015-PLAN): `test_scrape` echoes the URL the caller passed, not one from Mealie's reply — the dedupe and allow/deny checks compare the app's own normalised URL.
+- T015 (RUN-2026-11-30-T015-PLAN): `create_from_url` returns the slug string from Mealie's JSON-string reply and a non-string or empty reply is `MealieApiError(200, ...)` — the task says the caller then fetches with `get_recipe`.
+- T015 (RUN-2026-11-30-T015-PLAN): Both calls POST once with a 30 s timeout set per request, never retried — ADR-005 retries idempotent GETs only, and `create-url` writes.
+- T015 (RUN-2026-11-30-T015-PLAN): `FakeMealie.create-url` answers 409 when a recipe with the same `org_url` exists and 400 for an unknown page — mirrors Mealie's duplicate and scrape-failure answers; the contract test confirms the real status and the fake is fixed if it differs.
+- T015 (RUN-2026-11-30-T015-PLAN): The contract fixture page server is built here (stdlib `http.server` in a session fixture, bound to the port of `MEALIE_TEST_FIXTURE_BASE_URL`) — ADR-003 specifies it, no `tests/contract/pages/` exists yet and these are its first users.
+
+## T015 QA round 2 (RUN-2026-11-30-T015-QA-2)
+
+- T015 (RUN-2026-11-30-T015-QA-2): Skipping the scrape contract tests when `MEALIE_TEST_FIXTURE_BASE_URL` is unset, even under `MEALIE_TEST_REQUIRED=1`, does not breach the testing standard, which gates only on `MEALIE_TEST_URL`. It weakens the intent of required mode, so it is non-blocking. Restore the fail in required mode once CI sets the fixture URL.
+- T015 (RUN-2026-11-30-T015-QA-2): The human-supplied CI log shows real Mealie v2.8.0 refuses scrape and import of private or local addresses (500, `InvalidDomainError`). The happy-path fixture contract tests assert false behaviour, and `FakeMealie` accepts local pages. This is blocking under the testing standard's "fix the fake in the same change", and the plan's fallback applies (assert the error path).
+
+## T015 QA round 3 (RUN-2026-11-30-T015-QA-3)
+
+- T015 (RUN-2026-11-30-T015-QA-3): Build-3 resolves the round 2 blocking issue. Contract tests assert `MealieApiError` 500 and no recipe created for local addresses, and `FakeMealie.mark_local` agrees. Verdict Pass With Minor Issues. The real-Mealie success shapes (servings, slug, 400, 409) stay unverified and belong to T022.
+- T015 (RUN-2026-11-30-T015-QA-3): A blank name or no ingredients raising `MealieApiError(200, ...)` with the generic user message is the planned behaviour (plan criteria 2 and 7). The PRD has no exact wording for it, so it is not a defect. Any specific wording is for T017 and T018.

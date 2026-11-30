@@ -81,6 +81,10 @@ shopping list, which is additive.
 - Mealie in CI must reach the fixture page server for scrape contract tests; if the pinned
   Mealie blocks private addresses, those tests fall back to asserting the error path and the
   scrape happy path is covered only by the fake (to be recorded at Skeleton if it happens).
+- This happened (T015): Mealie v2.8.0 blocks private and local addresses and answers 500 to
+  `test-scrape-url` and `create/url` for the fixture server. The scrape contract tests assert
+  that refusal (`MealieApiError`, status 500, nothing created). `FakeMealie.mark_local(host)`
+  reproduces it, and the scrape happy path is proven only against the fake.
 
 ## Alternatives Considered
 

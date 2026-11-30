@@ -6,7 +6,10 @@ Registered so far: ``GET /api/app/about`` (T001), ``GET /api/recipes`` with pagi
 ``POST /api/households/mealplans`` (500 when ``fail_mealplan_on`` matches, 404 for an unknown
 ``recipeId``), ``POST /api/households/shopping/lists`` and
 ``POST /api/households/shopping/lists/{id}/recipe/{recipe_id}``, and
-``DELETE /api/households/mealplans/{id}`` (T024; 404 for an unknown id). The task that adds a
+``DELETE /api/households/mealplans/{id}`` (T024; 404 for an unknown id), and
+``POST /api/recipes/test-scrape-url`` (never a write) and ``POST /api/recipes/create/url`` (T015;
+both answer 400 for a URL not in ``pages`` and 500 for a host marked with ``mark_local``;
+``create/url`` answers 409 for a URL already imported). The task that adds a
 ``MealieClient`` method adds the matching handler here, together with its contract test.
 """
 
@@ -14,6 +17,7 @@ import datetime as dt
 import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -81,6 +85,7 @@ class FakeMealie:
         self.requests: list[httpx.Request] = []
         self.writes: list[httpx.Request] = []
         self.pages: dict[str, ScrapeResult] = {}
+        self._local_hosts: set[str] = set()
         self._failing_mealplans: set[tuple[dt.date, str]] = set()
         self._failing_deletes: set[str] = set()
         self._counter = 0
@@ -92,6 +97,8 @@ class FakeMealie:
             ("GET", "/api/households/mealplans"): self._list_mealplans,
             ("POST", "/api/households/mealplans"): self._create_mealplan,
             ("POST", "/api/households/shopping/lists"): self._create_shopping_list,
+            ("POST", "/api/recipes/test-scrape-url"): self._test_scrape,
+            ("POST", "/api/recipes/create/url"): self._create_from_url,
         }
 
     # -- state helpers ---------------------------------------------------------------------
@@ -284,6 +291,66 @@ class FakeMealie:
                 "recipeId": found.recipe_id,
             },
         )
+
+    def _scrape_url(self, request: httpx.Request) -> str:
+        url = self._json_body(request).get("url")
+        if not isinstance(url, str):
+            raise UnexpectedRequestError(f"request body has no url: {request.url}")
+        return url
+
+    @staticmethod
+    def _scrape_failed() -> httpx.Response:
+        return httpx.Response(
+            400, json={"detail": {"message": "Recipe scraping failed", "error": True}}
+        )
+
+    def mark_local(self, host: str) -> None:
+        """Treat ``host`` as a private address: both scrape calls answer 500 for it, as real
+        Mealie v2.8.0 does (SSRF protection), before looking at ``pages``."""
+        self._local_hosts.add(host)
+
+    def _is_local(self, url: str) -> bool:
+        return (urlsplit(url).hostname or "") in self._local_hosts
+
+    @staticmethod
+    def _local_refused() -> httpx.Response:
+        return httpx.Response(500, json={"detail": "Internal Server Error"})
+
+    def _test_scrape(self, request: httpx.Request) -> httpx.Response:
+        url = self._scrape_url(request)
+        if self._is_local(url):
+            return self._local_refused()
+        page = self.pages.get(url)
+        if page is None:
+            return self._scrape_failed()
+        body = {
+            "name": page.name,
+            "slug": slugify(page.name),
+            "recipeServings": float(page.servings) if page.servings is not None else 0.0,
+            "orgURL": page.url,
+            "recipeIngredient": [
+                {"food": None, "note": text, "display": text, "originalText": text}
+                for text in page.ingredients
+            ],
+        }
+        return httpx.Response(200, content=json.dumps(body))
+
+    def _create_from_url(self, request: httpx.Request) -> httpx.Response:
+        url = self._scrape_url(request)
+        if self._is_local(url):
+            return self._local_refused()
+        page = self.pages.get(url)
+        if page is None or not page.name.strip():
+            return self._scrape_failed()
+        if any(r.org_url == url for r in self.recipes):
+            return httpx.Response(409, json={"detail": {"message": "Recipe already exists"}})
+        recipe = self.add_recipe(page.name, page.ingredients, page.servings, org_url=url)
+        base = recipe.slug
+        suffix = 0
+        while any(r.slug == recipe.slug for r in self.recipes if r is not recipe):
+            suffix += 1
+            recipe.slug = f"{base}-{suffix}"
+        return httpx.Response(201, json=recipe.slug)
 
     def _create_shopping_list(self, request: httpx.Request) -> httpx.Response:
         name = self._json_body(request).get("name")

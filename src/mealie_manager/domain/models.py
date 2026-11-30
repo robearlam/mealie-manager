@@ -93,6 +93,16 @@ class IngredientLine:
 
 
 @dataclass(frozen=True, slots=True)
+class ScrapePreview:
+    """What Mealie's test-scrape found at a URL; nothing was written."""
+
+    name: str
+    ingredients: tuple[IngredientLine, ...]
+    servings: int | None
+    url: str
+
+
+@dataclass(frozen=True, slots=True)
 class RecipeDetail:
     id: str
     slug: str
