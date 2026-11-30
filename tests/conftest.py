@@ -43,9 +43,25 @@ def clock() -> FixedClock:
 
 
 @pytest.fixture
-def app(tmp_path: Path, secret_key: str, clock: FixedClock, fake_mealie: FakeMealie) -> FastAPI:
+def app(
+    tmp_path: Path,
+    secret_key: str,
+    clock: FixedClock,
+    fake_mealie: FakeMealie,
+    fake_finder: FakeUrlFinder,
+) -> FastAPI:
     settings = Settings(secret_key=secret_key, data_dir=tmp_path / "data")
-    return create_app(settings, Overrides(clock=clock, mealie_transport=fake_mealie.transport))
+
+    def finder_factory(provider: str, api_key: str, model: str) -> FakeUrlFinder:
+        fake_finder.provider = provider
+        fake_finder.api_key = api_key
+        fake_finder.model = model
+        return fake_finder
+
+    overrides = Overrides(
+        clock=clock, mealie_transport=fake_mealie.transport, finder_factory=finder_factory
+    )
+    return create_app(settings, overrides)
 
 
 @dataclass(frozen=True)

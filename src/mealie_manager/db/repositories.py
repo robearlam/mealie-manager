@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from mealie_manager.db.models import (
     AppSettings,
     DeniedUrl,
+    LlmProvider,
     Plan,
     PlanSlot,
     RecipeCache,
@@ -314,6 +315,33 @@ class SiteRuleRepository:
         return True
 
 
+class LlmProviderRepository:
+    """Access to the ``llm_providers`` table."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def get(self, name: str) -> LlmProvider | None:
+        return self._session.get(LlmProvider, name)
+
+    def all(self) -> Sequence[LlmProvider]:
+        return self._session.scalars(select(LlmProvider).order_by(LlmProvider.provider)).all()
+
+    def upsert(self, name: str, api_key_enc: str, model: str | None) -> None:
+        """Store the encrypted key and model for a provider, replacing any earlier row."""
+        self._session.merge(LlmProvider(provider=name, api_key_enc=api_key_enc, model=model))
+        self._session.flush()
+
+    def delete(self, name: str) -> bool:
+        """Remove a provider; True when it was there."""
+        row = self._session.get(LlmProvider, name)
+        if row is None:
+            return False
+        self._session.delete(row)
+        self._session.flush()
+        return True
+
+
 class SettingsRepository:
     """Access to the single ``app_settings`` row."""
 
@@ -354,6 +382,12 @@ class SettingsRepository:
                 suggestion_count=suggestion_count,
                 staples=list(staples),
             )
+        )
+
+    def set_active_provider(self, name: str | None) -> None:
+        """Store the active provider id, or clear it with None."""
+        self._session.execute(
+            update(AppSettings).where(AppSettings.id == SETTINGS_ID).values(active_provider=name)
         )
 
     def replace_password_hash(self, password_hash: str) -> None:

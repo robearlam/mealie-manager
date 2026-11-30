@@ -14,6 +14,7 @@ from mealie_manager.db.session import alembic_config, make_engine, run_migration
 
 EXPECTED = {
     "site_rules": {"domain", "rule"},
+    "llm_providers": {"provider", "api_key_enc", "model"},
     "app_settings": {
         "id",
         "admin_password_hash",
@@ -152,7 +153,7 @@ def test_existing_plans_read_as_exhaustive_after_0002(tmp_path: Path) -> None:
     run_migrations(path)
     with engine.connect() as conn:
         assert conn.execute(text("SELECT exhaustive FROM plans")).scalar_one() == 1
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0005"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0006"
 
 
 def test_m1_saved_plan_survives_0004(tmp_path: Path) -> None:
@@ -179,7 +180,8 @@ def test_m1_saved_plan_survives_0004(tmp_path: Path) -> None:
         assert conn.execute(text("SELECT save_status FROM plan_slots")).scalar_one() == "saved"
         assert conn.execute(text("SELECT count(*) FROM suggestions")).scalar_one() == 0
         assert conn.execute(text("SELECT count(*) FROM site_rules")).scalar_one() == 0
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0005"
+        assert conn.execute(text("SELECT count(*) FROM llm_providers")).scalar_one() == 0
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0006"
 
 
 def test_existing_saved_plans_get_empty_tracking_after_0003(tmp_path: Path) -> None:
@@ -207,6 +209,21 @@ def test_existing_saved_plans_get_empty_tracking_after_0003(tmp_path: Path) -> N
         assert plan.stale_entry_ids == "[]"
         slot = conn.execute(text("SELECT mealie_entry_id, save_status FROM plan_slots")).one()
         assert (slot.mealie_entry_id, slot.save_status) == (None, "saved")
+
+
+def test_llm_provider_row_roundtrip(db_path: Path) -> None:
+    engine = make_engine(db_path)
+    with engine.begin() as conn:
+        conn.execute(
+            text("INSERT INTO llm_providers (provider, api_key_enc) VALUES ('openai', 'x')")
+        )
+    with engine.connect() as conn:
+        row = conn.execute(text("SELECT provider, api_key_enc, model FROM llm_providers")).one()
+        assert tuple(row) == ("openai", "x", None)
+    with pytest.raises(IntegrityError), engine.begin() as conn:
+        conn.execute(
+            text("INSERT INTO llm_providers (provider, api_key_enc) VALUES ('openai', 'y')")
+        )
 
 
 def test_foreign_key_check_is_clean(db_path: Path) -> None:

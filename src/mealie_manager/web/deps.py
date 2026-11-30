@@ -13,6 +13,7 @@ from mealie_manager.services.auth import AuthService
 from mealie_manager.services.library import LibraryService
 from mealie_manager.services.plan_editing import PlanEditService
 from mealie_manager.services.planning import PlanService
+from mealie_manager.services.providers import ProviderService
 from mealie_manager.services.save import SaveService
 from mealie_manager.services.save_guard import SaveGuard
 from mealie_manager.services.settings import MealieSettingsService, PlanningSettingsService
@@ -67,6 +68,17 @@ def get_site_rules_service(db: Annotated[Session, Depends(get_db)]) -> SiteRules
 
 
 SiteRulesDep = Annotated[SiteRulesService, Depends(get_site_rules_service)]
+
+
+def get_provider_service(
+    db: Annotated[Session, Depends(get_db)], request: Request
+) -> ProviderService:
+    return ProviderService(
+        db, request.app.state.settings.secret_key, request.app.state.finder_factory
+    )
+
+
+ProviderServiceDep = Annotated[ProviderService, Depends(get_provider_service)]
 
 
 def get_mealie_client(

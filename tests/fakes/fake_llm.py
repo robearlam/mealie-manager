@@ -1,11 +1,10 @@
-"""Fake ``RecipeUrlFinder`` (ADR-007). Structurally compatible; does not import clients.llm."""
+"""Fake ``RecipeUrlFinder`` (ADR-007). It raises the real ``LlmAuthError`` for rejected keys."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-
-class FakeLlmAuthError(Exception):
-    """Stands in for ``LlmAuthError`` until the real client exists."""
+from mealie_manager.clients.llm.base import LlmAuthError
+from mealie_manager.clients.llm.registry import PROVIDERS
 
 
 @dataclass(frozen=True)
@@ -25,16 +24,23 @@ class FakeUrlFinder:
     model: str = ""
     api_key: str = ""
     calls: list[FinderCall] = field(default_factory=list)
+    key_checks: list[str] = field(default_factory=list)
     rejected_keys: set[str] = field(default_factory=set)
 
-    def check_key(self) -> None:
+    def _reject_if_bad(self) -> None:
         if self.api_key in self.rejected_keys:
-            raise FakeLlmAuthError(f"{self.provider} rejected the API key")
+            spec = PROVIDERS.get(self.provider)
+            raise LlmAuthError(spec.display_name if spec else self.provider)
+
+    def check_key(self) -> None:
+        """Record the checked key, then raise ``LlmAuthError`` if it is rejected."""
+        self.key_checks.append(self.api_key)
+        self._reject_if_bad()
 
     def find_recipe_urls(
         self, ingredients: Sequence[str], count: int, exclude_domains: Sequence[str]
     ) -> list[str]:
-        self.check_key()
+        self._reject_if_bad()
         self.calls.append(
             FinderCall(
                 provider=self.provider,
