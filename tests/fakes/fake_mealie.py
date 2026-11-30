@@ -2,8 +2,11 @@
 
 Registered so far: ``GET /api/app/about`` (T001), ``GET /api/recipes`` with pagination (T003),
 ``GET /api/recipes/{slug}`` (T004) and ``GET /api/households/mealplans`` with an inclusive
-``start_date``/``end_date`` filter and pagination (T006). The task that adds a ``MealieClient``
-method adds the matching handler here, together with its contract test.
+``start_date``/``end_date`` filter and pagination (T006), and the save writes (T009):
+``POST /api/households/mealplans`` (500 when ``fail_mealplan_on`` matches, 404 for an unknown
+``recipeId``), ``POST /api/households/shopping/lists`` and
+``POST /api/households/shopping/lists/{id}/recipe/{recipe_id}``. The task that adds a
+``MealieClient`` method adds the matching handler here, together with its contract test.
 """
 
 import datetime as dt
@@ -85,6 +88,8 @@ class FakeMealie:
             ("GET", "/api/app/about"): self._about,
             ("GET", "/api/recipes"): self._list_recipes,
             ("GET", "/api/households/mealplans"): self._list_mealplans,
+            ("POST", "/api/households/mealplans"): self._create_mealplan,
+            ("POST", "/api/households/shopping/lists"): self._create_shopping_list,
         }
 
     # -- state helpers ---------------------------------------------------------------------
@@ -176,9 +181,80 @@ class FakeMealie:
             slug = request.url.path.removeprefix("/api/recipes/")
             if request.url.path.startswith("/api/recipes/") and slug and "/" not in slug:
                 return self._get_recipe(slug)
+        if handler is None and request.method == "POST":
+            parts = request.url.path.split("/")
+            # /api/households/shopping/lists/{list_id}/recipe/{recipe_id}
+            if (
+                len(parts) == 8
+                and parts[:5] == ["", "api", "households", "shopping", "lists"]
+                and parts[6] == "recipe"
+                and parts[5]
+                and parts[7]
+            ):
+                return self._add_recipe_to_list(parts[5], parts[7])
         if handler is None:
             raise UnexpectedRequestError(f"unexpected request: {request.method} {request.url}")
         return handler(request)
+
+    @staticmethod
+    def _json_body(request: httpx.Request) -> dict[str, object]:
+        try:
+            body = json.loads(request.content)
+        except ValueError as exc:
+            raise UnexpectedRequestError(f"request body is not JSON: {request.url}") from exc
+        if not isinstance(body, dict):
+            raise UnexpectedRequestError(f"request body is not an object: {request.url}")
+        return body
+
+    def _create_mealplan(self, request: httpx.Request) -> httpx.Response:
+        body = self._json_body(request)
+        try:
+            day = dt.date.fromisoformat(str(body.get("date")))
+        except ValueError as exc:
+            raise UnexpectedRequestError(f"bad mealplan date: {body.get('date')}") from exc
+        entry_type = str(body.get("entryType", ""))
+        recipe_id = body.get("recipeId")
+        title = body.get("title")
+        if self.should_fail_mealplan(day, entry_type):
+            return httpx.Response(500, json={"detail": "Internal Server Error"})
+        if not isinstance(recipe_id, str) and not isinstance(title, str):
+            return httpx.Response(422, json={"detail": "recipeId or title is required"})
+        if isinstance(recipe_id, str) and all(r.id != recipe_id for r in self.recipes):
+            return httpx.Response(404, json={"detail": {"message": "Recipe not found"}})
+        entry = FakeMealplan(
+            id=self._next_id("mpl"),
+            date=day,
+            entry_type=entry_type,
+            title=title if isinstance(title, str) else None,
+            recipe_id=recipe_id if isinstance(recipe_id, str) else None,
+        )
+        self.mealplans.append(entry)
+        return httpx.Response(
+            201,
+            json={
+                "id": entry.id,
+                "date": day.isoformat(),
+                "entryType": entry_type,
+                "title": entry.title or "",
+                "text": "",
+                "recipeId": entry.recipe_id,
+            },
+        )
+
+    def _create_shopping_list(self, request: httpx.Request) -> httpx.Response:
+        name = self._json_body(request).get("name")
+        if not isinstance(name, str) or not name:
+            return httpx.Response(422, json={"detail": "name is required"})
+        created = FakeShoppingList(id=self._next_id("lst"), name=name)
+        self.shopping_lists.append(created)
+        return httpx.Response(201, json={"id": created.id, "name": created.name})
+
+    def _add_recipe_to_list(self, list_id: str, recipe_id: str) -> httpx.Response:
+        found = next((s for s in self.shopping_lists if s.id == list_id), None)
+        if found is None or all(r.id != recipe_id for r in self.recipes):
+            return httpx.Response(404, json={"detail": {"message": "Not found"}})
+        found.recipe_ids.append(recipe_id)
+        return httpx.Response(200, json={"id": found.id, "name": found.name})
 
     def _about(self, request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, content=json.dumps({"version": self.version}))

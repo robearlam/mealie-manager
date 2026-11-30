@@ -116,6 +116,17 @@ class PlanRepository:
         rows = self._session.scalars(select(PlanSlot).where(PlanSlot.plan_id == plan_id)).all()
         return sorted(rows, key=lambda row: (row.date, _MEAL_RANK.get(row.meal, 99), row.id))
 
+    def set_slot_result(self, slot_id: int, status: str, error: str | None) -> None:
+        """Store the outcome of the latest save attempt for one slot."""
+        self._session.execute(
+            update(PlanSlot)
+            .where(PlanSlot.id == slot_id)
+            .values(save_status=status, save_error=error)
+        )
+
+    def set_status(self, plan_id: int, status: str) -> None:
+        self._session.execute(update(Plan).where(Plan.id == plan_id).values(status=status))
+
 
 class SettingsRepository:
     """Access to the single ``app_settings`` row."""

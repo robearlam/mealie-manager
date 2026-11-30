@@ -1,11 +1,8 @@
 """PRD feature 9: never invent recipes (library planning)."""
 
-import pytest
-
 from tests.acceptance.helpers import kind, page, plan_id, post_plan, recipe_id, slots
 
 
-@pytest.mark.skip(reason="pending: F09 never invent recipes")
 def test_f09_every_planned_recipe_has_a_mealie_id(logged_in_client, fake_mealie):
     """PRD F09: every recipe in a generated plan has a Mealie `id`."""
     for index in range(4):
@@ -19,7 +16,6 @@ def test_f09_every_planned_recipe_has_a_mealie_id(logged_in_client, fake_mealie)
     assert {recipe_id(element) for element in cooked} <= known
 
 
-@pytest.mark.skip(reason="pending: F09 never invent recipes")
 def test_f09_saved_entries_only_reference_existing_recipes(logged_in_client, fake_mealie):
     """PRD F09: nothing in a saved plan refers to a recipe that is not in Mealie."""
     for index in range(3):

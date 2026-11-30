@@ -138,8 +138,29 @@
 - T007 (RUN-2026-11-30-T007-PLAN): The `next_day_lunch`-needs-lunch validation was delivered and tested in T004, so T007 adds no code for it.
 - T007 (RUN-2026-11-30-T007-PLAN): Leftover slots never set `last_cook`; the variety rule stays the amended `x - c >= N` for history and in-plan alike (checkpoint carry-forward).
 
+## T009 Plan (RUN-2026-11-30-T009-PLAN)
+
+- T009 (RUN-2026-11-30-T009-PLAN): Save responds 200 with the rendered page, not a 303 — the acceptance test expects 200 and the transient list result and re-save warning need the same response.
+- T009 (RUN-2026-11-30-T009-PLAN): Plan status is `partial` when any entry failed or the list step failed, else `saved` — the PRD names no state for a list failure and the user must see an incomplete save.
+- T009 (RUN-2026-11-30-T009-PLAN): The list holds only recipes whose own entry saved, each distinct recipe once — the list should match what was actually put in the meal plan.
+- T009 (RUN-2026-11-30-T009-PLAN): A plan with no writable slots does nothing and stays `draft` — an empty shopping list would be noise.
+- T009 (RUN-2026-11-30-T009-PLAN): Any `MealieError` on an entry is recorded as that slot's failure and the loop continues — one rule for every error, and no early exit that hides later slots.
+- T009 (RUN-2026-11-30-T009-PLAN): Empty slots keep `save_status` `pending` and show no result element — they have no write to report.
+- T009 (RUN-2026-11-30-T009-PLAN): A re-save overwrites each slot's `save_status` and `save_error` — the columns describe the latest attempt and no history table exists.
+- T009 (RUN-2026-11-30-T009-PLAN): The re-save warning comes from the persisted plan status, so it survives a reload — no transient flag.
+- T009 (RUN-2026-11-30-T009-PLAN): Add-recipe-to-list uses `POST .../shopping/lists/{id}/recipe/{recipe_id}` with `recipeIncrementQuantity: 1` — Mealie's documented form; the contract test confirms it against the pinned image and ADR-005's shorter path is a "confirm" placeholder.
+- T009 (RUN-2026-11-30-T009-PLAN): The list name is built by a pure helper `shopping_list_name(start, end)` in `domain/` — the en dash and ISO format are unit-tested once.
+- T009 (RUN-2026-11-30-T009-PLAN): Leftover slots are written as `entryType` = meal, `title` "Leftovers: <name>", no `recipeId`; a leftover with no stored name is recorded as failed ("Missing recipe name") — avoids a note titled "Leftovers: None".
+- T009 (RUN-2026-11-30-T009-PLAN): `save-warning` and `save-status` are added to the design standard's testid vocabulary — add, don't rename.
+
 ## T007 QA (RUN-2026-11-30-T007-QA)
 
 - T007 (RUN-2026-11-30-T007-QA): A cooked recipe with enough servings always claims its free target slot as a leftover, and the search does not try a normal cook there. This is the specified behaviour (PRD F05, plan design "claim the target"), and a leftover costs no new keys, so it never worsens the objective. Not a defect.
 - T007 (RUN-2026-11-30-T007-QA): The serving note is computed at view time from the cached library, as the plan decided. A recipe removed from the cache shows no note; recorded as a non-blocking limitation.
 - T007 (RUN-2026-11-30-T007-QA): Leftover rows keep the source recipe id with `save_status=PENDING` and are told apart by `kind="leftover"`. No save service exists yet, so the save task (T009) must write them as "Leftovers: <name>" note entries and keep them out of the shopping list and out of the variety history. Leftover slots omit `data-recipe-id` as the plan specifies; the design standard lists the attribute for slots in general and the plan narrows it to cooked slots.
+
+## T009 QA (RUN-2026-11-30-T009-QA)
+
+- T009 (RUN-2026-11-30-T009-QA): Re-saving a `saved` or `partial` plan re-writes every writable slot, including slots already saved, so a retry after a partial failure duplicates Mealie entries. The plan and criterion 7 specify this (a second save warns and makes a second list), and the PRD is silent, so it is a spec question and not a defect. A candidate follow-up is to retry only failed slots; this needs a product decision.
+- T009 (RUN-2026-11-30-T009-QA): `save-status` and `save-warning` still need adding to the design standard's `data-testid` vocabulary. The file is protected from the Build agent, so a human or the follow-up task must add them. Non-blocking because no test reads the standard.
+- T009 (RUN-2026-11-30-T009-QA): The add-recipe-to-list path `.../lists/{id}/recipe/{recipe_id}` remains unverified against the pinned Mealie. Run the contract tests with `MEALIE_TEST_URL` and reconcile ADR-005 and the client together.

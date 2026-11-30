@@ -82,6 +82,18 @@ fieldset label {
   }
 }
 
+.save-result {
+  font-size: 0.85rem;
+}
+
+.save-result[data-status="failed"] {
+  color: #a61e1e;
+}
+
+.warning {
+  color: #8a5a00;
+}
+
 @media (min-width: 640px) {
   main {
     max-width: 60rem;
