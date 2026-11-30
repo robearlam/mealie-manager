@@ -24,4 +24,9 @@ INVALID_DATE = "Enter a valid date"
 NEXT_DAY_LUNCH_NEEDS_LUNCH = "Next day's lunch needs lunch selected"
 CHOOSE_LEFTOVERS = "Choose where leftovers go"
 MEALIE_NOT_CONNECTED = "Connect Mealie in Settings first"
+
+# Planning settings (F12). The PRD gives the first; the rest follow its style.
+NO_REPEAT_RANGE = "Must be between 0 and 365"
+SUGGESTION_COUNT_RANGE = "Must be between 0 and 10"
+PLANNING_SAVED = "Planning settings saved"
 NO_RECIPE_SLOT = "No recipe — find more or leave empty"

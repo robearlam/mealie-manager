@@ -103,6 +103,16 @@ class Recipe:
 
 
 @dataclass(frozen=True, slots=True)
+class MealplanEntry:
+    """One entry of Mealie's meal plan; ``recipe_id`` is None for notes."""
+
+    date: date
+    entry_type: str
+    recipe_id: str | None
+    title: str | None
+
+
+@dataclass(frozen=True, slots=True)
 class PlanRequest:
     """A validated plan form (F03). ``seed`` is None until the service draws one."""
 

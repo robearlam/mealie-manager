@@ -63,7 +63,7 @@ title = "F12 Variety: no-repeat window from Mealie history, in-plan spacing, emp
 task = "T006"
 path = "tests/acceptance/test_f12_variety.py"
 milestone = "M1"
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-009"

@@ -115,3 +115,16 @@
 
 - T005 (RUN-2026-11-30-T005-QA): The correctness-pass note that the 5 s wall-clock budget can make seeded plans differ on large libraries is not a defect. Criterion 7 and ADR-006 specify the time budget, and small libraries finish exhaustively. Non-blocking spec question.
 - T005 (RUN-2026-11-30-T005-QA): The real-clock bound in `test_planner_performance.py` is kept. The testing standard and plan criterion 8 explicitly require a wall-clock check, which overrides the general AGENTS.md no-real-clock rule for this one test. Non-blocking.
+
+## T006 Plan (RUN-2026-11-30-T006-PLAN)
+
+- T006 (RUN-2026-11-30-T006-PLAN): One `last_cook` date per recipe (the latest of history and in-plan cooks) feeds a single `is_allowed(last, day, n)` rule — cooks only move forward in slot order, so the latest cook is the only one that can block.
+- T006 (RUN-2026-11-30-T006-PLAN): `plan_meals` gains keyword-only `no_repeat_days=0` and `last_cooked=None`, and the candidate list is built in the same order as before — T005 unit tests and seeded results stay unchanged.
+- T006 (RUN-2026-11-30-T006-PLAN): No history fetch when N is 0 or 1 — the window `start-N+1 .. start-1` is empty for N=1, and the task only names N=0, so skipping both saves a Mealie call with no change in outcome.
+- T006 (RUN-2026-11-30-T006-PLAN): `MealieClient.mealplans(start, end)` pages with `perPage=100` and `total_pages`, returns every entry (notes too) as `MealplanEntry`, and `domain/variety.py` drops the entries without a `recipe_id` — the client stays a thin translator and the PRD rule lives in the domain.
+- T006 (RUN-2026-11-30-T006-PLAN): `PlanService` receives the `MealieClient` directly for the history read, rather than widening `LibraryService` — the library service is about the recipe cache.
+- T006 (RUN-2026-11-30-T006-PLAN): `POST /settings/planning` follows the Mealie form pattern: 200 full page or partial with `planning-status`, 422 re-render with `error-<field>`. The PRD's `Must be between 0 and 365` is verbatim.
+- T006 (RUN-2026-11-30-T006-PLAN): `suggestion_count` is validated 0-10 with `Must be between 0 and 10` and the saved message is `Planning settings saved` — the PRD gives no wording; both follow the style of the plan form's range messages.
+- T006 (RUN-2026-11-30-T006-PLAN): Staples are stored normalised (strip, lowercase, collapse spaces), de-duplicated and in entry order, and displayed one per line — the planner already compares normalised values.
+- T006 (RUN-2026-11-30-T006-PLAN): A non-numeric `no_repeat_days` or `suggestion_count` gets the same range message as an out-of-range one — one message per field, as the plan form does for `days`.
+- T006 (RUN-2026-11-30-T006-PLAN): No schema change — `app_settings.no_repeat_days`, `suggestion_count` and `staples` already exist in revision 0001.

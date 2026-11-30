@@ -127,6 +127,57 @@ def test_update_recipe_bumps_date_updated_and_delete_removes() -> None:
     assert fake.recipes == []
 
 
+def _mealplans(fake: FakeMealie, **params: str | int) -> dict[str, object]:
+    body: dict[str, object] = _client(fake).get("/api/households/mealplans", params=params).json()
+    return body
+
+
+def test_mealplans_filter_is_inclusive_and_ordered_by_date() -> None:
+    fake = FakeMealie()
+    soup = fake.add_recipe("Soup", ["leek"])
+    fake.add_mealplan(date(2026, 12, 3), recipe=soup)
+    fake.add_mealplan(date(2026, 12, 1), recipe=soup)
+    fake.add_mealplan(date(2026, 12, 5), title="Dinner out")
+    fake.add_mealplan(date(2026, 11, 30), recipe=soup)
+    body = _mealplans(fake, start_date="2026-12-01", end_date="2026-12-03")
+    items = body["items"]
+    assert isinstance(items, list)
+    assert [item["date"] for item in items] == ["2026-12-01", "2026-12-03"]
+    assert body["total"] == 2
+
+
+def test_mealplans_note_has_null_recipe_id_and_title() -> None:
+    fake = FakeMealie()
+    fake.add_mealplan(date(2026, 12, 1), title="Leftovers: Soup")
+    body = _mealplans(fake, start_date="2026-12-01", end_date="2026-12-01")
+    items = body["items"]
+    assert isinstance(items, list)
+    assert items[0]["recipeId"] is None
+    assert items[0]["title"] == "Leftovers: Soup"
+    assert items[0]["entryType"] == "dinner"
+
+
+def test_mealplans_are_paged() -> None:
+    fake = FakeMealie()
+    for offset in range(5):
+        fake.add_mealplan(date(2026, 12, 1 + offset), title=f"n{offset}")
+    first = _mealplans(fake, start_date="2026-12-01", end_date="2026-12-31", perPage=2, page=1)
+    last = _mealplans(fake, start_date="2026-12-01", end_date="2026-12-31", perPage=2, page=3)
+    assert first["total_pages"] == 3
+    assert isinstance(first["items"], list)
+    assert len(first["items"]) == 2
+    assert isinstance(last["items"], list)
+    assert [item["title"] for item in last["items"]] == ["n4"]
+
+
+@pytest.mark.parametrize(
+    "params", [{}, {"start_date": "2026-12-01"}, {"start_date": "x", "end_date": "2026-12-01"}]
+)
+def test_mealplans_without_a_valid_date_range_raises(params: dict[str, str]) -> None:
+    with pytest.raises(UnexpectedRequestError):
+        _mealplans(FakeMealie(), **params)
+
+
 def test_unknown_endpoint_raises_unexpected_request() -> None:
     fake = FakeMealie()
     with pytest.raises(UnexpectedRequestError):

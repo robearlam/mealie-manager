@@ -3,7 +3,11 @@ from sqlalchemy.orm import Session
 
 from mealie_manager.db.repositories import SettingsRepository
 from mealie_manager.security import decrypt
-from mealie_manager.services.settings import MealieSettingsService
+from mealie_manager.services.settings import (
+    MealieSettingsService,
+    PlanningSettingsService,
+    PlanningSettingsView,
+)
 from tests.fakes.fake_mealie import FakeMealie
 
 
@@ -116,6 +120,19 @@ def test_connection_is_none_until_saved_and_when_key_unreadable(
         )
         assert fake_mealie.api_key not in repr(connection)
         assert _service(app, session, secret_key + "-changed").connection() is None
+
+
+def test_planning_defaults_then_save_and_read_back(app: FastAPI) -> None:
+    with _session(app) as session:
+        service = PlanningSettingsService(session)
+        defaults = service.view()
+        assert (defaults.no_repeat_days, defaults.suggestion_count) == (14, 3)
+        assert "salt" in defaults.staples
+        service.save(21, 5, ("rice", "olive oil"))
+    with _session(app) as session:
+        assert PlanningSettingsService(session).view() == PlanningSettingsView(
+            21, 5, ("rice", "olive oil")
+        )
 
 
 def test_view_masks_key(app: FastAPI, fake_mealie: FakeMealie, secret_key: str) -> None:

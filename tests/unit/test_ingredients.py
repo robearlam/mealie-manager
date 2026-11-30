@@ -1,7 +1,20 @@
 import pytest
 
-from mealie_manager.domain.ingredients import ingredient_key, ingredient_keys
+from mealie_manager.domain.ingredients import ingredient_key, ingredient_keys, parse_staples
 from mealie_manager.domain.models import IngredientLine
+
+
+def test_parse_staples_normalises_and_deduplicates_in_entry_order() -> None:
+    assert parse_staples("Salt\n  Olive   Oil\nsalt\n\n") == ("salt", "olive oil")
+
+
+@pytest.mark.parametrize("text", ["", "\n\n", "  \r\n  "])
+def test_parse_staples_blank_text_is_empty(text: str) -> None:
+    assert parse_staples(text) == ()
+
+
+def test_parse_staples_handles_windows_line_endings() -> None:
+    assert parse_staples("salt\r\npepper\r\n") == ("salt", "pepper")
 
 
 def _text(text: str) -> str:

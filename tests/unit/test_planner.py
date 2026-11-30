@@ -133,3 +133,100 @@ def test_time_budget_stops_after_first_dive() -> None:
     outcome = plan_meals(LIBRARY, _slots(3), set(), 0, monotonic=lambda: next(ticks))
     assert len(outcome.slots) == 3
     assert not outcome.exhaustive
+
+
+# -- no-repeat window (F12) ---------------------------------------------------------------
+
+
+def _dates(outcome: PlanOutcome, name: str) -> list[dt.date]:
+    return [p.slot.date for p in outcome.slots if p.recipe is not None and p.recipe.name == name]
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_zero_window_without_history_matches_the_old_call(seed: int) -> None:
+    plain = plan_meals(LIBRARY, _slots(3), set(), seed)
+    explicit = plan_meals(LIBRARY, _slots(3), set(), seed, no_repeat_days=0, last_cooked={})
+    assert _names(plain) == _names(explicit)
+    assert (plain.empties, plain.distinct) == (explicit.empties, explicit.distinct)
+
+
+def test_seven_day_window_spaces_every_recipe_in_a_fourteen_day_plan() -> None:
+    library = [_recipe(f"R{i}", [f"k{i}"]) for i in range(7)]
+    outcome = plan_meals(library, _slots(14), set(), 5, no_repeat_days=7)
+    assert outcome.empties == 0
+    for recipe in library:
+        for earlier, later in itertools.pairwise(_dates(outcome, recipe.name)):
+            assert (later - earlier).days >= 7
+
+
+def test_seven_day_window_with_three_recipes_leaves_the_rest_empty() -> None:
+    library = [_recipe(f"R{i}", [f"k{i}"]) for i in range(3)]
+    outcome = plan_meals(library, _slots(14), set(), 2, no_repeat_days=7)
+    # Each recipe fits at most twice in 14 days (day d and d+7).
+    assert outcome.empties == 8
+    for recipe in library:
+        for earlier, later in itertools.pairwise(_dates(outcome, recipe.name)):
+            assert (later - earlier).days >= 7
+
+
+def test_one_day_window_allows_the_same_recipe_on_consecutive_days() -> None:
+    outcome = plan_meals([A], _slots(3), set(), 0, no_repeat_days=1)
+    assert _names(outcome) == ["A", "A", "A"]
+
+
+@pytest.mark.parametrize("days", [0, 1, 14])
+def test_two_meals_on_one_day_never_use_one_recipe_twice(days: int) -> None:
+    slots = build_slots(dt.date(2026, 12, 1), 1, [Meal.LUNCH, Meal.DINNER])
+    outcome = plan_meals([A], slots, set(), 0, no_repeat_days=days)
+    assert _names(outcome) == ["A", None]
+
+
+def test_zero_window_cooks_each_recipe_at_most_once() -> None:
+    outcome = plan_meals([A, B, C], _slots(5), set(), 3, no_repeat_days=0)
+    assert outcome.empties == 2
+    assert sorted(name for name in _names(outcome) if name) == ["A", "B", "C"]
+
+
+def test_history_blocks_the_cheapest_recipe_and_the_next_best_is_taken() -> None:
+    cheap = _recipe("Cheap", ["x"])
+    mid = _recipe("Mid", ["y", "z"])
+    dear = _recipe("Dear", ["p", "q", "r"])
+    last = {"cheap": dt.date(2026, 11, 25)}
+    outcome = plan_meals(
+        [cheap, mid, dear], _slots(1), set(), 0, no_repeat_days=14, last_cooked=last
+    )
+    assert _names(outcome) == ["Mid"]
+    assert outcome.distinct == 2
+
+
+def test_history_still_minimises_distinct_keys_over_allowed_recipes() -> None:
+    blocked = _recipe("Blocked", ["x", "y"])
+    q = _recipe("Q", ["q", "r"])
+    r = _recipe("R", ["q", "s"])
+    s = _recipe("S", ["t", "u", "v"])
+    last = {"blocked": dt.date(2026, 11, 30)}
+    outcome = plan_meals(
+        [blocked, q, r, s], _slots(2), set(), 4, no_repeat_days=14, last_cooked=last
+    )
+    assert sorted(n for n in _names(outcome) if n) == ["Q", "R"]
+    assert (outcome.empties, outcome.distinct) == (0, 3)
+
+
+def test_recipes_all_blocked_by_history_leave_every_slot_empty() -> None:
+    last = {r.id: dt.date(2026, 11, 30) for r in LIBRARY}
+    outcome = plan_meals(LIBRARY, _slots(3), set(), 0, no_repeat_days=14, last_cooked=last)
+    assert _names(outcome) == [None, None, None]
+    assert (outcome.empties, outcome.distinct) == (3, 0)
+
+
+def test_history_blocks_only_for_days_inside_the_window() -> None:
+    last = {"a": dt.date(2026, 12, 1)}
+    outcome = plan_meals([A], _slots(16), set(), 0, no_repeat_days=14, last_cooked=last)
+    # Blocked until 2026-12-15 (14 days after 12-01), then allowed once.
+    assert [p.slot.date for p in outcome.slots if p.recipe] == [dt.date(2026, 12, 15)]
+
+
+def test_history_for_unknown_recipes_is_ignored() -> None:
+    last = {"gone": dt.date(2026, 11, 30)}
+    outcome = plan_meals([A], _slots(1), set(), 0, no_repeat_days=14, last_cooked=last)
+    assert _names(outcome) == ["A"]

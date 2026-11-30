@@ -1,5 +1,6 @@
 """Mealie API client. Raw JSON stays in this file (ADR-005)."""
 
+from datetime import date
 from types import TracebackType
 from typing import Any, Self
 from urllib.parse import quote
@@ -9,6 +10,7 @@ import httpx
 from mealie_manager.domain.models import (
     IngredientLine,
     MealieAbout,
+    MealplanEntry,
     RecipeDetail,
     RecipePage,
     RecipeSummary,
@@ -118,6 +120,26 @@ def _ingredient_line(raw: object) -> IngredientLine:
     return IngredientLine(food_name, text)
 
 
+def _mealplan_entry(item: object) -> MealplanEntry:
+    """Map one meal-plan JSON object; ``date`` is required, notes have no ``recipeId``."""
+    if not isinstance(item, dict):
+        raise MealieApiError(200, "unexpected mealplan shape")
+    raw_date = item.get("date")
+    if not isinstance(raw_date, str):
+        raise MealieApiError(200, "mealplan entry is missing its date")
+    try:
+        day = date.fromisoformat(raw_date[:10])
+    except ValueError:
+        raise MealieApiError(200, "mealplan entry has an invalid date") from None
+    entry_type = item.get("entryType")
+    return MealplanEntry(
+        date=day,
+        entry_type=entry_type if isinstance(entry_type, str) else "",
+        recipe_id=_optional_str(item.get("recipeId")),
+        title=_optional_str(item.get("title")),
+    )
+
+
 class MealieClient:
     """Synchronous client for the Mealie v2 API."""
 
@@ -197,6 +219,31 @@ class MealieClient:
             date_updated=_optional_str(body.get("dateUpdated")),
             ingredients=tuple(_ingredient_line(line) for line in lines),
         )
+
+    def mealplans(self, start: date, end: date) -> tuple[MealplanEntry, ...]:
+        """Meal-plan entries dated start..end inclusive (GET /api/households/mealplans)."""
+        entries: list[MealplanEntry] = []
+        page = 1
+        while True:
+            body = self._get_json(
+                "api/households/mealplans",
+                params={
+                    "start_date": start.isoformat(),
+                    "end_date": end.isoformat(),
+                    "page": page,
+                    "perPage": RECIPE_PAGE_SIZE,
+                },
+            )
+            raw_items = body.get("items")
+            total_pages = body.get("total_pages")
+            if not isinstance(raw_items, list):
+                raise MealieApiError(200, "missing items")
+            if not isinstance(total_pages, int) or isinstance(total_pages, bool):
+                raise MealieApiError(200, "missing total_pages")
+            entries.extend(_mealplan_entry(item) for item in raw_items)
+            if page >= total_pages:
+                return tuple(entries)
+            page += 1
 
     def _get_json(self, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         response = self._get(path, params)

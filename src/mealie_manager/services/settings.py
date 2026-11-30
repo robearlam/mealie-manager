@@ -41,6 +41,30 @@ class MealieConnection:
     api_key: str = field(repr=False)
 
 
+@dataclass(frozen=True, slots=True)
+class PlanningSettingsView:
+    no_repeat_days: int
+    suggestion_count: int
+    staples: tuple[str, ...]
+
+
+class PlanningSettingsService:
+    """Read and save the planning settings (F12)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+        self._settings = SettingsRepository(session)
+
+    def view(self) -> PlanningSettingsView:
+        row = self._settings.get()
+        return PlanningSettingsView(row.no_repeat_days, row.suggestion_count, tuple(row.staples))
+
+    def save(self, no_repeat_days: int, suggestion_count: int, staples: tuple[str, ...]) -> None:
+        """Store the validated planning settings (F12)."""
+        self._settings.set_planning(no_repeat_days, suggestion_count, staples)
+        self._session.commit()
+
+
 class _KeyProblemError(Exception):
     def __init__(self, result: ConnectionResult) -> None:
         super().__init__(result.message)
