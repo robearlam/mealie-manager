@@ -6,7 +6,14 @@ from collections.abc import Collection, Sequence
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from mealie_manager.db.models import AppSettings, Plan, PlanSlot, RecipeCache
+from mealie_manager.db.models import (
+    AppSettings,
+    DeniedUrl,
+    Plan,
+    PlanSlot,
+    RecipeCache,
+    Suggestion,
+)
 from mealie_manager.domain.edits import SlotState
 from mealie_manager.domain.models import MEAL_ORDER, PlanStatus, SaveStatus, SlotKind
 from mealie_manager.domain.planner import PlannedSlot
@@ -198,6 +205,88 @@ class PlanRepository:
 
     def set_status(self, plan_id: int, status: str) -> None:
         self._session.execute(update(Plan).where(Plan.id == plan_id).values(status=status))
+
+
+class SuggestionRepository:
+    """Access to the ``suggestions`` table."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(
+        self,
+        *,
+        plan_id: int,
+        url: str,
+        domain: str,
+        title: str,
+        servings: int | None,
+        ingredients: Sequence[str],
+        placement: str,
+        target_slot_id: int | None = None,
+        status: str = "pending",
+        mealie_recipe_id: str | None = None,
+    ) -> int:
+        """Store a suggestion as given; return its id."""
+        row = Suggestion(
+            plan_id=plan_id,
+            url=url,
+            domain=domain,
+            title=title,
+            servings=servings,
+            ingredients=list(ingredients),
+            placement=placement,
+            target_slot_id=target_slot_id,
+            status=status,
+            mealie_recipe_id=mealie_recipe_id,
+        )
+        self._session.add(row)
+        self._session.flush()
+        return row.id
+
+    def for_plan(self, plan_id: int) -> list[Suggestion]:
+        return list(
+            self._session.scalars(
+                select(Suggestion).where(Suggestion.plan_id == plan_id).order_by(Suggestion.id)
+            ).all()
+        )
+
+    def get(self, suggestion_id: int) -> Suggestion | None:
+        return self._session.get(Suggestion, suggestion_id)
+
+    def set_status(
+        self, suggestion_id: int, status: str, *, mealie_recipe_id: str | None = None
+    ) -> None:
+        """Change the status; ``mealie_recipe_id`` is stored when given and kept otherwise."""
+        values: dict[str, str | None] = {"status": status}
+        if mealie_recipe_id is not None:
+            values["mealie_recipe_id"] = mealie_recipe_id
+        self._session.execute(
+            update(Suggestion).where(Suggestion.id == suggestion_id).values(**values)
+        )
+
+    def delete_for_plan(self, plan_id: int) -> None:
+        self._session.execute(delete(Suggestion).where(Suggestion.plan_id == plan_id))
+
+
+class DeniedUrlRepository:
+    """Access to the ``denied_urls`` table."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(self, url: str, denied_at: dt.datetime) -> None:
+        """Remember a denied URL; denying it again is harmless."""
+        self._session.merge(DeniedUrl(url=url, denied_at=denied_at))
+        self._session.flush()
+
+    def is_denied(self, url: str) -> bool:
+        return self._session.get(DeniedUrl, url) is not None
+
+    def clear(self) -> int:
+        """Forget every denied URL; return how many were removed."""
+        result = self._session.execute(delete(DeniedUrl))
+        return int(result.rowcount)  # type: ignore[attr-defined]  # CursorResult has rowcount
 
 
 class SettingsRepository:

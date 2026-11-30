@@ -51,6 +51,20 @@ EXPECTED = {
         "save_error",
         "mealie_entry_id",
     },
+    "suggestions": {
+        "id",
+        "plan_id",
+        "url",
+        "domain",
+        "status",
+        "title",
+        "servings",
+        "ingredients",
+        "target_slot_id",
+        "placement",
+        "mealie_recipe_id",
+    },
+    "denied_urls": {"url", "denied_at"},
     "recipe_cache": {
         "mealie_id",
         "slug",
@@ -137,7 +151,33 @@ def test_existing_plans_read_as_exhaustive_after_0002(tmp_path: Path) -> None:
     run_migrations(path)
     with engine.connect() as conn:
         assert conn.execute(text("SELECT exhaustive FROM plans")).scalar_one() == 1
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0003"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0004"
+
+
+def test_m1_saved_plan_survives_0004(tmp_path: Path) -> None:
+    path = tmp_path / "old.db"
+    command.upgrade(alembic_config(path), "0003")
+    engine = make_engine(path)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO plans (created_at, start_date, days, people, meals, leftovers, seed,"
+                " status) VALUES ('2026-11-30 00:00:00', '2026-12-01', 1, 2, '[\"dinner\"]',"
+                " 'none', 1, 'saved')"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO plan_slots (plan_id, date, meal, kind, save_status)"
+                " VALUES (1, '2026-12-01', 'dinner', 'recipe', 'saved')"
+            )
+        )
+    run_migrations(path)
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT status FROM plans")).scalar_one() == "saved"
+        assert conn.execute(text("SELECT save_status FROM plan_slots")).scalar_one() == "saved"
+        assert conn.execute(text("SELECT count(*) FROM suggestions")).scalar_one() == 0
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0004"
 
 
 def test_existing_saved_plans_get_empty_tracking_after_0003(tmp_path: Path) -> None:

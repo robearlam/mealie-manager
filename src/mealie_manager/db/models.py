@@ -80,6 +80,31 @@ class PlanSlot(Base):
     mealie_entry_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
+class Suggestion(Base):
+    __tablename__ = "suggestions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("plans.id", ondelete="CASCADE"), nullable=False)
+    url: Mapped[str] = mapped_column(String, nullable=False)
+    domain: Mapped[str] = mapped_column(String, nullable=False)
+    status: Mapped[str] = mapped_column(String, nullable=False, server_default="pending")
+    title: Mapped[str] = mapped_column(String, nullable=False)
+    servings: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    ingredients: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+    target_slot_id: Mapped[int | None] = mapped_column(
+        ForeignKey("plan_slots.id", ondelete="SET NULL"), nullable=True
+    )
+    placement: Mapped[str] = mapped_column(String, nullable=False, server_default="none")
+    mealie_recipe_id: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class DeniedUrl(Base):
+    __tablename__ = "denied_urls"
+
+    url: Mapped[str] = mapped_column(String, primary_key=True)
+    denied_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class RecipeCache(Base):
     __tablename__ = "recipe_cache"
 
