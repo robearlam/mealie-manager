@@ -100,6 +100,11 @@ class FakeMealie:
         self._counter += 1
         return f"{prefix}-{self._counter:08d}-0000-4000-8000-000000000000"
 
+    def _next_entry_id(self) -> str:
+        """Meal-plan entry ids are integers in real Mealie; held as digit strings here."""
+        self._counter += 1
+        return str(self._counter)
+
     def add_recipe(
         self,
         name: str,
@@ -152,7 +157,7 @@ class FakeMealie:
         entry_type: str = "dinner",
     ) -> FakeMealplan:
         entry = FakeMealplan(
-            id=self._next_id("mpl"),
+            id=self._next_entry_id(),
             date=day,
             entry_type=entry_type,
             title=title,
@@ -242,7 +247,7 @@ class FakeMealie:
         if isinstance(recipe_id, str) and all(r.id != recipe_id for r in self.recipes):
             return httpx.Response(404, json={"detail": {"message": "Recipe not found"}})
         entry = FakeMealplan(
-            id=self._next_id("mpl"),
+            id=self._next_entry_id(),
             date=day,
             entry_type=entry_type,
             title=title if isinstance(title, str) else None,
@@ -252,7 +257,7 @@ class FakeMealie:
         return httpx.Response(
             201,
             json={
-                "id": entry.id,
+                "id": int(entry.id),
                 "date": day.isoformat(),
                 "entryType": entry_type,
                 "title": entry.title or "",
@@ -271,7 +276,7 @@ class FakeMealie:
         return httpx.Response(
             200,
             json={
-                "id": found.id,
+                "id": int(found.id),
                 "date": found.date.isoformat(),
                 "entryType": found.entry_type,
                 "title": found.title or "",
@@ -335,7 +340,7 @@ class FakeMealie:
         start = (page - 1) * per_page
         items = [
             {
-                "id": e.id,
+                "id": int(e.id),
                 "date": e.date.isoformat(),
                 "entryType": e.entry_type,
                 "title": e.title or "",

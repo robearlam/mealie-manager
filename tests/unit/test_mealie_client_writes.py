@@ -61,6 +61,17 @@ def test_create_mealplan_entry_returns_the_entry_id() -> None:
     assert client.create_mealplan_entry(DAY, "dinner", recipe_id="r-1") is None
 
 
+def test_create_mealplan_entry_accepts_an_integer_id_and_returns_it_as_str() -> None:
+    client, _ = _scripted(
+        httpx.Response(201, json={"id": 1}),
+        httpx.Response(201, json={"id": True}),
+        httpx.Response(201, json={"id": ""}),
+    )
+    assert client.create_mealplan_entry(DAY, "dinner", recipe_id="r-1") == "1"
+    assert client.create_mealplan_entry(DAY, "dinner", recipe_id="r-1") is None
+    assert client.create_mealplan_entry(DAY, "dinner", recipe_id="r-1") is None
+
+
 def test_delete_mealplan_entry_path_and_quoting() -> None:
     client, calls = _scripted(httpx.Response(200, json={}))
     client.delete_mealplan_entry("e/1")

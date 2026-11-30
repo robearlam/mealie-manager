@@ -94,6 +94,15 @@ def _optional_str(value: object) -> str | None:
     return value if isinstance(value, str) and value else None
 
 
+def _entry_id(value: object) -> str | None:
+    """A meal-plan entry id as str: Mealie v2 returns an integer, older shapes a string."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return str(value)
+    return _optional_str(value)
+
+
 def _identity(item: object) -> tuple[str, str, str]:
     """Return ``(id, slug, name)`` of a recipe JSON object, or raise MealieApiError."""
     if not isinstance(item, dict):
@@ -280,7 +289,7 @@ class MealieClient:
             body["title"] = title or ""
             body["text"] = ""
         reply = self._post_json("api/households/mealplans", body)
-        return _optional_str(reply.get("id"))
+        return _entry_id(reply.get("id"))
 
     def delete_mealplan_entry(self, entry_id: str) -> None:
         """Delete one meal-plan entry; a 404 means it is already gone (F10).

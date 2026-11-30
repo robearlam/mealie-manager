@@ -41,15 +41,25 @@ Follow-ups, not done because they are outside the plan:
 - `tests/fakes/fake_mealie.py`: DELETE route and failure helpers.
 - `tests/integration/test_save_resave.py` (new), `tests/integration/test_save_plan.py` (clock argument removed, second-save test rewritten to expect one list), `tests/integration/test_migrations.py` (new columns, head `0003`, old-row test), `tests/unit/test_mealie_client_writes.py`, `tests/unit/test_save_guard.py` (new), `tests/contract/test_mealie_save.py`.
 
+## Fix Pass: CI failure (RUN-2026-11-30-T024-BUILD-REV2)
+
+Real Mealie v2.8.0 returns an integer `id` from `POST /api/households/mealplans`; `create_mealplan_entry` dropped it through `_optional_str`.
+
+- `clients/mealie.py`: new `_entry_id` helper accepts an int (not bool) or a non-empty str and returns a `str`; `create_mealplan_entry` uses it.
+- `tests/fakes/fake_mealie.py`: meal-plan entry ids are now numeric (`_next_entry_id`, held as digit strings internally) and every JSON reply (create, delete, list) emits them as integers, like real Mealie. The delete route matches the path segment against the str form.
+- `tests/unit/test_mealie_client_writes.py`: new `test_create_mealplan_entry_accepts_an_integer_id_and_returns_it_as_str` (int becomes `"1"`, bool and empty str give None).
+- Other readers of entry ids checked: `_mealplan_entry` (GET) does not read `id`; `delete_mealplan_entry` takes a str and quotes it into the path; the save service and repositories store the id as str. All integration tests pass against the integer-id fake.
+- The contract test cannot run here (no `MEALIE_TEST_URL`); CI against Mealie v2.8.0 is the proof.
+
 ## Validation Evidence
 
-Final run after the commit's last edit:
+Final run of this fix pass, after its last edit:
 
 - `factory/validate all`: PASS (3/3).
   - lint: `ruff check` clean, 118 files formatted.
   - typecheck: mypy strict, no issues in 113 source files.
-  - test: 594 passed, 37 skipped (the contract tests, including the new `test_delete_mealplan_entry_removes_it_and_a_second_delete_is_a_404`, skip without `MEALIE_TEST_URL`).
-- Validate-fix rounds: 1. The first run had a ruff import order and three mypy errors, all this task's. Both were fixed and the rerun passed.
+  - test: 595 passed, 37 skipped (the contract tests skip without `MEALIE_TEST_URL`).
+- Validate-fix rounds this pass: 0. The first run passed.
 - `tests/acceptance/test_f09_*` and `test_f10_save_plan.py` are unedited and pass.
 
 ## Acceptance Tests Enabled
