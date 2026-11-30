@@ -313,3 +313,27 @@
 - T023 (RUN-2026-11-30-T023-QA): `LibraryService.problems` has no UI reader. The plan reports skipped recipes through `problems` and a warning log only, so this is not a defect. Showing it needs a decision in T017 or later.
 - T023 (RUN-2026-11-30-T023-QA): The unreachable message echoes the submitted URL as it did before this task, and the PRD text is `Could not reach Mealie at <url>`. Userinfo in the URL is the admin's own input, so this is Low and non-blocking.
 - T023 (RUN-2026-11-30-T023-QA): `src/mealie_manager/web/messages.py` remains as a docstring stub because Build could not delete it; nothing imports it. A human deletes it with `git rm`.
+
+## T011 Plan (RUN-2026-11-30-T011-PLAN)
+
+- T011 (RUN-2026-11-30-T011-PLAN): Both 401 and 403 map to `LlmAuthError` — Anthropic uses 403 for a key without permission, and the user's remedy is the same.
+- T011 (RUN-2026-11-30-T011-PLAN): `LlmUnavailableError` covers 5xx, 429, other statuses, timeouts and connection failures, with the status in the text when known — the PRD names only the auth message.
+- T011 (RUN-2026-11-30-T011-PLAN): The SDK client uses `max_retries=0` — ADR-007 specifies no LLM retry, and the SDK's default retries would slow and de-randomise failure tests.
+- T011 (RUN-2026-11-30-T011-PLAN): Excluded domains go in the prompt and as the tool's `blocked_domains` — the prompt alone is advisory; T017 still re-checks every URL.
+- T011 (RUN-2026-11-30-T011-PLAN): When a JSON object with a `urls` list parses, its list (even empty) is the answer and the regex is not tried — prose URLs beside an intentional empty answer must not leak back in.
+- T011 (RUN-2026-11-30-T011-PLAN): The adapter does not truncate results to `count` — extras cost nothing and T017's drops may need them.
+- T011 (RUN-2026-11-30-T011-PLAN): Only `text` content blocks are read; search-result blocks and their URLs are ignored — they are hits, not the model's chosen pages, and feature 9 says discard everything else.
+- T011 (RUN-2026-11-30-T011-PLAN): `build_prompt` and `parse_recipe_urls` are public in `base.py` — T012's adapters share them.
+- T011 (RUN-2026-11-30-T011-PLAN): The registry lists only `anthropic` now while default-model constants cover all three — an entry without an adapter would break the registry type; T012 adds the rest.
+- T011 (RUN-2026-11-30-T011-PLAN): `create_finder` treats a blank or `None` model as the provider default, and an unknown provider raises a typed `UnknownProviderError(LlmError)`.
+- T011 (RUN-2026-11-30-T011-PLAN): The adapter has a custom `repr` and keeps the key out of every message — the coding standard forbids rendering keys.
+- T011 (RUN-2026-11-30-T011-PLAN): Tool type `web_search_20250305` is used rather than the newer dated variants — widest support; T020 can bump it.
+
+## T011 QA (RUN-2026-11-30-T011-QA)
+
+- T011 (RUN-2026-11-30-T011-QA): Ignoring `stop_reason` (`pause_turn`, `max_tokens`), so a paused turn gives fewer URLs or `[]` without an error, is the planned behaviour: the plan's Risks defer continuation to T020, and criterion 2 requires `[]` for a reply with no URL. Spec question, non-blocking. `max_tokens` counts output only, so 2048 is ample for the JSON answer.
+- T011 (RUN-2026-11-30-T011-QA): Default model `claude-sonnet-4-5` is fixed by criterion 9 but reaches end of life on 2026-11-30 according to the SDK warning. Spec question, non-blocking for T011. `DEFAULT_ANTHROPIC_MODEL` must be updated to a current model before any task makes live calls with the default: in T013 or T017 if T020 has not run first.
+- T011 (RUN-2026-11-30-T011-QA): Testing the Anthropic adapter with an `httpx2.MockTransport` that raises on any unmocked request, not `respx`, meets the intent of criterion 11 and the testing standard ("LLM adapters with `respx`"). The SDK's transport is `httpx2`, which `respx` cannot intercept. T012 checks its SDKs' transports first and uses the same pattern where needed.
+- T011 (RUN-2026-11-30-T011-QA): `blocked_domains` and the prompt's excluded domains are not normalised in the adapter. The caller (T017) must pass stored, `normalise_domain`-normalised entries, because a URL-shaped entry makes Anthropic answer 400, which is shown as unavailable.
+- T011 (RUN-2026-11-30-T011-QA): The fallback regex stops at parentheses, as the plan's design specifies, so URLs such as `.../chicken_(roast)` are truncated on the regex path only. Spec question, non-blocking; balanced-parenthesis support goes in the follow-up.
+- T011 (RUN-2026-11-30-T011-QA): Text blocks are joined with `""` on purpose. Citation-split JSON must reassemble, and the brace scan still finds a JSON answer glued to prose. The correctness-pass suggestion to join with a separator is rejected.

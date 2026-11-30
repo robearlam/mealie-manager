@@ -1,0 +1,202 @@
+"""Anthropic adapter against a mock transport.
+
+The anthropic SDK is built on ``httpx2``, which ``respx`` cannot intercept, so these tests pass
+the adapter an ``httpx2.Client`` with a ``MockTransport``. An unexpected request raises.
+"""
+
+import json
+from typing import Any
+
+import httpx2
+import pytest
+
+from mealie_manager.clients.llm.anthropic import AnthropicUrlFinder
+from mealie_manager.clients.llm.base import LlmAuthError, LlmUnavailableError
+
+KEY = "sk-ant-secret-key-1234"
+BODY_MARKER = "provider-body-secret"
+RECIPE_TEXT = "Lentil soup. Ingredients: lentils, carrots. Method: simmer for 30 minutes."
+ERROR_BODY = {"type": "error", "error": {"type": "x", "message": BODY_MARKER}}
+MODELS_BODY = {"data": [], "has_more": False, "first_id": None, "last_id": None}
+
+
+def message(*blocks: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": "msg_1",
+        "type": "message",
+        "role": "assistant",
+        "model": "m",
+        "content": list(blocks),
+        "stop_reason": "end_turn",
+        "stop_sequence": None,
+        "usage": {"input_tokens": 1, "output_tokens": 1},
+    }
+
+
+def text(value: str) -> dict[str, Any]:
+    return {"type": "text", "text": value}
+
+
+class FakeAnthropicApi:
+    """Routes ``(method, path)`` to a response or an exception and records every request."""
+
+    def __init__(self) -> None:
+        self.routes: dict[tuple[str, str], httpx2.Response | Exception] = {}
+        self.requests: list[httpx2.Request] = []
+
+    def respond(self, method: str, path: str, status: int, body: object) -> None:
+        self.routes[(method, path)] = httpx2.Response(status, json=body)
+
+    def fail(self, method: str, path: str, error: Exception) -> None:
+        self.routes[(method, path)] = error
+
+    def handle(self, request: httpx2.Request) -> httpx2.Response:
+        self.requests.append(request)
+        outcome = self.routes.get((request.method, request.url.path))
+        if outcome is None:
+            raise AssertionError(f"unmocked request: {request.method} {request.url}")
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    def finder(self, model: str = "model-x") -> AnthropicUrlFinder:
+        client = httpx2.Client(transport=httpx2.MockTransport(self.handle))
+        return AnthropicUrlFinder(KEY, model, http_client=client)
+
+    def body(self) -> dict[str, Any]:
+        loaded: dict[str, Any] = json.loads(self.requests[-1].content)
+        return loaded
+
+
+@pytest.fixture
+def api() -> FakeAnthropicApi:
+    return FakeAnthropicApi()
+
+
+def test_check_key_makes_one_models_request(api: FakeAnthropicApi) -> None:
+    api.respond("GET", "/v1/models", 200, MODELS_BODY)
+    api.finder().check_key()
+    assert [(r.method, r.url.path) for r in api.requests] == [("GET", "/v1/models")]
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_rejected_key_on_check_key(api: FakeAnthropicApi, status: int) -> None:
+    api.respond("GET", "/v1/models", status, ERROR_BODY)
+    with pytest.raises(LlmAuthError) as info:
+        api.finder().check_key()
+    assert str(info.value) == "Anthropic rejected the API key"
+    assert info.value.user_message == "Anthropic rejected the API key"
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_rejected_key_on_find(api: FakeAnthropicApi, status: int) -> None:
+    api.respond("POST", "/v1/messages", status, ERROR_BODY)
+    with pytest.raises(LlmAuthError) as info:
+        api.finder().find_recipe_urls(["leek"], 2, [])
+    assert str(info.value) == "Anthropic rejected the API key"
+    assert len(api.requests) == 1
+
+
+@pytest.mark.parametrize("status", [500, 429, 404, 400])
+def test_error_statuses_are_unavailable(api: FakeAnthropicApi, status: int) -> None:
+    api.respond("POST", "/v1/messages", status, ERROR_BODY)
+    with pytest.raises(LlmUnavailableError) as info:
+        api.finder().find_recipe_urls(["leek"], 2, [])
+    assert len(api.requests) == 1  # no retries
+    assert str(info.value) == f"Anthropic returned an error ({status})"
+    assert BODY_MARKER not in str(info.value)
+    assert KEY not in str(info.value)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [httpx2.ReadTimeout("slow"), httpx2.ConnectError("down")],
+    ids=["timeout", "connect"],
+)
+def test_timeout_and_connection_errors_are_unavailable(
+    api: FakeAnthropicApi, error: Exception
+) -> None:
+    api.fail("POST", "/v1/messages", error)
+    with pytest.raises(LlmUnavailableError) as info:
+        api.finder().find_recipe_urls(["leek"], 2, [])
+    assert str(info.value) == "Anthropic is unavailable"
+    assert len(api.requests) == 1
+
+
+def test_check_key_connection_error_is_unavailable(api: FakeAnthropicApi) -> None:
+    api.fail("GET", "/v1/models", httpx2.ConnectError("down"))
+    with pytest.raises(LlmUnavailableError):
+        api.finder().check_key()
+
+
+def test_request_carries_model_and_web_search_tool(api: FakeAnthropicApi) -> None:
+    api.respond("POST", "/v1/messages", 200, message(text('{"urls": ["https://a.test/r"]}')))
+    urls = api.finder().find_recipe_urls(["leek", "potato"], 3, ["bad.test"])
+    assert urls == ["https://a.test/r"]
+    body = api.body()
+    assert body["model"] == "model-x"
+    (tool,) = body["tools"]
+    assert tool["name"] == "web_search"
+    assert tool["type"].startswith("web_search")
+    assert tool["blocked_domains"] == ["bad.test"]
+    prompt = body["messages"][0]["content"]
+    assert "leek" in prompt
+    assert "bad.test" in prompt
+
+
+def test_no_blocked_domains_without_exclusions(api: FakeAnthropicApi) -> None:
+    api.respond("POST", "/v1/messages", 200, message(text('{"urls": []}')))
+    api.finder().find_recipe_urls(["leek"], 3, [])
+    (tool,) = api.body()["tools"]
+    assert "blocked_domains" not in tool
+
+
+def test_full_recipe_reply_yields_only_the_url(api: FakeAnthropicApi) -> None:
+    api.respond(
+        "POST", "/v1/messages", 200, message(text(RECIPE_TEXT + " Source: https://a.test/soup"))
+    )
+    assert api.finder().find_recipe_urls(["lentils"], 1, []) == ["https://a.test/soup"]
+
+
+def test_recipe_reply_without_url_is_empty(api: FakeAnthropicApi) -> None:
+    api.respond("POST", "/v1/messages", 200, message(text(RECIPE_TEXT)))
+    assert api.finder().find_recipe_urls(["lentils"], 1, []) == []
+
+
+def test_tool_blocks_ignored_and_text_blocks_joined(api: FakeAnthropicApi) -> None:
+    blocks = [
+        text('{"urls": ["https://a.test/'),
+        {
+            "type": "server_tool_use",
+            "id": "srvtoolu_1",
+            "name": "web_search",
+            "input": {"query": "https://hit.test/ignored"},
+        },
+        {
+            "type": "web_search_tool_result",
+            "tool_use_id": "srvtoolu_1",
+            "content": [
+                {
+                    "type": "web_search_result",
+                    "url": "https://hit.test/ignored",
+                    "title": "Hit",
+                    "encrypted_content": "abc",
+                    "page_age": None,
+                }
+            ],
+        },
+        text('r"]}'),
+    ]
+    api.respond("POST", "/v1/messages", 200, message(*blocks))
+    assert api.finder().find_recipe_urls(["leek"], 1, []) == ["https://a.test/r"]
+
+
+def test_key_never_appears_in_repr_or_errors(api: FakeAnthropicApi) -> None:
+    finder = api.finder()
+    assert KEY not in repr(finder)
+    assert "model-x" in repr(finder)
+    api.respond("POST", "/v1/messages", 401, {"type": "error"})
+    with pytest.raises(LlmAuthError) as info:
+        finder.find_recipe_urls(["leek"], 1, [])
+    assert KEY not in repr(info.value)
+    assert KEY not in str(info.value)
