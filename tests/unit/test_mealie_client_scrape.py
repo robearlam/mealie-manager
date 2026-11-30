@@ -202,6 +202,19 @@ def test_unknown_url_is_400_on_both_calls() -> None:
         assert caught.value.status == 400
 
 
+def test_local_address_is_500_on_both_calls_and_creates_nothing() -> None:
+    local = "http://host.docker.internal:8765/lentil-soup.html"
+    fake = FakeMealie()
+    fake.pages[local] = ScrapeResult("Lentil soup", ["2 onions"], 4, local)
+    fake.mark_local("host.docker.internal")
+    client = _fake_client(fake)
+    for call in (client.test_scrape, client.create_from_url):
+        with pytest.raises(MealieApiError) as caught:
+            call(local)
+        assert caught.value.status == 500
+    assert fake.recipes == []
+
+
 def test_wrong_key_is_401_on_both_calls() -> None:
     fake = FakeMealie()
     fake.pages[URL] = _page()
