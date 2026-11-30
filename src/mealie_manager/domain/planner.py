@@ -4,10 +4,10 @@ import random
 import time
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 
-from mealie_manager.domain.models import LeftoverMode, Meal, Recipe, SlotKind
-from mealie_manager.domain.slots import Slot
+from mealie_manager.domain.models import LeftoverMode, Recipe, SlotKind
+from mealie_manager.domain.slots import Slot, leftover_target
 from mealie_manager.domain.variety import is_allowed
 
 MAX_NODES = 200_000
@@ -37,13 +37,11 @@ def serving_note(servings: int | None, people: int) -> str | None:
 
 def _target_indices(slots: Sequence[Slot], leftovers: LeftoverMode) -> list[int]:
     """Per slot, the index of the slot its leftovers go to; -1 when there is none."""
-    if leftovers is LeftoverMode.NONE:
-        return [-1] * len(slots)
     position = {(slot.date, slot.meal): i for i, slot in enumerate(slots)}
     targets: list[int] = []
     for slot in slots:
-        meal = Meal.LUNCH if leftovers is LeftoverMode.NEXT_DAY_LUNCH else slot.meal
-        targets.append(position.get((slot.date + timedelta(days=1), meal), -1))
+        target = leftover_target(slot.date, slot.meal, leftovers)
+        targets.append(-1 if target is None else position.get(target, -1))
     return targets
 
 

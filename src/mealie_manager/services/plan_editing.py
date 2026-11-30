@@ -1,0 +1,127 @@
+"""Editing a generated plan: swap options, swap and clear (F10). Never writes to Mealie."""
+
+import datetime as dt
+from dataclasses import dataclass
+from enum import StrEnum
+
+from sqlalchemy.orm import Session
+
+from mealie_manager.clients.mealie import MealieClient
+from mealie_manager.db.models import Plan, PlanSlot
+from mealie_manager.db.repositories import PlanRepository, SettingsRepository
+from mealie_manager.domain.edits import (
+    SlotState,
+    apply_clear,
+    apply_swap,
+    recompute_leftovers,
+)
+from mealie_manager.domain.models import LeftoverMode, Recipe, SlotKind
+from mealie_manager.domain.variety import swap_options
+from mealie_manager.services.library import LibraryService
+from mealie_manager.services.planning import history_for
+
+
+@dataclass(frozen=True, slots=True)
+class SlotOptions:
+    """The recipes the variety rule allows in one slot."""
+
+    slot_id: int
+    recipes: tuple[Recipe, ...]
+
+
+class SwapResult(StrEnum):
+    NOT_FOUND = "not_found"
+    NOT_ALLOWED = "not_allowed"
+    DONE = "done"
+
+
+class PlanEditService:
+    """Swap or clear one slot, then recompute leftovers in one forward pass (F10)."""
+
+    def __init__(
+        self, session: Session, library: LibraryService, client: MealieClient | None
+    ) -> None:
+        self._session = session
+        self._library = library
+        self._client = client
+        self._plans = PlanRepository(session)
+        self._settings = SettingsRepository(session)
+
+    def _states(self, plan_id: int) -> tuple[SlotState, ...]:
+        rows = self._plans.slots(plan_id)
+        by_id = {row.id: row for row in rows}
+        return tuple(
+            SlotState(
+                row.date,
+                row.meal,
+                SlotKind(row.kind),
+                row.mealie_recipe_id,
+                row.recipe_name,
+                None
+                if row.leftover_of_slot_id is None or row.leftover_of_slot_id not in by_id
+                else (by_id[row.leftover_of_slot_id].date, by_id[row.leftover_of_slot_id].meal),
+            )
+            for row in rows
+        )
+
+    def _allowed(self, plan: Plan, slot: PlanSlot) -> tuple[Recipe, ...]:
+        no_repeat_days = self._settings.get().no_repeat_days
+        history = history_for(self._client, plan.start_date, no_repeat_days)
+        plan_cooks: dict[str, list[dt.date]] = {}
+        for row in self._plans.slots(plan.id):
+            if row.id != slot.id and row.kind == SlotKind.RECIPE.value and row.mealie_recipe_id:
+                plan_cooks.setdefault(row.mealie_recipe_id, []).append(row.date)
+        return swap_options(
+            self._library.cached(),
+            slot.date,
+            no_repeat_days,
+            history,
+            plan_cooks,
+            slot.mealie_recipe_id,
+        )
+
+    def options(self, plan_id: int, slot_id: int) -> SlotOptions | None:
+        """The recipes allowed in the slot, or None for an unknown plan or slot (F10)."""
+        plan = self._plans.get(plan_id)
+        slot = self._plans.slot(plan_id, slot_id)
+        if plan is None or slot is None:
+            return None
+        return SlotOptions(slot.id, self._allowed(plan, slot))
+
+    def swap(self, plan_id: int, slot_id: int, recipe_id: str) -> SwapResult:
+        """Put an allowed library recipe into the slot (F10)."""
+        plan = self._plans.get(plan_id)
+        slot = self._plans.slot(plan_id, slot_id)
+        if plan is None or slot is None:
+            return SwapResult.NOT_FOUND
+        chosen = next((r for r in self._allowed(plan, slot) if r.id == recipe_id), None)
+        if chosen is None:
+            return SwapResult.NOT_ALLOWED
+        key = (slot.date, slot.meal)
+        states = apply_swap(self._states(plan_id), key, chosen)
+        self._store(plan, states, key)
+        return SwapResult.DONE
+
+    def clear(self, plan_id: int, slot_id: int) -> bool:
+        """Empty the slot; False for an unknown plan or slot (F10)."""
+        plan = self._plans.get(plan_id)
+        slot = self._plans.slot(plan_id, slot_id)
+        if plan is None or slot is None:
+            return False
+        states = apply_clear(self._states(plan_id), (slot.date, slot.meal))
+        self._store(plan, states, None)
+        return True
+
+    def _store(
+        self, plan: Plan, states: tuple[SlotState, ...], edited: tuple[dt.date, str] | None
+    ) -> None:
+        servings = {recipe.id: recipe.servings for recipe in self._library.cached()}
+        recomputed = recompute_leftovers(
+            states,
+            edited=edited,
+            people=plan.people,
+            mode=LeftoverMode(plan.leftovers),
+            servings=servings,
+        )
+        self._plans.apply_states(plan.id, recomputed)
+        self._session.commit()

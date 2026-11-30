@@ -2,6 +2,7 @@
 
 import datetime as dt
 import secrets
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
@@ -10,11 +11,28 @@ from mealie_manager.clients.mealie import MealieClient
 from mealie_manager.clock import Clock
 from mealie_manager.db.repositories import PlanRepository, SettingsRepository
 from mealie_manager.domain.ingredients import staple_set
-from mealie_manager.domain.models import MEAL_ORDER, PlanRequest, SlotKind
-from mealie_manager.domain.planner import plan_meals, serving_note
-from mealie_manager.domain.slots import build_slots
+from mealie_manager.domain.models import (
+    MEAL_ORDER,
+    LeftoverMode,
+    Meal,
+    PlanRequest,
+    Recipe,
+    SlotKind,
+)
+from mealie_manager.domain.planner import PlanOutcome, plan_meals, serving_note
+from mealie_manager.domain.slots import Slot, build_slots
 from mealie_manager.domain.variety import history_window, last_cooks
 from mealie_manager.services.library import LibraryService
+
+
+def history_for(
+    client: MealieClient | None, start: dt.date, no_repeat_days: int
+) -> dict[str, dt.date]:
+    """Last cook date per recipe from Mealie's meal plan; no request when not needed (F12)."""
+    window = history_window(start, no_repeat_days)
+    if window is None or client is None:
+        return {}
+    return last_cooks(client.mealplans(*window), window)
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,6 +45,7 @@ class SlotView:
     note: str | None = None
     save_status: str = "pending"
     save_error: str | None = None
+    id: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,12 +91,56 @@ class PlanService:
         self._plans = PlanRepository(session)
         self._settings = SettingsRepository(session)
 
-    def _history(self, start: dt.date, no_repeat_days: int) -> dict[str, dt.date]:
-        """Last cook date per recipe from Mealie's meal plan; no request when not needed (F12)."""
-        window = history_window(start, no_repeat_days)
-        if window is None or self._client is None:
-            return {}
-        return last_cooks(self._client.mealplans(*window), window)
+    def _generate(
+        self,
+        recipes: Sequence[Recipe],
+        slots: Sequence[Slot],
+        *,
+        start: dt.date,
+        people: int,
+        leftovers: LeftoverMode,
+        seed: int,
+    ) -> PlanOutcome:
+        """Run the planner with the stored settings and Mealie's history (F04, F12)."""
+        settings = self._settings.get()
+        no_repeat_days = settings.no_repeat_days
+        return plan_meals(
+            recipes,
+            slots,
+            staple_set(settings.staples),
+            seed,
+            no_repeat_days=no_repeat_days,
+            last_cooked=history_for(self._client, start, no_repeat_days),
+            people=people,
+            leftovers=leftovers,
+        )
+
+    def regenerate(self, plan_id: int, seed: int | None = None) -> bool:
+        """Replace all slots with a fresh planner result under a new seed (F10).
+
+        Returns False for an unknown plan. Mealie errors propagate and change nothing.
+        """
+        plan = self._plans.get(plan_id)
+        if plan is None:
+            return False
+        recipes = self._library.refresh()
+        old_seed = plan.seed
+        new_seed = seed if seed is not None else secrets.randbits(32)
+        while seed is None and new_seed == old_seed:
+            new_seed = secrets.randbits(32)
+        slots = build_slots(plan.start_date, plan.days, [Meal(meal) for meal in plan.meals])
+        outcome = self._generate(
+            recipes,
+            slots,
+            start=plan.start_date,
+            people=plan.people,
+            leftovers=LeftoverMode(plan.leftovers),
+            seed=new_seed,
+        )
+        self._plans.set_seed(plan_id, new_seed)
+        self._plans.replace_slots(plan_id, outcome.slots)
+        self._session.commit()
+        return True
 
     def create(self, request: PlanRequest) -> int:
         """Refresh the recipe cache, then store the plan and return its id (F03, F12)."""
@@ -86,19 +149,13 @@ class PlanService:
         chosen = set(request.meals)
         meals = [meal for meal in MEAL_ORDER if meal in chosen]
         slots = build_slots(request.start, request.days, meals)
-        settings = self._settings.get()
-        staples = staple_set(settings.staples)
-        no_repeat_days = settings.no_repeat_days
-        last_cooked = self._history(request.start, no_repeat_days)
-        outcome = plan_meals(
+        outcome = self._generate(
             recipes,
             slots,
-            staples,
-            seed,
-            no_repeat_days=no_repeat_days,
-            last_cooked=last_cooked,
+            start=request.start,
             people=request.people,
             leftovers=request.leftovers,
+            seed=seed,
         )
         plan_id = self._plans.add(
             created_at=self._clock.now(),
@@ -137,6 +194,7 @@ class PlanService:
                 self._note(row.kind, row.mealie_recipe_id, servings, plan.people),
                 row.save_status,
                 row.save_error,
+                row.id,
             )
             for row in self._plans.slots(plan_id)
         )

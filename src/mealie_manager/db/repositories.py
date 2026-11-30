@@ -7,6 +7,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from mealie_manager.db.models import AppSettings, Plan, PlanSlot, RecipeCache
+from mealie_manager.domain.edits import SlotState
 from mealie_manager.domain.models import MEAL_ORDER, PlanStatus, SaveStatus, SlotKind
 from mealie_manager.domain.planner import PlannedSlot
 
@@ -85,9 +86,14 @@ class PlanRepository:
         )
         self._session.add(plan)
         self._session.flush()
+        self._add_slots(plan.id, slots)
+        return plan.id
+
+    def _add_slots(self, plan_id: int, slots: Sequence[PlannedSlot]) -> None:
+        """Insert one row per planned slot and link leftovers to their source rows."""
         rows = [
             PlanSlot(
-                plan_id=plan.id,
+                plan_id=plan_id,
                 date=planned.slot.date,
                 meal=planned.slot.meal.value,
                 kind=(SlotKind.EMPTY if planned.recipe is None else planned.kind).value,
@@ -106,10 +112,40 @@ class PlanRepository:
                 origin = by_slot[(planned.leftover_of.date, planned.leftover_of.meal)]
                 row.leftover_of_slot_id = origin.id
         self._session.flush()
-        return plan.id
 
     def get(self, plan_id: int) -> Plan | None:
         return self._session.get(Plan, plan_id)
+
+    def slot(self, plan_id: int, slot_id: int) -> PlanSlot | None:
+        """One slot of the plan; None when it does not exist or belongs to another plan."""
+        return self._session.scalars(
+            select(PlanSlot).where(PlanSlot.plan_id == plan_id, PlanSlot.id == slot_id)
+        ).one_or_none()
+
+    def replace_slots(self, plan_id: int, slots: Sequence[PlannedSlot]) -> None:
+        """Delete the plan's slots and store ``slots`` in their place."""
+        self._session.execute(delete(PlanSlot).where(PlanSlot.plan_id == plan_id))
+        self._add_slots(plan_id, slots)
+
+    def set_seed(self, plan_id: int, seed: int) -> None:
+        self._session.execute(update(Plan).where(Plan.id == plan_id).values(seed=seed))
+
+    def apply_states(self, plan_id: int, states: Sequence[SlotState]) -> None:
+        """Write edited slot states; each changed row goes back to pending (F10)."""
+        rows = {(row.date, row.meal): row for row in self.slots(plan_id)}
+        for state in states:
+            row = rows[state.key]
+            origin = None if state.source is None else rows[state.source].id
+            wanted = (state.kind.value, state.recipe_id, state.recipe_name, origin)
+            if wanted == (row.kind, row.mealie_recipe_id, row.recipe_name, row.leftover_of_slot_id):
+                continue
+            row.kind = state.kind.value
+            row.mealie_recipe_id = state.recipe_id
+            row.recipe_name = state.recipe_name
+            row.leftover_of_slot_id = origin
+            row.save_status = SaveStatus.PENDING.value
+            row.save_error = None
+        self._session.flush()
 
     def slots(self, plan_id: int) -> list[PlanSlot]:
         """The plan's slots by date, then breakfast, lunch, dinner, then id."""

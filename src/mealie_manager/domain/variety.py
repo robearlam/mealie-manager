@@ -1,9 +1,9 @@
 """The no-repeat window (F12). Pure: standard library only."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, timedelta
 
-from mealie_manager.domain.models import MealplanEntry
+from mealie_manager.domain.models import MealplanEntry, Recipe
 
 
 def history_window(start: date, no_repeat_days: int) -> tuple[date, date] | None:
@@ -31,3 +31,33 @@ def is_allowed(last_cook: date | None, day: date, no_repeat_days: int) -> bool:
     if last_cook is None:
         return True
     return no_repeat_days > 0 and day - last_cook >= timedelta(days=no_repeat_days)
+
+
+def swap_allowed(cooks: Iterable[date], day: date, no_repeat_days: int) -> bool:
+    """Every other cook is at least N days away from ``day``, before or after it (F10, F12)."""
+    for cook in cooks:
+        earlier, later = (cook, day) if cook <= day else (day, cook)
+        if not is_allowed(earlier, later, no_repeat_days):
+            return False
+    return True
+
+
+def swap_options(
+    recipes: Iterable[Recipe],
+    day: date,
+    no_repeat_days: int,
+    history: Mapping[str, date],
+    plan_cooks: Mapping[str, Sequence[date]],
+    current_id: str | None,
+) -> tuple[Recipe, ...]:
+    """Recipes the variety rule allows on ``day``, by name, without the current one (F10)."""
+    allowed: list[Recipe] = []
+    for recipe in recipes:
+        if recipe.id == current_id:
+            continue
+        cooks = list(plan_cooks.get(recipe.id, ()))
+        if recipe.id in history:
+            cooks.append(history[recipe.id])
+        if swap_allowed(cooks, day, no_repeat_days):
+            allowed.append(recipe)
+    return tuple(sorted(allowed, key=lambda recipe: (recipe.name, recipe.id)))
