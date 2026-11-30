@@ -1,10 +1,20 @@
 """Environment configuration (``MEALIE_MANAGER_`` prefix)."""
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Annotated, Any
 
 from pydantic import Field, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-4-5"
+DEFAULT_OPENAI_MODEL = "gpt-5"
+DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_MODELS: Mapping[str, str] = {
+    "anthropic": DEFAULT_ANTHROPIC_MODEL,
+    "openai": DEFAULT_OPENAI_MODEL,
+    "gemini": DEFAULT_GEMINI_MODEL,
+}
 
 MIN_SECRET_KEY_LENGTH = 32
 SECRET_KEY_VARIABLE = "MEALIE_MANAGER_SECRET_KEY"  # noqa: S105 - variable name, not a secret

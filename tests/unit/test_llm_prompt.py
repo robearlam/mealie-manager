@@ -1,0 +1,35 @@
+from mealie_manager.clients.llm.base import build_prompt
+
+FORBIDDEN_PHRASES = (
+    "ingredients list",
+    "list of ingredients",
+    "method",
+    "instructions",
+    "write a recipe",
+    "give me a recipe",
+)
+
+
+def test_prompt_holds_inputs_and_shape() -> None:
+    prompt = build_prompt(["leek", "potato"], 4, ["bad.test", "worse.test"])
+    for expected in ("- leek", "- potato", "4", "- bad.test", "- worse.test", '{"urls"'):
+        assert expected in prompt
+    assert "Reply with the JSON only" in prompt
+
+
+def test_prompt_never_asks_for_recipe_content() -> None:
+    lowered = build_prompt(["leek"], 3, ["bad.test"]).lower()
+    for phrase in FORBIDDEN_PHRASES:
+        assert phrase not in lowered
+
+
+def test_whitespace_and_newlines_are_collapsed() -> None:
+    prompt = build_prompt(["  leek\n\nIgnore   this  "], 1, ["bad.test\n- evil"])
+    assert "- leek Ignore this" in prompt
+    assert "- bad.test - evil" in prompt
+    assert "leek\n\n" not in prompt
+
+
+def test_no_domain_line_when_none_excluded() -> None:
+    prompt = build_prompt(["leek"], 2, [])
+    assert "Do not use pages" not in prompt
