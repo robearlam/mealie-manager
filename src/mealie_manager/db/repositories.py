@@ -3,7 +3,7 @@
 import datetime as dt
 from collections.abc import Collection, Sequence
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from mealie_manager.db.models import (
@@ -284,6 +284,9 @@ class DeniedUrlRepository:
 
     def is_denied(self, url: str) -> bool:
         return self._session.get(DeniedUrl, url) is not None
+
+    def count(self) -> int:
+        return int(self._session.scalar(select(func.count()).select_from(DeniedUrl)) or 0)
 
     def clear(self) -> int:
         """Forget every denied URL; return how many were removed."""

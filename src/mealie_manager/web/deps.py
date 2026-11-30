@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from mealie_manager.clients.mealie import MealieClient
 from mealie_manager.clock import Clock
 from mealie_manager.services.auth import AuthService
+from mealie_manager.services.denied_urls import DeniedUrlsService
 from mealie_manager.services.library import LibraryService
 from mealie_manager.services.plan_editing import PlanEditService
 from mealie_manager.services.planning import PlanService
@@ -111,12 +112,13 @@ def get_suggestion_service(
     db: Annotated[Session, Depends(get_db)],
     client: Annotated[MealieClient | None, Depends(get_mealie_client)],
     providers: Annotated[ProviderService, Depends(get_provider_service)],
+    clock: Annotated[Clock, Depends(get_clock)],
 ) -> SuggestionService | None:
-    """The discovery service, or None when Mealie is not connected."""
+    """The discovery and review service, or None when Mealie is not connected."""
     if client is None:
         return None
     return SuggestionService(
-        db, client, providers, LibraryService(db, client), SiteRulesService(db)
+        db, client, providers, LibraryService(db, client), SiteRulesService(db), clock
     )
 
 
@@ -128,6 +130,18 @@ def set_ai_enabled(
 ) -> None:
     """Record on the request whether an AI provider is active, for the plan templates."""
     request.state.ai_enabled = providers.active_name() is not None
+
+
+def get_denied_urls_service(db: Annotated[Session, Depends(get_db)]) -> DeniedUrlsService:
+    return DeniedUrlsService(db)
+
+
+DeniedUrlsDep = Annotated[DeniedUrlsService, Depends(get_denied_urls_service)]
+
+
+def set_denied_count(request: Request, denied: DeniedUrlsDep) -> None:
+    """Record the denied-URL count on the request, for the settings templates."""
+    request.state.denied_count = denied.count()
 
 
 def get_plan_edit_service(

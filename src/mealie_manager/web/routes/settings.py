@@ -7,7 +7,7 @@ Guarded by the app factory.
 from dataclasses import asdict
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import ValidationError
 
@@ -19,6 +19,9 @@ from mealie_manager.messages import (
     ACTIVE_PROVIDER_LABEL,
     ACTIVE_PROVIDER_NONE,
     CONNECTION_SAVED,
+    DENIED_URLS_CLEARED,
+    DENIED_URLS_COUNT,
+    DENIED_URLS_NONE,
     INVALID_DOMAIN,
     INVALID_SITE_RULE,
     NO_CONNECTION_SAVED,
@@ -38,17 +41,20 @@ from mealie_manager.services.settings import (
 )
 from mealie_manager.services.site_rules import InvalidSiteRuleError, SiteRulesService
 from mealie_manager.web.deps import (
+    DeniedUrlsDep,
     MealieSettingsDep,
     PlanningSettingsDep,
     ProviderServiceDep,
     SiteRulesDep,
+    set_denied_count,
 )
 from mealie_manager.web.forms import MealieForm, PlanningForm, field_errors
 from mealie_manager.web.rendering import render
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(set_denied_count)])
 
 PAGE = "pages/settings.html"
+DENIED_PARTIAL = "partials/denied_urls.html"
 MEALIE_PARTIAL = "partials/mealie_settings.html"
 PLANNING_PARTIAL = "partials/planning_settings.html"
 SITES_PARTIAL = "partials/site_settings.html"
@@ -167,11 +173,28 @@ def _settings_context(
     }
 
 
+def _denied_context(request: Request, status: str = "") -> dict[str, Any]:
+    """The denied-URLs section: the count recorded for this request, and a status."""
+    count = int(getattr(request.state, "denied_count", 0))
+    return {"count": count, "text": _denied_text(count), "status": status}
+
+
+def _denied_text(count: int) -> str:
+    if count == 0:
+        return DENIED_URLS_NONE
+    return DENIED_URLS_COUNT.format(count=count, noun=_noun(count))
+
+
+def _noun(count: int) -> str:
+    return "URL" if count == 1 else "URLs"
+
+
 def _render_section(
     request: Request, status_code: int, partial: str, **context: Any
 ) -> HTMLResponse:
     """The partial for HTMX requests, the full page otherwise."""
     template = partial if request.headers.get("hx-request") == "true" else PAGE
+    context.setdefault("denied", _denied_context(request))
     return render(request, template, status_code=status_code, **context)
 
 
@@ -183,7 +206,30 @@ def settings_page(
     sites: SiteRulesDep,
     providers: ProviderServiceDep,
 ) -> HTMLResponse:
-    return render(request, PAGE, **_settings_context(service, planning, sites, providers=providers))
+    context = _settings_context(service, planning, sites, providers=providers)
+    return render(request, PAGE, denied=_denied_context(request), **context)
+
+
+@router.post("/settings/denied-urls/clear")
+def clear_denied_urls(
+    request: Request,
+    denied: DeniedUrlsDep,
+    service: MealieSettingsDep,
+    planning: PlanningSettingsDep,
+    sites: SiteRulesDep,
+    providers: ProviderServiceDep,
+) -> HTMLResponse:
+    """Forget every denied URL so each can be suggested again (F07)."""
+    removed = denied.clear()
+    request.state.denied_count = 0
+    status = (
+        DENIED_URLS_NONE
+        if removed == 0
+        else DENIED_URLS_CLEARED.format(count=removed, noun=_noun(removed))
+    )
+    context = _settings_context(service, planning, sites, providers=providers)
+    context["denied"] = _denied_context(request, status=status)
+    return _render_section(request, 200, DENIED_PARTIAL, **context)
 
 
 def _handle(

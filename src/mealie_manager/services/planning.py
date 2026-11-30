@@ -63,6 +63,7 @@ class SuggestionView:
     status: str
     placement: str
     target_key: tuple[dt.date, str] | None
+    servings: int | None = None
 
     @property
     def target(self) -> str:
@@ -253,6 +254,7 @@ class PlanService:
                     row.status,
                     row.placement,
                     targets.get(row.target_slot_id) if row.target_slot_id is not None else None,
+                    row.servings,
                 )
                 for row in self._suggestions.for_plan(plan_id)
             ),

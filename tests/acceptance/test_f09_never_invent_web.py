@@ -36,7 +36,6 @@ def test_f09_imported_recipe_has_its_fetched_source_url(logged_in_client, fake_m
     assert requests_mentioning(fake_mealie, url)
 
 
-@pytest.mark.skip(reason="pending: F09 never invent recipes (web)")
 def test_f09_reply_text_without_a_url_adds_nothing(logged_in_client, fake_mealie, fake_finder):
     """PRD F09: the mocked LLM's reply includes recipe text but no URL → nothing is added to
     the queue or to Mealie."""
@@ -52,7 +51,6 @@ def test_f09_reply_text_without_a_url_adds_nothing(logged_in_client, fake_mealie
     assert "mix 2 cups rice" not in response.text
 
 
-@pytest.mark.skip(reason="pending: F09 never invent recipes (web)")
 def test_f09_failed_preview_drops_the_url(logged_in_client, fake_mealie, fake_finder):
     """PRD F09: the test-scrape preview of a URL fails → the URL is dropped. The app does not
     build a recipe from the LLM's description."""

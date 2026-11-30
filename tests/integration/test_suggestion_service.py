@@ -15,7 +15,14 @@ from mealie_manager.clock import FixedClock
 from mealie_manager.db.models import AppSettings, PlanSlot, Suggestion
 from mealie_manager.db.repositories import DeniedUrlRepository
 from mealie_manager.db.session import make_engine, make_session_factory, run_migrations
-from mealie_manager.domain.models import LeftoverMode, Meal, PlanRequest, ScrapePreview
+from mealie_manager.domain.models import (
+    LeftoverMode,
+    Meal,
+    MealplanEntry,
+    PlanRequest,
+    ScrapePreview,
+)
+from mealie_manager.services.denied_urls import DeniedUrlsService
 from mealie_manager.services.library import LibraryService
 from mealie_manager.services.planning import PlanService
 from mealie_manager.services.providers import ProviderService
@@ -24,7 +31,7 @@ from mealie_manager.services.suggestion import SuggestionService
 from tests.acceptance.helpers import add_page
 from tests.conftest import TEST_SECRET_KEY
 from tests.fakes.fake_llm import FakeUrlFinder
-from tests.fakes.fake_mealie import FakeMealie
+from tests.fakes.fake_mealie import FakeMealie, FakeRecipe
 
 URL = "https://www.bbcgoodfood.com/recipes/chicken-rice-bowl"
 URL2 = "https://www.seriouseats.com/chicken-pepper-skillet"
@@ -78,7 +85,12 @@ class Env:
     def service(self, client: MealieClient | None = None) -> SuggestionService:
         client = client or self.client
         return SuggestionService(
-            self.session, client, self.providers, LibraryService(self.session, client), self.sites
+            self.session,
+            client,
+            self.providers,
+            LibraryService(self.session, client),
+            self.sites,
+            self.clock,
         )
 
     def plan(self, days: int = 1) -> int:
@@ -332,3 +344,293 @@ def test_only_urls_are_kept_from_the_reply(env: Env) -> None:
     (row,) = env.rows()
     values = [row.url, row.domain, row.title, row.status, row.placement, *row.ingredients]
     assert not any("SECRETPROSE" in str(value) for value in values)
+
+
+# -- approve and deny (F07) ---------------------------------------------------------------------
+
+
+class AuthFails(MealieClient):
+    """A client whose import is rejected."""
+
+    def create_from_url(self, url: str) -> str:
+        raise MealieAuthError(401)
+
+
+class HistoryFails(MealieClient):
+    """A client that imports fine but cannot read the meal plan."""
+
+    def mealplans(self, start: dt.date, end: dt.date) -> tuple[MealplanEntry, ...]:
+        raise MealieAuthError(401)
+
+
+def _proposed(env: Env, days: int = 2, url: str = URL) -> tuple[int, Suggestion]:
+    _chicken(env)
+    add_page(env.mealie, url, "Chicken rice bowl", ["chicken", "rice"])
+    env.finder.urls = [url]
+    plan_id = env.plan(days)
+    assert env.service().discover(plan_id).stored == 1
+    return plan_id, env.rows()[0]
+
+
+def _slot(env: Env, slot_id: int | None) -> PlanSlot:
+    env.session.expire_all()
+    found = env.session.get(PlanSlot, slot_id)
+    assert found is not None
+    return found
+
+
+def _imported(env: Env) -> FakeRecipe:
+    return next(r for r in env.mealie.recipes if r.org_url == URL)
+
+
+def _creates(env: Env) -> list[httpx.Request]:
+    return [r for r in env.mealie.requests if r.url.path.endswith("create/url")]
+
+
+def _cached_names(env: Env) -> list[str]:
+    return [r.name for r in LibraryService(env.session, env.client).cached()]
+
+
+def test_approve_fills_the_empty_slot_and_caches_the_recipe(env: Env) -> None:
+    _, row = _proposed(env)
+    target = row.target_slot_id
+    assert row.placement == "fill"
+    result = env.service().approve(row.id)
+    assert result is not None
+    assert result.outcome.value == "imported"
+    assert result.message == (
+        f"Imported Chicken rice bowl and added it to {_slot(env, target).date} dinner"
+    )
+    recipe = _imported(env)
+    (stored,) = env.rows()
+    assert (stored.status, stored.mealie_recipe_id) == ("approved", recipe.id)
+    slot = _slot(env, target)
+    assert (slot.kind, slot.mealie_recipe_id) == ("recipe", recipe.id)
+    assert "Chicken rice bowl" in _cached_names(env)
+    assert len(_creates(env)) == 1
+
+
+def test_approve_swaps_a_cooked_slot(env: Env) -> None:
+    _, row = _proposed(env, days=1)
+    target = row.target_slot_id
+    assert row.placement == "swap"
+    old = _slot(env, target).mealie_recipe_id
+    env.service().approve(row.id)
+    slot = _slot(env, target)
+    assert slot.mealie_recipe_id == _imported(env).id
+    assert slot.mealie_recipe_id != old
+
+
+def test_approve_leaves_a_slot_the_user_changed(env: Env) -> None:
+    _, row = _proposed(env)
+    target = row.target_slot_id
+    env.session.execute(
+        update(PlanSlot)
+        .where(PlanSlot.id == target)
+        .values(kind="recipe", mealie_recipe_id="other", recipe_name="Other")
+    )
+    env.session.commit()
+    result = env.service().approve(row.id)
+    assert result is not None
+    assert "has changed" in result.message
+    assert env.rows()[0].status == "approved"
+    assert _slot(env, target).mealie_recipe_id == "other"
+    assert _imported(env).name == "Chicken rice bowl"
+
+
+def test_approve_refused_by_the_variety_rule_keeps_the_slot(env: Env) -> None:
+    _, row = _proposed(env)
+    target = row.target_slot_id
+    predicted = f"rcp-{env.mealie._counter + 1:08d}-0000-4000-8000-000000000000"
+    env.session.execute(
+        update(PlanSlot).where(PlanSlot.kind == "recipe").values(mealie_recipe_id=predicted)
+    )
+    env.session.commit()
+    result = env.service().approve(row.id)
+    assert result is not None
+    assert "no-repeat rule" in result.message
+    assert _imported(env).id == predicted
+    assert env.rows()[0].status == "approved"
+    assert _slot(env, target).kind == "empty"
+
+
+def test_approve_without_a_target_is_imported_but_unplaced(env: Env) -> None:
+    _, row = _proposed(env)
+    target = row.target_slot_id
+    env.session.execute(update(Suggestion).values(target_slot_id=None))
+    env.session.commit()
+    result = env.service().approve(row.id)
+    assert result is not None
+    assert result.message == "Imported Chicken rice bowl. Pick it from a slot's options"
+    assert env.rows()[0].status == "approved"
+    assert _slot(env, target).kind == "empty"
+
+
+def test_approve_with_placement_none_never_touches_a_slot(env: Env) -> None:
+    _, row = _proposed(env)
+    target = row.target_slot_id
+    env.session.execute(update(Suggestion).values(placement="none"))
+    env.session.commit()
+    result = env.service().approve(row.id)
+    assert result is not None
+    assert "has changed" in result.message
+    assert _slot(env, target).kind == "empty"
+    assert env.rows()[0].status == "approved"
+
+
+def test_approving_twice_makes_no_second_request(env: Env) -> None:
+    _, row = _proposed(env)
+    service = env.service()
+    service.approve(row.id)
+    before = len(env.mealie.requests)
+    again = service.approve(row.id)
+    assert again is not None
+    assert (again.outcome.value, again.message) == ("unchanged", "Already imported")
+    assert len(env.mealie.requests) == before
+
+
+def test_unknown_id_gives_none(env: Env) -> None:
+    assert env.service().approve(999) is None
+    assert env.service().deny(999) is None
+
+
+def _assert_still_pending(env: Env, target: int | None) -> None:
+    (stored,) = env.rows()
+    assert (stored.status, stored.mealie_recipe_id) == ("pending", None)
+    assert _slot(env, target).kind == "empty"
+    assert _cached_names(env) == ["Chicken stir-fry"]
+
+
+def test_import_refused_by_mealie_leaves_the_suggestion_pending(env: Env) -> None:
+    _, row = _proposed(env)
+    target = row.target_slot_id
+    del env.mealie.pages[URL]
+    result = env.service().approve(row.id)
+    assert result is not None
+    assert result.outcome.value == "failed"
+    assert result.message == "Could not import Chicken rice bowl: Mealie returned an error (400)"
+    _assert_still_pending(env, target)
+
+
+def test_import_blocked_as_local_leaves_the_suggestion_pending(env: Env) -> None:
+    _, row = _proposed(env)
+    target = row.target_slot_id
+    env.mealie.mark_local("www.bbcgoodfood.com")
+    result = env.service().approve(row.id)
+    assert result is not None
+    assert result.message.endswith("Mealie returned an error (500)")
+    _assert_still_pending(env, target)
+
+
+def test_import_with_a_rejected_key_leaves_the_suggestion_pending(env: Env) -> None:
+    _, row = _proposed(env)
+    target = row.target_slot_id
+    broken = AuthFails(env.mealie.base_url, env.mealie.api_key, env.mealie.transport)
+    result = env.service(broken).approve(row.id)
+    assert result is not None
+    assert result.message.endswith("Mealie rejected the API key (401)")
+    _assert_still_pending(env, target)
+
+
+def test_failed_detail_read_after_import_leaves_the_suggestion_pending(env: Env) -> None:
+    _, row = _proposed(env)
+    target = row.target_slot_id
+    env.mealie.fail_detail_on("chicken-rice-bowl")
+    result = env.service().approve(row.id)
+    assert result is not None
+    assert result.outcome.value == "failed"
+    _assert_still_pending(env, target)
+
+
+def test_failed_history_read_still_counts_as_imported(env: Env) -> None:
+    _, row = _proposed(env)
+    target = row.target_slot_id
+    broken = HistoryFails(env.mealie.base_url, env.mealie.api_key, env.mealie.transport)
+    result = env.service(broken).approve(row.id)
+    assert result is not None
+    assert result.outcome.value == "imported"
+    assert result.message == (
+        "Imported Chicken rice bowl, but it could not be placed: Mealie rejected the API key (401)"
+    )
+    assert env.rows()[0].status == "approved"
+    assert _slot(env, target).kind == "empty"
+
+
+def test_deny_remembers_the_url_and_changes_nothing_else(env: Env) -> None:
+    _, row = _proposed(env)
+    target = row.target_slot_id
+    before = len(env.mealie.requests)
+    result = env.service().deny(row.id)
+    assert result is not None
+    assert result.message == "Denied Chicken rice bowl. It will not be suggested again"
+    assert env.rows()[0].status == "denied"
+    assert DeniedUrlRepository(env.session).is_denied(URL)
+    assert env.mealie.writes == []
+    assert len(env.mealie.requests) == before
+    assert _slot(env, target).kind == "empty"
+
+
+def test_deny_after_approve_changes_nothing(env: Env) -> None:
+    _, row = _proposed(env)
+    service = env.service()
+    service.approve(row.id)
+    result = service.deny(row.id)
+    assert result is not None
+    assert result.message == "Already imported, so it can't be denied"
+    assert env.rows()[0].status == "approved"
+    assert not DeniedUrlRepository(env.session).is_denied(URL)
+
+
+def test_deny_twice_is_harmless_and_approve_after_deny_imports_nothing(env: Env) -> None:
+    _, row = _proposed(env)
+    service = env.service()
+    service.deny(row.id)
+    again = service.deny(row.id)
+    assert again is not None
+    assert (again.outcome.value, again.message) == ("unchanged", "Already denied")
+    approve = service.approve(row.id)
+    assert approve is not None
+    assert approve.message == "Already denied"
+    assert _creates(env) == []
+
+
+def test_denied_url_is_never_stored_again_until_cleared(env: Env) -> None:
+    plan_id, row = _proposed(env)
+    env.service().deny(row.id)
+    env.finder.urls = [URL]
+    assert env.service().discover(plan_id).stored == 0
+    assert env.service().discover(env.plan(days=2)).stored == 0
+    assert [r.status for r in env.rows()] == ["denied"]
+    assert DeniedUrlsService(env.session).count() == 1
+    assert DeniedUrlsService(env.session).clear() == 1
+    assert DeniedUrlsService(env.session).count() == 0
+    assert env.service().discover(env.plan(days=2)).stored == 1
+
+
+def test_rerun_skips_stored_urls_and_pending_targets(env: Env) -> None:
+    plan_id, _ = _proposed(env, days=2)
+    add_page(env.mealie, URL2, "Chicken peppers", ["chicken", "peppers"])
+    env.finder.urls = [URL, URL2]
+    result = env.service().discover(plan_id)
+    assert result.asked > 0
+    assert result.stored == 1
+    rows = env.rows()
+    assert len(rows) == 2
+    targets = [r.target_slot_id for r in rows if r.target_slot_id is not None]
+    assert len(targets) == len(set(targets))
+    again = env.service().discover(plan_id)
+    assert (again.stored, again.status) == (0, None)
+    assert again.asked > 0
+
+
+def test_reply_text_is_never_stored_or_sent_to_mealie(env: Env) -> None:
+    plan_id, row = _proposed(env)
+    env.finder.reply_text = "FULLRECIPE: mix 2 cups rice with chicken"
+    env.finder.urls = [URL2]
+    add_page(env.mealie, URL2, "Chicken peppers", ["chicken", "peppers"])
+    env.service().discover(plan_id)
+    env.service().approve(row.id)
+    for stored in env.rows():
+        values = [stored.url, stored.domain, stored.title, stored.status, *stored.ingredients]
+        assert not any("FULLRECIPE" in str(value) for value in values)
+    assert not any(b"FULLRECIPE" in request.content for request in env.mealie.requests)

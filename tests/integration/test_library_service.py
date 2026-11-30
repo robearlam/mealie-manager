@@ -157,6 +157,23 @@ def test_auth_error_on_detail_fails_the_refresh(app: FastAPI, fake_mealie: FakeM
         _service(session, fake_mealie).refresh()
 
 
+def test_added_recipe_is_cached_and_survives_a_refresh(
+    app: FastAPI, fake_mealie: FakeMealie
+) -> None:
+    fake_mealie.add_recipe("Soup", ["2 leeks", "salt"], servings=3, org_url="https://x.test/soup")
+    client = MealieClient(fake_mealie.base_url, fake_mealie.api_key, fake_mealie.transport)
+    with _session(app) as session:
+        service = LibraryService(session, client)
+        service.add(client.get_recipe("soup"))
+        session.commit()
+        (recipe,) = service.cached()
+        assert (recipe.name, recipe.servings, recipe.org_url) == ("Soup", 3, "https://x.test/soup")
+        assert "leek" in " ".join(recipe.ingredient_keys)
+        assert [r.id for r in service.refresh()] == [recipe.id]
+        assert len(RecipeCacheRepository(session).all()) == 1
+    client.close()
+
+
 def test_failure_keeps_the_old_cache(app: FastAPI, fake_mealie: FakeMealie) -> None:
     fake_mealie.add_recipe("Soup", ["leek"])
     with _session(app) as session:

@@ -1,5 +1,21 @@
 # Decisions
 
+## T018 Plan (RUN-2026-11-30-T018-PLAN)
+
+- T018 (RUN-2026-11-30-T018-PLAN): AT-013 test one (`test_f09_imported_recipe_has_its_fetched_source_url`) keeps its skip marker; AT-013 stays `enabled = false` until T019; the other two F09 tests and all four F07 tests are enabled — test one needs allow-list auto-import, which is T019's scope.
+- T018 (RUN-2026-11-30-T018-PLAN): Approved recipes are applied to their slot through `PlanEditService.swap` — it already enforces the variety rule, recomputes leftovers and is not a Mealie write.
+- T018 (RUN-2026-11-30-T018-PLAN): Placement validity is `placement_fits` (fill needs an empty slot, swap needs a cooked slot) plus the swap variety check; a NULL target or placement `none` means imported but unplaced.
+- T018 (RUN-2026-11-30-T018-PLAN): Mealie import failure keeps the suggestion `pending` and answers 200 with the error text; unknown ids give 404; repeat or cross-state approve/deny make no write and show a status.
+- T018 (RUN-2026-11-30-T018-PLAN): `SuggestionService` gets an injected `Clock` for `denied_at`; a re-run discovery pre-claims slots that already have a pending suggestion — avoids two suggestions for one slot.
+- T018 (RUN-2026-11-30-T018-PLAN): Denied suggestions stay listed with a label; the denied-URL count reaches the settings templates via a router-level dependency like `set_ai_enabled` — avoids changing every `_settings_context` call.
+
+## T018 QA (RUN-2026-11-30-T018-QA-REV2)
+
+- T018 (RUN-2026-11-30-T018-QA-REV2): Deny returning 409 when Mealie is not connected is plan decision D6 (cannot occur once suggestions exist, as the connection can't be removed); spec question, non-blocking.
+- T018 (RUN-2026-11-30-T018-QA-REV2): Double-approve race and import-succeeds-but-`get_recipe`-fails are accepted in the plan's Risks (Mealie's 409 is shown; the recipe appears on the next library refresh); non-blocking.
+- T018 (RUN-2026-11-30-T018-QA-REV2): AT-013 is `enabled = true` in `acceptance.toml` by orchestrator decision while `test_f09_imported_recipe_has_its_fetched_source_url` stays skipped (supersedes the plan's D1 "enabled = false"); T019 must delete that marker.
+- T018 (RUN-2026-11-30-T018-QA-REV2): Non-`MealieError` exceptions after the approve commit, same-URL pending rows on other plans staying approvable, and the per-request denied COUNT are non-blocking nits, grouped as one follow-up.
+
 ## T016 QA (RUN-2026-11-30-T016-QA)
 
 - Correctness-pass findings on `place`/schema contradict recorded plan decisions and are non-blocking: `cooks` is the caller's list of other cooks of the suggested recipe (T017 must exclude the target slot's own date); swapping a leftover source is left to T018's recompute; `target_slot_id` SET NULL stays, so T018 must treat a fill/swap suggestion with a NULL target as unplaced.
@@ -359,6 +375,7 @@
 - T020 (RUN-2026-11-30-T020-PLAN): Smoke assertions do not require a non-empty result — the task says to assert only list-of-http(s)-URLs and the count cap.
 - T020 (RUN-2026-11-30-T020-PLAN): Added `tests/unit/test_smoke_layout.py` (AST import allow-list and marker check) — those criteria cannot be shown by a keyless run.
 - T020 (RUN-2026-11-30-T020-PLAN): No `pyproject.toml` change — the `smoke` marker and `-m 'not smoke'` already exist; Build only verifies that a later `-m smoke` overrides it.
+
 ## T013 plan (RUN-2026-11-30-T013-PLAN)
 
 - T013 (RUN-2026-11-30-T013-PLAN): One `ai_providers.html` section with one `provider_section.html` per provider, all swapping `#ai-providers` — each provider saves alone, and the active label must update across all.

@@ -1,0 +1,188 @@
+"""Approve, deny and find-more routes for web suggestions (F07)."""
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from mealie_manager.db.models import DeniedUrl, Suggestion
+from tests.acceptance.helpers import (
+    PASSWORD,
+    add_page,
+    kind,
+    link_provider,
+    page,
+    plan_id,
+    post_plan,
+    set_password,
+    slot,
+    suggestion_id,
+    suggestions,
+)
+from tests.fakes.fake_llm import FakeUrlFinder
+from tests.fakes.fake_mealie import FakeMealie
+
+URL = "https://www.bbcgoodfood.com/recipes/chicken-rice-bowl"
+URL2 = "https://www.seriouseats.com/chicken-pepper-skillet"
+HX = {"HX-Request": "true"}
+
+
+def _propose(
+    client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+) -> tuple[int, int]:
+    """A two-day plan with one suggestion; returns (plan id, suggestion id)."""
+    fake_mealie.add_recipe("Chicken stir-fry", ["chicken", "rice", "peppers"])
+    add_page(fake_mealie, URL, "Chicken rice bowl", ["chicken", "rice"], servings=2)
+    fake_finder.urls = [URL]
+    link_provider(client)
+    response = post_plan(client, start="2026-12-01", days=2)
+    (row,) = suggestions(page(response))
+    return plan_id(response), suggestion_id(row)
+
+
+def _statuses(app: FastAPI) -> list[str]:
+    with app.state.session_factory() as session:
+        return [row.status for row in session.scalars(select(Suggestion).order_by(Suggestion.id))]
+
+
+def _guest(app: FastAPI) -> TestClient:
+    return TestClient(app)
+
+
+def test_guest_is_redirected_from_every_review_route(
+    logged_in_client: TestClient, app: FastAPI
+) -> None:
+    guest = _guest(app)
+    for path in (
+        "/suggestions/1/approve",
+        "/suggestions/1/deny",
+        "/plans/1/suggestions/find",
+        "/settings/denied-urls/clear",
+    ):
+        response = guest.post(path, follow_redirects=False)
+        assert response.status_code == 303
+        assert response.headers["location"] == "/login"
+
+
+def test_approve_imports_and_shows_the_placement(
+    logged_in_client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+) -> None:
+    created, number = _propose(logged_in_client, fake_mealie, fake_finder)
+    response = logged_in_client.post(f"/suggestions/{number}/approve")
+    assert response.status_code == 200
+    doc = page(response)
+    (row,) = suggestions(doc)
+    assert row.get("data-status") == "approved"
+    assert doc.text("suggestion-status").startswith("Imported Chicken rice bowl and added it to")
+    imported = [r for r in fake_mealie.recipes if r.org_url == URL]
+    assert len(imported) == 1
+    day = row.get("data-placement")[:10]
+    assert kind(slot(doc, day)) == "recipe"
+    assert not doc.has(f"approve-{number}")
+    assert page(logged_in_client.get(f"/plans/{created}")).has("plan-heading")
+
+
+def test_second_approve_makes_no_request(
+    logged_in_client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+) -> None:
+    _, number = _propose(logged_in_client, fake_mealie, fake_finder)
+    logged_in_client.post(f"/suggestions/{number}/approve")
+    before = len(fake_mealie.requests)
+    response = logged_in_client.post(f"/suggestions/{number}/approve")
+    assert response.status_code == 200
+    assert page(response).text("suggestion-status") == "Already imported"
+    assert len(fake_mealie.requests) == before
+
+
+def test_failed_import_shows_the_error_and_stays_pending(
+    logged_in_client: TestClient, app: FastAPI, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+) -> None:
+    _, number = _propose(logged_in_client, fake_mealie, fake_finder)
+    del fake_mealie.pages[URL]
+    response = logged_in_client.post(f"/suggestions/{number}/approve")
+    assert response.status_code == 200
+    doc = page(response)
+    assert doc.text("suggestion-status") == (
+        "Could not import Chicken rice bowl: Mealie returned an error (400)"
+    )
+    (row,) = suggestions(doc)
+    assert row.get("data-status") == "pending"
+    assert _statuses(app) == ["pending"]
+
+
+def test_approve_returns_the_partial_for_htmx(
+    logged_in_client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+) -> None:
+    _, number = _propose(logged_in_client, fake_mealie, fake_finder)
+    response = logged_in_client.post(f"/suggestions/{number}/approve", headers=HX)
+    assert response.text.lstrip().startswith('<section id="plan-grid">')
+    assert "<html" not in response.text
+
+
+def test_deny_remembers_the_url_and_leaves_the_plan(
+    logged_in_client: TestClient, app: FastAPI, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+) -> None:
+    _, number = _propose(logged_in_client, fake_mealie, fake_finder)
+    response = logged_in_client.post(f"/suggestions/{number}/deny", headers=HX)
+    assert response.status_code == 200
+    doc = page(response)
+    assert (
+        doc.text("suggestion-status") == "Denied Chicken rice bowl. It will not be suggested again"
+    )
+    assert _statuses(app) == ["denied"]
+    with app.state.session_factory() as session:
+        assert [row.url for row in session.scalars(select(DeniedUrl))] == [URL]
+    assert fake_mealie.writes == []
+    assert len(fake_mealie.recipes) == 1
+
+
+def test_second_deny_shows_a_status_and_changes_nothing(
+    logged_in_client: TestClient, app: FastAPI, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+) -> None:
+    _, number = _propose(logged_in_client, fake_mealie, fake_finder)
+    logged_in_client.post(f"/suggestions/{number}/deny")
+    response = logged_in_client.post(f"/suggestions/{number}/deny")
+    assert response.status_code == 200
+    assert page(response).text("suggestion-status") == "Already denied"
+    assert _statuses(app) == ["denied"]
+
+
+def test_unknown_suggestion_or_plan_is_404(logged_in_client: TestClient) -> None:
+    assert logged_in_client.post("/suggestions/999/approve").status_code == 404
+    assert logged_in_client.post("/suggestions/999/deny").status_code == 404
+    assert logged_in_client.post("/plans/999/suggestions/find").status_code == 404
+
+
+def test_review_without_a_mealie_connection_is_409(app: FastAPI) -> None:
+    client = TestClient(app)
+    set_password(client, PASSWORD)
+    assert client.post("/suggestions/1/approve").status_code == 409
+    assert client.post("/suggestions/1/deny").status_code == 409
+
+
+def test_find_more_adds_a_new_suggestion(
+    logged_in_client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+) -> None:
+    created, _ = _propose(logged_in_client, fake_mealie, fake_finder)
+    add_page(fake_mealie, URL2, "Chicken peppers", ["chicken", "peppers"])
+    fake_finder.urls = [URL, URL2]
+    response = logged_in_client.post(f"/plans/{created}/suggestions/find", headers=HX)
+    assert response.status_code == 200
+    assert response.text.lstrip().startswith('<section id="plan-grid">')
+    assert len(suggestions(page(response))) == 2
+
+
+def test_find_more_with_nothing_new_says_so(
+    logged_in_client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+) -> None:
+    created, _ = _propose(logged_in_client, fake_mealie, fake_finder)
+    response = logged_in_client.post(f"/plans/{created}/suggestions/find")
+    assert page(response).text("discovery-status") == "No new recipes found"
+
+
+def test_find_more_shows_a_provider_failure(
+    logged_in_client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+) -> None:
+    created, _ = _propose(logged_in_client, fake_mealie, fake_finder)
+    fake_finder.rejected_keys = {"sk-test-1234"}
+    response = logged_in_client.post(f"/plans/{created}/suggestions/find")
+    assert page(response).text("discovery-status") == "Anthropic rejected the API key"

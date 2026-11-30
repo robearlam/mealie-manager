@@ -6,12 +6,14 @@ Mealie here, and nothing from the LLM reply is kept except URLs.
 """
 
 from dataclasses import dataclass, field
+from enum import StrEnum
 
 from sqlalchemy.orm import Session
 
 from mealie_manager.clients.llm.base import LlmError, RecipeUrlFinder
 from mealie_manager.clients.mealie import MealieApiError, MealieClient, MealieError
-from mealie_manager.db.models import PlanSlot
+from mealie_manager.clock import Clock
+from mealie_manager.db.models import PlanSlot, Suggestion
 from mealie_manager.db.repositories import (
     DeniedUrlRepository,
     PlanRepository,
@@ -22,10 +24,41 @@ from mealie_manager.domain.domains import normalise_url, url_host
 from mealie_manager.domain.edits import SlotKey, SlotState
 from mealie_manager.domain.ingredients import ingredient_keys, staple_set
 from mealie_manager.domain.models import Placement, ScrapePreview, SiteRuleKind, SlotKind
-from mealie_manager.domain.suggestions import place
+from mealie_manager.domain.suggestions import place, placement_fits
+from mealie_manager.messages import (
+    SUGGESTION_ALREADY_APPROVED,
+    SUGGESTION_ALREADY_DENIED,
+    SUGGESTION_DENIED,
+    SUGGESTION_DENY_AFTER_IMPORT,
+    SUGGESTION_IMPORT_FAILED,
+    SUGGESTION_IMPORTED_NOT_PLACED,
+    SUGGESTION_IMPORTED_PLACED,
+    SUGGESTION_IMPORTED_REPEAT,
+    SUGGESTION_IMPORTED_SLOT_CHANGED,
+    SUGGESTION_IMPORTED_UNPLACED,
+)
 from mealie_manager.services.library import LibraryService
+from mealie_manager.services.plan_editing import PlanEditService, SwapResult
 from mealie_manager.services.providers import ProviderService
 from mealie_manager.services.site_rules import SiteRulesService
+
+
+class ReviewOutcome(StrEnum):
+    """What approving or denying a suggestion did."""
+
+    IMPORTED = "imported"
+    DENIED = "denied"
+    FAILED = "failed"
+    UNCHANGED = "unchanged"
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewResult:
+    """The plan a suggestion belongs to, what happened, and the text to show (F07)."""
+
+    plan_id: int
+    outcome: ReviewOutcome
+    message: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,12 +108,14 @@ class SuggestionService:
         providers: ProviderService,
         library: LibraryService,
         sites: SiteRulesService,
+        clock: Clock,
     ) -> None:
         self._session = session
         self._client = client
         self._providers = providers
         self._library = library
         self._sites = sites
+        self._clock = clock
         self._plans = PlanRepository(session)
         self._settings = SettingsRepository(session)
         self._suggestions = SuggestionRepository(session)
@@ -104,6 +139,67 @@ class SuggestionService:
         self._session.commit()
         return DiscoveryResult(asked, run.stored, status)
 
+    def approve(self, suggestion_id: int) -> ReviewResult | None:
+        """Import a pending suggestion into Mealie and place it if it still fits (F07).
+
+        None means the id is unknown. A Mealie failure leaves the suggestion pending.
+        """
+        row = self._suggestions.get(suggestion_id)
+        if row is None:
+            return None
+        if row.status == "approved":
+            return ReviewResult(row.plan_id, ReviewOutcome.UNCHANGED, SUGGESTION_ALREADY_APPROVED)
+        if row.status == "denied":
+            return ReviewResult(row.plan_id, ReviewOutcome.UNCHANGED, SUGGESTION_ALREADY_DENIED)
+        try:
+            detail = self._client.get_recipe(self._client.create_from_url(row.url))
+        except MealieError as exc:
+            text = SUGGESTION_IMPORT_FAILED.format(title=row.title, error=exc.user_message)
+            return ReviewResult(row.plan_id, ReviewOutcome.FAILED, text)
+        self._library.add(detail)
+        self._suggestions.set_status(row.id, "approved", mealie_recipe_id=detail.id)
+        self._session.commit()
+        return ReviewResult(row.plan_id, ReviewOutcome.IMPORTED, self._apply(row, detail.id))
+
+    def _apply(self, row: Suggestion, recipe_id: str) -> str:
+        """Put the imported recipe in its target slot when still valid; the message to show."""
+        title = row.title
+        slot = (
+            self._plans.slot(row.plan_id, row.target_slot_id)
+            if row.target_slot_id is not None
+            else None
+        )
+        if slot is None:
+            return SUGGESTION_IMPORTED_UNPLACED.format(title=title)
+        label = f"{slot.date.isoformat()} {slot.meal}"
+        if not placement_fits(Placement(row.placement), SlotKind(slot.kind)):
+            return SUGGESTION_IMPORTED_SLOT_CHANGED.format(title=title, slot=label)
+        editor = PlanEditService(self._session, self._library, self._client)
+        try:
+            result = editor.swap(row.plan_id, slot.id, recipe_id)
+        except MealieError as exc:
+            return SUGGESTION_IMPORTED_NOT_PLACED.format(title=title, error=exc.user_message)
+        if result is SwapResult.DONE:
+            return SUGGESTION_IMPORTED_PLACED.format(title=title, slot=label)
+        if result is SwapResult.NOT_ALLOWED:
+            return SUGGESTION_IMPORTED_REPEAT.format(title=title, slot=label)
+        return SUGGESTION_IMPORTED_SLOT_CHANGED.format(title=title, slot=label)
+
+    def deny(self, suggestion_id: int) -> ReviewResult | None:
+        """Remember a pending suggestion's URL as denied for good; no slot changes (F07)."""
+        row = self._suggestions.get(suggestion_id)
+        if row is None:
+            return None
+        if row.status == "approved":
+            return ReviewResult(row.plan_id, ReviewOutcome.UNCHANGED, SUGGESTION_DENY_AFTER_IMPORT)
+        if row.status == "denied":
+            return ReviewResult(row.plan_id, ReviewOutcome.UNCHANGED, SUGGESTION_ALREADY_DENIED)
+        self._denied.add(normalise_url(row.url) or row.url, self._clock.now())
+        self._suggestions.set_status(row.id, "denied")
+        self._session.commit()
+        text = SUGGESTION_DENIED.format(title=row.title)
+        return ReviewResult(row.plan_id, ReviewOutcome.DENIED, text)
+
     def _ask(self, finder: RecipeUrlFinder, run: _Run, asked: int) -> list[str]:
         exclude = sorted(e.domain for e in self._sites.list() if e.rule is SiteRuleKind.DENY)
         return finder.find_recipe_urls(sorted(run.plan_keys), asked, exclude)
@@ -121,7 +217,16 @@ class SuggestionService:
         cooked = {s.recipe_id for s in states.values() if s.kind is SlotKind.RECIPE}
         plan_keys = frozenset().union(*(recipe_keys.get(i or "", frozenset()) for i in cooked))
         known = {normalise_url(r.org_url) for r in library if r.org_url}
-        stored = {normalise_url(row.url) for row in self._suggestions.for_plan(plan_id)}
+        existing = self._suggestions.for_plan(plan_id)
+        stored = {normalise_url(row.url) for row in existing}
+        by_id = {row.id: (row.date, row.meal) for row in rows}
+        pending = {
+            by_id[row.target_slot_id]
+            for row in existing
+            if row.status == "pending"
+            and row.target_slot_id is not None
+            and row.target_slot_id in by_id
+        }
         return _Run(
             plan_id=plan_id,
             states=states,
@@ -133,6 +238,7 @@ class SuggestionService:
             no_repeat_days=settings.no_repeat_days,
             library_urls=frozenset(url for url in known if url),
             seen={url for url in stored if url},
+            claimed=pending,
         )
 
     def _process(self, run: _Run, urls: list[str]) -> str | None:

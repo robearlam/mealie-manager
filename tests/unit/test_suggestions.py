@@ -5,7 +5,7 @@ from pathlib import Path
 from mealie_manager.domain import suggestions
 from mealie_manager.domain.edits import SlotState
 from mealie_manager.domain.models import Placement, SlotKind
-from mealie_manager.domain.suggestions import PlacementChoice, place
+from mealie_manager.domain.suggestions import PlacementChoice, place, placement_fits
 
 D1, D2, D3, D4 = (date(2026, 12, 1) + timedelta(days=i) for i in range(4))
 STAPLES = ["salt"]
@@ -196,3 +196,22 @@ def test_locked_slots_still_count_in_the_union() -> None:
     # The only cooked slot is locked: nothing can be swapped.
     only = place({"x"}, [recipe(D1, "a")], KEYS, STAPLES, (), 0, locked=[(D1, "dinner")])
     assert only.kind is Placement.NONE
+
+
+def test_fill_fits_only_an_empty_slot() -> None:
+    assert placement_fits(Placement.FILL, SlotKind.EMPTY)
+    assert not placement_fits(Placement.FILL, SlotKind.RECIPE)
+    assert not placement_fits(Placement.FILL, SlotKind.LEFTOVER)
+
+
+def test_swap_fits_only_a_cooked_slot() -> None:
+    assert placement_fits(Placement.SWAP, SlotKind.RECIPE)
+    assert not placement_fits(Placement.SWAP, SlotKind.EMPTY)
+    assert not placement_fits(Placement.SWAP, SlotKind.LEFTOVER)
+
+
+def test_none_or_a_missing_slot_never_fits() -> None:
+    for kind in (*SlotKind, None):
+        assert not placement_fits(Placement.NONE, kind)
+    assert not placement_fits(Placement.FILL, None)
+    assert not placement_fits(Placement.SWAP, None)

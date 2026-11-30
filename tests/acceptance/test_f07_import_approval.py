@@ -6,8 +6,6 @@ the single web suggestion is proposed for it.
 
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import (
     Element,
     add_page,
@@ -36,7 +34,6 @@ def _propose(client: Any, fake_mealie: Any, fake_finder: Any) -> tuple[int, Elem
     return plan_id(response), found[0]
 
 
-@pytest.mark.skip(reason="pending: F07 import approval")
 def test_f07_queued_suggestion_is_not_written_to_mealie(logged_in_client, fake_mealie, fake_finder):
     """PRD F07: a recipe is in the review queue → nothing about it has been written to
     Mealie. The queue shows title, site, URL, servings, ingredients and the slot."""
@@ -50,7 +47,6 @@ def test_f07_queued_suggestion_is_not_written_to_mealie(logged_in_client, fake_m
     assert "Chicken rice bowl" in suggestion.text
 
 
-@pytest.mark.skip(reason="pending: F07 import approval")
 def test_f07_approving_imports_with_source_url_and_fills_the_slot(
     logged_in_client, fake_mealie, fake_finder
 ):
@@ -70,7 +66,6 @@ def test_f07_approving_imports_with_source_url_and_fills_the_slot(
     assert recipe_id(element) == imported[0].id
 
 
-@pytest.mark.skip(reason="pending: F07 import approval")
 def test_f07_denying_never_imports_and_never_proposes_again(
     logged_in_client, fake_mealie, fake_finder
 ):
@@ -94,7 +89,6 @@ def test_f07_denying_never_imports_and_never_proposes_again(
     assert len(fake_mealie.recipes) == 1
 
 
-@pytest.mark.skip(reason="pending: F07 import approval")
 def test_f07_cleared_denied_urls_can_be_proposed_again(logged_in_client, fake_mealie, fake_finder):
     """PRD F07: the user can clear denied URLs in settings."""
     _, suggestion = _propose(logged_in_client, fake_mealie, fake_finder)
