@@ -1,52 +1,66 @@
 # T015 QA Review: Mealie scrape preview and import
 
-Run: RUN-2026-11-30-T015-QA. Base commit `fc3e8c10d19def39ee31859471d1d9e5e7c6c723`.
+Run: RUN-2026-11-30-T015-QA-3. Base commit `fc3e8c10d19def39ee31859471d1d9e5e7c6c723`. Full re-review. It replaces the round 2 review (Issues Found).
 
 ## Verdict
 
 Pass With Minor Issues
 
-`factory/validate all` reproduced: lint PASS, typecheck PASS, test PASS (657 passed, 41 skipped). The 4 new contract tests collect and skip, so they are unproven until T022 (see Test Coverage Review). There are no blocking issues.
+The round 2 blocking issue is resolved. The scrape contract tests now assert what real Mealie v2.8.0 does (500 for a local address, nothing created). `FakeMealie.mark_local` reproduces that refusal, and the unit tests cover it. I re-ran `factory/validate all` this round: lint, typecheck and test all pass (658 passed, 41 skipped). The contract tests skip because `MEALIE_TEST_URL` is not set here, so they were not run against a real Mealie. That is a check I could not run. Criterion 10 therefore rests on the human-supplied `ci-failure.md` for the 500 behaviour, and on collection and skip only for the new assertions.
 
 ## Acceptance Criteria Review
 
-1. `test_scrape` request and preview: met. It posts `{"url","useOpenAI": false}` to `api/recipes/test-scrape-url` with `SCRAPE_TIMEOUT` (30 s) and echoes the caller's URL. It drops empty lines and uses `_servings`. Tests: `test_scrape_posts_url_with_30s_timeout_and_returns_preview`, `test_scrape_servings_of_zero_is_none`.
-2. `test_scrape` error mapping: met. `_post` maps transport errors to `MealieUnreachableError`, 401/403 to `MealieAuthError` and other non-2xx to `MealieApiError`. `test_scrape` itself raises `MealieApiError` for a non-JSON body, a non-object body, a blank name and no usable ingredient. These are covered by `test_scrape_failures_raise_mealie_errors` (parametrised).
-3. `create_from_url`: met. It posts `{"url","includeTags": false}` once, with the 30 s timeout. It requires a non-empty string reply. Tests: `test_create_from_url_posts_body_and_returns_slug` and `test_create_from_url_failures_raise_mealie_errors`.
-4. No retry: met. `_post` has no retry loop, and `test_scrape_calls_are_not_retried` covers 503 and a connect error.
+1. `test_scrape` posts the right body with a 30 s timeout and returns `ScrapePreview`: met. See `clients/mealie.py` `test_scrape` and `_scrape_preview`, and the unit test `test_scrape_posts_url_with_30s_timeout_and_returns_preview`.
+2. Error mapping (401/403, other non-2xx, transport, non-JSON, non-object, blank name, no ingredients): met. Covered by `test_scrape_failures_raise_mealie_errors`.
+3. `create_from_url` posts once, returns the slug, and maps 409, 400, 401/403, 5xx, transport errors and a bad reply: met.
+4. No retries: met (`test_scrape_calls_are_not_retried`).
 5. Writes: met. `test_scrape_writes_nothing` and `test_create_from_url_is_one_write`.
-6. `org_url`: met. `test_imported_recipe_has_org_url`.
-7. No new error class or user-facing string: met. The diff shows only `MealieApiError` and existing classes.
-8. camelCase confined to the client: met. `test_mealie_wire_names_stay_in_the_client` checks it.
-9. `FakeMealie` behaviour: met. Unknown URL gives 400, a wrong key gives 401, empty pages give 200 on test-scrape, and a duplicate `org_url` gives 409.
-10. Contract tests: partly verified. They exist, skip without `MEALIE_TEST_URL`, and the fixture skips or fails without `MEALIE_TEST_FIXTURE_BASE_URL`. The `mealie_http` fixture deletes created recipes, so none are left behind. I could not run them, so the behaviour they assert against real Mealie is unconfirmed.
-11. `factory/validate all`: met (reproduced).
+6. `org_url` is set after import: met (`test_imported_recipe_has_org_url`).
+7. Existing error classes and messages only: met. The diff adds no error class and no user-facing string.
+8. camelCase names only in the client, the fake and the tests: met (`test_mealie_wire_names_stay_in_the_client`).
+9. `FakeMealie` handlers: met. Both handlers exist, and `mark_local` is new and tested by `test_local_address_is_500_on_both_calls_and_creates_nothing`.
+10. Contract tests cover both methods against the pinned Mealie: met via the plan's stated fallback. The contract tests assert `MealieApiError` status 500 and an unchanged recipe count for both methods, on both pages. The fallback is recorded in `plan.md` and as an ADR-005 consequence. The requirement to fail rather than skip under `MEALIE_TEST_REQUIRED=1` when the fixture URL is unset is still not met. That is Issue 2, which round 2 classed as non-blocking. I apply the same bar and do not tighten it. The tests leave nothing behind (`mealie_http` cleans up).
+11. `factory/validate all` passes: met, reproduced this round.
 
-Plan conformance: the design matches the plan. `_post` holds the shared mapping, `_post_json` keeps its old behaviour on top of it, and `ScrapePreview` is in `domain/models.py`. The existing write tests pass unchanged. There are no skip-marker changes and no acceptance tests touched.
+## Check of the round 2 blocking issue
+
+- Contract assertions now match the real behaviour in `ci-failure.md` (500, `InvalidDomainError`). `FakeMealie` agrees with them, which satisfies "fix the fake in the same change".
+- The happy paths remain covered by unit tests against the fake: preview, import, `org_url`, 409 duplicate and slug collision.
+- `.github/` is untouched. The decision is recorded in `plan.md` and ADR-005.
+- Resolved.
 
 ## Correctness Pass Findings
 
-1. Contract duplicate-import assumption (`tests/contract/test_mealie_scrape.py:54`): confirmed as a risk, non-blocking (Medium). Real Mealie may import a duplicate with a suffixed slug and return 201, in which case `test_create_from_url_twice_raises_mealie_error` fails when it first runs. The plan lists this wire shape as an unverified risk, and the task criteria themselves specify 409. So it is not a defect in the delivered code. The fake and its 409 test follow the plan's design. T022 is the first real run, and the testing standard requires the fake to be fixed in the same change if Mealie differs. The `mealie_http` cleanup would also remove a suffixed duplicate. Recorded under Follow-ups.
-2. Fixture server binds `0.0.0.0` with a port-80 fallback (`tests/contract/conftest.py:80`): confirmed, Low, non-blocking. The plan specifies `0.0.0.0` because Mealie, possibly in a container, must reach it. The server is session-scoped, test-only, and serves only static fixture pages. The port-80 fallback is an unlikely misconfiguration. It could fail with a `PermissionError`, which is a loud failure, not a false pass.
-3. `log_message(self, format, *args)` shadows a builtin (`tests/contract/conftest.py:65`): rejected. The signature must match the base class override, and lint passes. The `# noqa: S104` is on the `0.0.0.0` bind and is needed, since the bandit rules are enabled, so it is not redundant.
-4. Blank-name and no-ingredient pages surface as the generic "Mealie returned an error (200)" (`clients/mealie.py:144`): rejected as a defect. PRD F06 says an unparseable URL "is dropped and is not shown", with no user-facing wording. Task criterion 7 also requires the existing messages and no new strings. The plan records this as a decision.
-5. The fake renames the slug after `add_recipe`, so `_test_scrape` reports an unsuffixed slug (`tests/fakes/fake_mealie.py:335`): confirmed, Low, non-blocking. No client code or test reads the `slug` of a test-scrape reply, because the client ignores it. It matters only for fake fidelity. Real Mealie's test-scrape slug is likewise not what the import returns.
-
-No spec questions arise, so `factory/decisions.md` is unchanged.
+1. `tests/contract/test_mealie_scrape.py:24`: the contract tests never exercise a successful scrape or import against real Mealie. Confirmed as a fact, but not a defect. It is the plan's and ADR-005's stated fallback, and it satisfies criterion 10 as recorded. The real success shapes (servings, slug, 400, 409) stay unverified, which is T022's job. Non-blocking (Issue 3).
+2. `test_mealie_scrape.py:29` hard-asserts 500: confirmed as a brittleness, Low, non-blocking. The 500 is what the pinned v2.8.0 returns, and the pin is deliberate. A different status after an upgrade would fail loudly and prompt a review, not give a false pass. The assertion does confirm that the call was refused and nothing was created. Non-blocking (Issue 4).
+3. `conftest.py:83` binds `0.0.0.0` and ignores the URL host. A busy port raises `OSError` (loud, not a false pass). Shutdown is not in `try/finally`. Confirmed, Low, non-blocking, test harness only. `server_close` being skipped on a failed teardown is harmless for a daemon thread in a session fixture. Non-blocking (Issue 5).
+4. `clients/mealie.py:150`: `MealieApiError(200, ...)` for a blank name or no ingredients. Rejected as a defect. The PRD has no exact wording for this case (grep for "unparse", "F06", "F07" and "F09" finds nothing relevant in `factory/prd.md`). The plan (criterion 2, line 134) deliberately chose the existing `MealieApiError(200, ...)` and criterion 7 forbids a new user-facing string. The generic user message is the planned behaviour. Any PRD-specific wording belongs to T017 and T018, which turn on the F06 web tests.
+5. `clients/mealie.py:387`: a 409 duplicate handled generically is the planned behaviour (criterion 3 says "raises the matching MealieError subclass"). The `ReadTimeout` on create reading as "unreachable" was confirmed in round 2: Low, non-blocking, edge case, ADR-005 sets one POST with no retry (Issue 6).
 
 ## Issues
 
-1. Medium, non-blocking: the contract duplicate test and the fake's 409 rest on an unverified Mealie assumption (finding 1). It does not block because the plan and criteria specify 409 and defer verification to T022.
-2. Low, non-blocking: the fixture server binds all interfaces and falls back to port 80 (finding 2). It is test-only, and the plan specifies the bind.
-3. Low, non-blocking: the fake's test-scrape slug can differ from the import slug (finding 5). Nothing consumes it.
+No blocking issues.
+
+1. Resolved: the round 2 blocking issue (contract tests asserting behaviour real Mealie refuses). See above.
+2. Medium, non-blocking: with `MEALIE_TEST_FIXTURE_BASE_URL` unset, the scrape contract tests skip even under `MEALIE_TEST_REQUIRED=1`. Criterion 10 says they fail instead. It does not breach the testing standard, which gates on `MEALIE_TEST_URL` only. It is a spec question and was already recorded in `factory/decisions.md` in round 2. Restore the fail once CI sets the fixture URL.
+3. Medium, non-blocking: real-Mealie success shapes (servings, slug, 400 failed scrape, 409 duplicate) are unverified. This is by the recorded fallback, and T022 owns it.
+4. Low, non-blocking: the contract tests hard-assert status 500, which depends on the pinned Mealie version.
+5. Low, non-blocking: the fixture server binds all interfaces, falls back to port 80, ignores the URL host, and has no `try/finally` around shutdown.
+6. Low, non-blocking: a `ReadTimeout` on `create_from_url` reads as "Could not reach Mealie" although Mealie may have created the recipe.
+7. Low, non-blocking: the fake's test-scrape slug can differ from the import slug on a collision.
 
 ## Test Coverage Review
 
-- Every criterion from 1 to 9 has a unit test that would fail without the change. The client tests use scripted transports for the wire shape, and the fake-backed tests check the writes and `org_url`.
-- The existing `test_non_get_is_a_write_but_test_scrape_is_not` still passes unchanged, and the write and fake suites pass.
-- Contract coverage (criterion 10) collects and skips here. Criteria 10 and the real-Mealie shapes (failed-scrape status, duplicate status, `recipeServings`, private-address handling) are unverified until T022. I did not count them as passed.
-- No pending acceptance tests were enabled, as the task states. The skip markers are untouched.
+- Each criterion from 1 to 9 has a unit test that fails without the change.
+- Criterion 10: the contract tests collect and skip without `MEALIE_TEST_URL`. I could not run them here. The 500 behaviour they assert was observed by the human in `ci-failure.md`. The no-recipe case is no longer a false pass by accident, because it now asserts status 500 and an unchanged recipe count.
+- `FakeMealie.mark_local` has its own test, and the 400, 401, 409 and slug-collision cases are covered against the fake.
+- No pending acceptance tests or skip markers were touched. No earlier acceptance test file was changed in this increment, so there is no contract regression to check.
 
 ## Follow-ups
 
-Candidate follow-up task (fold into T022's first real contract run): run `tests/contract/test_mealie_scrape.py` against the pinned Mealie. Confirm the duplicate-import status and the failed-scrape status, and whether `recipeServings` is present. Also check whether the private-address fixture URL is accepted. Fix `FakeMealie` and the contract assertions in the same change. Optionally bind the fixture server to a configurable host, and have the fake report the post-collision slug in test-scrape.
+Candidate follow-up task for T022 (not blocking), in `notes.md`:
+- Run `tests/contract/test_mealie_scrape.py` against pinned Mealie with the fixture URL set in CI.
+- Verify the happy-path wire shape (duplicate status, `recipeServings`, failed-scrape status) if a publicly reachable page can be used offline-safely, and fix `FakeMealie` and the assertions together.
+- Make the fixture server's bind host and port configurable, with `try/finally` on shutdown.
+- Restore `pytest.fail` in required mode once CI sets the fixture URL.
+- Consider a distinct error for a timed-out write.
