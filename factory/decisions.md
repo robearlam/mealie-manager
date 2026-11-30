@@ -333,7 +333,20 @@
 
 - T011 (RUN-2026-11-30-T011-QA): Ignoring `stop_reason` (`pause_turn`, `max_tokens`), so a paused turn gives fewer URLs or `[]` without an error, is the planned behaviour: the plan's Risks defer continuation to T020, and criterion 2 requires `[]` for a reply with no URL. Spec question, non-blocking. `max_tokens` counts output only, so 2048 is ample for the JSON answer.
 - T011 (RUN-2026-11-30-T011-QA): Default model `claude-sonnet-4-5` is fixed by criterion 9 but reaches end of life on 2026-11-30 according to the SDK warning. Spec question, non-blocking for T011. `DEFAULT_ANTHROPIC_MODEL` must be updated to a current model before any task makes live calls with the default: in T013 or T017 if T020 has not run first.
+- T012 (RUN-2026-11-30-T012-PLAN): OpenAI is tested with an `httpx2` mock transport, not `respx` — the installed OpenAI SDK is built on `httpx2`, which `respx` cannot intercept.
+- T012 (RUN-2026-11-30-T012-PLAN): Gemini is tested through the SDK's `HttpOptions.httpx_client` with an `httpx` mock transport — the SDK supports injection, so no monkeypatch is needed and the intercept stays in test code.
+- T012 (RUN-2026-11-30-T012-PLAN): Both adapters take an optional keyword-only `http_client` — keeps the registry's `(api_key, model)` factory signature and gives tests a seam.
+- T012 (RUN-2026-11-30-T012-PLAN): Excluded domains go in the prompt only for OpenAI and Gemini — OpenAI's `web_search` has only `allowed_domains` and Gemini API does not support `exclude_domains`; T017's deny check is the guarantee.
+- T012 (RUN-2026-11-30-T012-PLAN): Gemini 400 with `API_KEY_INVALID` maps to `LlmAuthError` — it is how Gemini rejects a bad key, and the PRD message must show.
+- T012 (RUN-2026-11-30-T012-PLAN): Gemini `check_key` takes only the first item of the model-list pager — keeps it to one request.
+- T012 (RUN-2026-11-30-T012-PLAN): No smoke test added — `tests/smoke/` does not exist and live smoke belongs to T020; default models unchanged.
 - T011 (RUN-2026-11-30-T011-QA): Testing the Anthropic adapter with an `httpx2.MockTransport` that raises on any unmocked request, not `respx`, meets the intent of criterion 11 and the testing standard ("LLM adapters with `respx`"). The SDK's transport is `httpx2`, which `respx` cannot intercept. T012 checks its SDKs' transports first and uses the same pattern where needed.
 - T011 (RUN-2026-11-30-T011-QA): `blocked_domains` and the prompt's excluded domains are not normalised in the adapter. The caller (T017) must pass stored, `normalise_domain`-normalised entries, because a URL-shaped entry makes Anthropic answer 400, which is shown as unavailable.
 - T011 (RUN-2026-11-30-T011-QA): The fallback regex stops at parentheses, as the plan's design specifies, so URLs such as `.../chicken_(roast)` are truncated on the regex path only. Spec question, non-blocking; balanced-parenthesis support goes in the follow-up.
 - T011 (RUN-2026-11-30-T011-QA): Text blocks are joined with `""` on purpose. Citation-split JSON must reassemble, and the brace scan still finds a JSON answer glued to prose. The correctness-pass suggestion to join with a separator is rejected.
+
+## T012 QA (RUN-2026-11-30-T012-QA)
+
+- T012 (RUN-2026-11-30-T012-QA): An empty, blocked or safety-filtered reply (Gemini `response.text` None, OpenAI non-completed status) giving `[]` and no error follows criterion 3 ("a reply with no URL gives `[]` without an error") and the plan's design (`response.text or ""`). Spec question, non-blocking; surfacing a provider error for blocked or incomplete replies needs a new decision, with T020's live run.
+- T012 (RUN-2026-11-30-T012-QA): `httpx2` is imported directly by three adapters but not declared in `pyproject.toml`. The plan defers `uv add httpx2` to the T011 follow-up, and the locked install resolves it. Non-blocking; declare it in the follow-up.
+- T012 (RUN-2026-11-30-T012-QA): Setting `options.httpx_client` after construction instead of passing it to `HttpOptions(...)` is a small deviation from the plan's wording; tests prove the injected client is used. Non-blocking.
