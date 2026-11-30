@@ -34,7 +34,6 @@ def _planned_names(response: Any, names_by_id: dict[str, str]) -> set[str]:
     }
 
 
-@pytest.mark.skip(reason="pending: F04 shared ingredients")
 @pytest.mark.parametrize("seed", [1, 2, 3, 4, 5, 6])
 def test_f04_two_dinners_choose_overlapping_recipes(logged_in_client, fake_mealie, seed):
     """PRD F04: 2 dinners, 2 people, no leftovers → A + D or A + B (5 distinct ingredients),
@@ -49,7 +48,6 @@ def test_f04_two_dinners_choose_overlapping_recipes(logged_in_client, fake_meali
     )
 
 
-@pytest.mark.skip(reason="pending: F04 shared ingredients")
 def test_f04_same_seed_gives_same_plan(logged_in_client, fake_mealie):
     """PRD F04: ties are broken at random, using a seed so the result can be repeated."""
     names_by_id = _example_library(fake_mealie)
@@ -60,7 +58,6 @@ def test_f04_same_seed_gives_same_plan(logged_in_client, fake_mealie):
     assert _planned_names(first, names_by_id) == _planned_names(second, names_by_id)
 
 
-@pytest.mark.skip(reason="pending: F04 shared ingredients")
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_f04_three_dinners_choose_a_b_and_d(logged_in_client, fake_mealie, seed):
     """PRD F04: 3 dinners from the same library → A, B and D (7 distinct), not any set that
@@ -76,7 +73,6 @@ def test_f04_three_dinners_choose_a_b_and_d(logged_in_client, fake_mealie, seed)
     }
 
 
-@pytest.mark.skip(reason="pending: F04 shared ingredients")
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_f04_staples_are_not_counted(logged_in_client, fake_mealie, seed):
     """PRD F04: `salt` in every recipe → it is not counted and does not affect the choice."""
@@ -90,7 +86,6 @@ def test_f04_staples_are_not_counted(logged_in_client, fake_mealie, seed):
     )
 
 
-@pytest.mark.skip(reason="pending: F04 shared ingredients")
 def test_f04_planning_works_without_an_llm(logged_in_client, fake_mealie):
     """PRD F04: planning works without an LLM (no provider is linked in this test)."""
     _example_library(fake_mealie)

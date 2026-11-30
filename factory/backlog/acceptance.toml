@@ -23,7 +23,7 @@ title = "F04 Shared ingredients: plans minimise distinct ingredients, staples ig
 task = "T005"
 path = "tests/acceptance/test_f04_shared_ingredients.py"
 milestone = "M1"
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-004"

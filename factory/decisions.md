@@ -99,3 +99,19 @@
 
 - T004 (RUN-2026-11-30-T004-QA): The correctness-pass note that a Mealie refresh failure returns 200 while validation errors return 422 is not a defect. The recorded Plan decision stands: a failed Mealie connection is a result, not a malformed request, and the form is re-rendered with `plan-status`.
 - T004 (RUN-2026-11-30-T004-QA): One malformed recipe raising `MealieApiError(200)` and aborting the refresh matches the plan's design, so it is non-blocking. Per-recipe tolerance is a follow-up, not a reason to send the task back.
+
+## T005 Plan (RUN-2026-11-30-T005-PLAN)
+
+- T005 (RUN-2026-11-30-T005-PLAN): The planner sorts recipes by id before indexing — the result then depends only on the seed and library content, not on cache row order.
+- T005 (RUN-2026-11-30-T005-PLAN): The first dive is exempt from node and time budgets — a full plan always exists, even with `max_nodes=1`.
+- T005 (RUN-2026-11-30-T005-PLAN): `plan_meals` takes `monotonic` as a keyword defaulting to `time.monotonic`, and the service does not inject it — ADR-006 asks for an injectable clock, and budgets are tested at planner level.
+- T005 (RUN-2026-11-30-T005-PLAN): Staples are normalised by `staple_set` (strip, lowercase, collapse whitespace) — ADR-006 says "same normalisation" as ingredient keys.
+- T005 (RUN-2026-11-30-T005-PLAN): `PlanRepository.add` takes `PlannedSlot`s so a plan is stored in one pass — avoids a second update call per slot.
+- T005 (RUN-2026-11-30-T005-PLAN): The T004 route test that expected an all-empty plan is updated, not kept — its all-empty result was a placeholder for this task.
+- T005 (RUN-2026-11-30-T005-PLAN): No symmetry breaking between interchangeable slots — variety (T006) and leftovers (T007) make slot order matter, and PRD-sized examples stay exact.
+- T005 (RUN-2026-11-30-T005-PLAN): The variety-rule amendment (`x - c >= N`) is left to T006 — the task scope has no history or spacing.
+
+## T005 QA (RUN-2026-11-30-T005-QA)
+
+- T005 (RUN-2026-11-30-T005-QA): The correctness-pass note that the 5 s wall-clock budget can make seeded plans differ on large libraries is not a defect. Criterion 7 and ADR-006 specify the time budget, and small libraries finish exhaustively. Non-blocking spec question.
+- T005 (RUN-2026-11-30-T005-QA): The real-clock bound in `test_planner_performance.py` is kept. The testing standard and plan criterion 8 explicitly require a wall-clock check, which overrides the general AGENTS.md no-real-clock rule for this one test. Non-blocking.
