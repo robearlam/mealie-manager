@@ -291,3 +291,25 @@
 - T014 (RUN-2026-11-30-T014-PLAN): Removing an unknown or unnormalisable domain is a quiet 200 — deletion is idempotent.
 - T014 (RUN-2026-11-30-T014-PLAN): `rule_for` filters all rows in Python with `domain_matches` — one matching definition; lists are tiny.
 - T014 (RUN-2026-11-30-T014-PLAN): The F08 "moves between lists" marker is removed only locally to verify, then restored — the task forbids removing markers.
+
+## T023 Plan (RUN-2026-11-30-T023-PLAN)
+
+- T023 (RUN-2026-11-30-T023-PLAN): Messages move to top-level `mealie_manager/messages.py` and `web/messages.py` is deleted — every layer may import a module with no imports of its own, and a re-export would leave two definition paths.
+- T023 (RUN-2026-11-30-T023-PLAN): The unused `SAVE_STALE_LEFT` re-export is dropped — it was the only reason the messages module imported from `services/`.
+- T023 (RUN-2026-11-30-T023-PLAN): Redirect text is `Mealie redirected the request ({status}) — check the URL, including http or https`, on a new `MealieRedirectError` — the likely cause is an http-to-https upgrade, and the `Location` header is never shown.
+- T023 (RUN-2026-11-30-T023-PLAN): One definition per Mealie error message means each exception builds its text once and `user_message` returns `str(self)` — removes the duplicated f-strings without moving texts out of the client.
+- T023 (RUN-2026-11-30-T023-PLAN): `httpx.InvalidURL` and `httpx.RequestError` are mapped in the settings service, not in the client constructor — the task puts the fix in the settings check.
+- T023 (RUN-2026-11-30-T023-PLAN): Skipped recipes are reported through `LibraryService.problems` plus a warning log and `refresh()` keeps its return type — `PlanService` callers need no change.
+- T023 (RUN-2026-11-30-T023-PLAN): Only `MealieApiError` from a detail fetch is skipped; auth and unreachable errors still fail the refresh — otherwise a wrong key would look like a clean partial refresh.
+- T023 (RUN-2026-11-30-T023-PLAN): Malformed list entries are skipped inside `list_recipes` and counted in `RecipePage.skipped` — raw JSON must not leave the client; this changes three rows of an existing unit test that asserted a bad entry fails the page.
+- T023 (RUN-2026-11-30-T023-PLAN): A skipped recipe keeps its stale cached row — `delete_missing` uses the full Mealie id set so a transient error does not erase a known recipe.
+- T023 (RUN-2026-11-30-T023-PLAN): Integer parsing accepts ASCII digits only after trimming surrounding whitespace (rejects `+5`, `-5`, `٣`, `５`, `1_000`) — `int()` accepts all of them; the helper `parse_ascii_int` lives in `web/forms.py`.
+- T023 (RUN-2026-11-30-T023-PLAN): `PlanService.client` keeps type `MealieClient | None` and loses only its default — the task says required, and not-connected callers pass None explicitly.
+- T023 (RUN-2026-11-30-T023-PLAN): The import-direction test uses `ast` and adds no dependency — no ADR allows an import-linter package.
+
+## T023 QA (RUN-2026-11-30-QA)
+
+- T023 (RUN-2026-11-30-T023-QA): A malformed list entry is dropped by the client, so its id is missing from `summaries` and `delete_missing` purges that recipe's cached row. This sits against the plan decision that a skipped recipe keeps its stale row, but that decision names the detail-fetch failure and an entry with no readable id cannot be matched to a cache row. Spec question, non-blocking; the follow-up can keep rows whose id is readable.
+- T023 (RUN-2026-11-30-T023-QA): `LibraryService.problems` has no UI reader. The plan reports skipped recipes through `problems` and a warning log only, so this is not a defect. Showing it needs a decision in T017 or later.
+- T023 (RUN-2026-11-30-T023-QA): The unreachable message echoes the submitted URL as it did before this task, and the PRD text is `Could not reach Mealie at <url>`. Userinfo in the URL is the admin's own input, so this is Low and non-blocking.
+- T023 (RUN-2026-11-30-T023-QA): `src/mealie_manager/web/messages.py` remains as a docstring stub because Build could not delete it; nothing imports it. A human deletes it with `git rm`.
