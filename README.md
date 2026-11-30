@@ -1,0 +1,59 @@
+# Mealie Manager
+
+A self-hosted companion web app for a Mealie v2 instance. It builds meal plans from your Mealie
+library (fewest distinct ingredients, leftovers, a hard no-repeat window), optionally finds real
+web recipes through an LLM's web-search tool (Mealie validates and imports them after you approve),
+and saves the plan and a shopping list back to Mealie. It never invents recipes. One admin
+password, no user accounts, one container, one SQLite file.
+
+## Requirements
+
+- Docker with Compose, or Python 3.12 and [uv](https://docs.astral.sh/uv/) for development.
+- A Mealie v2 instance and an API token for it.
+
+## Environment variables
+
+| Variable | Required | Meaning |
+|---|---|---|
+| `MEALIE_MANAGER_SECRET_KEY` | yes | Random string of 32+ characters. Encrypts stored API keys. The app refuses to start without it. |
+| `MEALIE_MANAGER_DATA_DIR` | no | Directory for the SQLite file. `/data` in the image. |
+
+Everything else (Mealie URL, API keys, planning settings) is set in the app and stored in SQLite.
+
+## Running with Docker Compose
+
+```
+python -c "import secrets; print('MEALIE_MANAGER_SECRET_KEY=' + secrets.token_urlsafe(48))" > .env
+docker compose up -d --build
+```
+
+Mealie is at http://localhost:9925 and Mealie Manager at http://localhost:8000. Open Mealie Manager,
+set the admin password, then enter `http://mealie:9000` as the Mealie URL (the address inside the
+compose network) and an API token created in Mealie.
+
+Image only:
+
+```
+docker build -t mealie-manager .
+docker run -d -p 8000:8000 -v manager-data:/data \
+  -e MEALIE_MANAGER_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" \
+  mealie-manager
+curl http://localhost:8000/healthz
+```
+
+## Backup
+
+All state is in the `/data` volume (`manager-data` in compose). Back that up together with the
+secret key; the key is needed to read the stored API keys.
+
+## Running the tests
+
+```
+uv sync --locked
+uv run --locked playwright install chromium
+factory/validate all
+```
+
+Contract tests run against a real Mealie and are skipped unless `MEALIE_TEST_URL` is set, for
+example `MEALIE_TEST_URL=http://localhost:9925` with the compose Mealie. They log in as Mealie's
+default admin and clean up what they create. CI sets `MEALIE_TEST_REQUIRED=1` so they cannot skip.

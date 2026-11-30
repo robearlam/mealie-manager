@@ -1,0 +1,30 @@
+FROM python:3.12-slim
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+
+ENV UV_LINK_MODE=copy \
+    UV_COMPILE_BYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+# Dependencies first so this layer is cached until the lock file changes.
+COPY pyproject.toml uv.lock .python-version README.md ./
+RUN uv sync --locked --no-dev --no-install-project
+
+COPY src ./src
+COPY alembic.ini ./
+RUN uv sync --locked --no-dev
+
+RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app \
+    && mkdir /data \
+    && chown app:app /data
+
+ENV MEALIE_MANAGER_DATA_DIR=/data
+VOLUME /data
+EXPOSE 8000
+USER app
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD ["python", "-c", "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).status == 200 else 1)"]
+
+CMD ["/app/.venv/bin/uvicorn", "--factory", "mealie_manager.main:create_app", "--host", "0.0.0.0", "--port", "8000"]
