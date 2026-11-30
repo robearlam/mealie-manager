@@ -5,7 +5,13 @@ from dataclasses import dataclass
 
 from mealie_manager.clients.llm.anthropic import AnthropicUrlFinder
 from mealie_manager.clients.llm.base import LlmError, RecipeUrlFinder
-from mealie_manager.config import DEFAULT_ANTHROPIC_MODEL
+from mealie_manager.clients.llm.gemini import GeminiUrlFinder
+from mealie_manager.clients.llm.openai import OpenAiUrlFinder
+from mealie_manager.config import (
+    DEFAULT_ANTHROPIC_MODEL,
+    DEFAULT_GEMINI_MODEL,
+    DEFAULT_OPENAI_MODEL,
+)
 
 
 class UnknownProviderError(LlmError):
@@ -31,6 +37,18 @@ PROVIDERS: Mapping[str, ProviderSpec] = {
         display_name="Anthropic",
         default_model=DEFAULT_ANTHROPIC_MODEL,
         adapter=AnthropicUrlFinder,
+    ),
+    "openai": ProviderSpec(
+        name="openai",
+        display_name="OpenAI",
+        default_model=DEFAULT_OPENAI_MODEL,
+        adapter=OpenAiUrlFinder,
+    ),
+    "gemini": ProviderSpec(
+        name="gemini",
+        display_name="Gemini",
+        default_model=DEFAULT_GEMINI_MODEL,
+        adapter=GeminiUrlFinder,
     ),
 }
 

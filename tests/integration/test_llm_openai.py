@@ -1,0 +1,205 @@
+"""OpenAI adapter against a mock transport.
+
+The openai SDK is built on ``httpx2``, which ``respx`` cannot intercept, so these tests pass
+the adapter an ``httpx2.Client`` with a ``MockTransport``. An unexpected request raises.
+"""
+
+import json
+from typing import Any
+
+import httpx2
+import pytest
+
+from mealie_manager.clients.llm.base import LlmAuthError, LlmUnavailableError
+from mealie_manager.clients.llm.openai import OpenAiUrlFinder
+
+KEY = "sk-openai-secret-key-1234"
+BODY_MARKER = "provider-body-secret"
+RECIPE_TEXT = "Lentil soup. Ingredients: lentils, carrots. Method: simmer for 30 minutes."
+ERROR_BODY = {"error": {"message": BODY_MARKER, "type": "x", "param": None, "code": None}}
+MODELS_BODY = {"object": "list", "data": []}
+
+
+def message(*texts: str, annotations: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    content = [
+        {"type": "output_text", "text": value, "annotations": annotations or []} for value in texts
+    ]
+    return {
+        "type": "message",
+        "id": "msg_1",
+        "status": "completed",
+        "role": "assistant",
+        "content": content,
+    }
+
+
+def response(*items: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": "resp_1",
+        "object": "response",
+        "created_at": 0,
+        "status": "completed",
+        "model": "m",
+        "output": list(items),
+        "parallel_tool_calls": True,
+        "tool_choice": "auto",
+        "tools": [],
+    }
+
+
+class FakeOpenAiApi:
+    """Routes ``(method, path)`` to a response or an exception and records every request."""
+
+    def __init__(self) -> None:
+        self.routes: dict[tuple[str, str], httpx2.Response | Exception] = {}
+        self.requests: list[httpx2.Request] = []
+
+    def respond(self, method: str, path: str, status: int, body: object) -> None:
+        self.routes[(method, path)] = httpx2.Response(status, json=body)
+
+    def fail(self, method: str, path: str, error: Exception) -> None:
+        self.routes[(method, path)] = error
+
+    def handle(self, request: httpx2.Request) -> httpx2.Response:
+        self.requests.append(request)
+        outcome = self.routes.get((request.method, request.url.path))
+        if outcome is None:
+            raise AssertionError(f"unmocked request: {request.method} {request.url}")
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    def finder(self, model: str = "model-x") -> OpenAiUrlFinder:
+        client = httpx2.Client(transport=httpx2.MockTransport(self.handle))
+        return OpenAiUrlFinder(KEY, model, http_client=client)
+
+    def body(self) -> dict[str, Any]:
+        loaded: dict[str, Any] = json.loads(self.requests[-1].content)
+        return loaded
+
+
+@pytest.fixture
+def api() -> FakeOpenAiApi:
+    return FakeOpenAiApi()
+
+
+def reply(api: FakeOpenAiApi, *items: dict[str, Any]) -> None:
+    api.respond("POST", "/v1/responses", 200, response(*items))
+
+
+def test_check_key_makes_one_models_request(api: FakeOpenAiApi) -> None:
+    api.respond("GET", "/v1/models", 200, MODELS_BODY)
+    api.finder().check_key()
+    assert [(r.method, r.url.path) for r in api.requests] == [("GET", "/v1/models")]
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_rejected_key_on_check_key(api: FakeOpenAiApi, status: int) -> None:
+    api.respond("GET", "/v1/models", status, ERROR_BODY)
+    with pytest.raises(LlmAuthError) as info:
+        api.finder().check_key()
+    assert str(info.value) == "OpenAI rejected the API key"
+    assert info.value.user_message == "OpenAI rejected the API key"
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_rejected_key_on_find(api: FakeOpenAiApi, status: int) -> None:
+    api.respond("POST", "/v1/responses", status, ERROR_BODY)
+    with pytest.raises(LlmAuthError) as info:
+        api.finder().find_recipe_urls(["leek"], 2, [])
+    assert str(info.value) == "OpenAI rejected the API key"
+    assert len(api.requests) == 1
+
+
+@pytest.mark.parametrize("status", [500, 429, 404, 400])
+def test_error_statuses_are_unavailable(api: FakeOpenAiApi, status: int) -> None:
+    api.respond("POST", "/v1/responses", status, ERROR_BODY)
+    with pytest.raises(LlmUnavailableError) as info:
+        api.finder().find_recipe_urls(["leek"], 2, [])
+    assert len(api.requests) == 1  # no retries
+    assert str(info.value) == f"OpenAI returned an error ({status})"
+    assert BODY_MARKER not in str(info.value)
+    assert KEY not in str(info.value)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [httpx2.ReadTimeout("slow"), httpx2.ConnectError("down")],
+    ids=["timeout", "connect"],
+)
+def test_timeout_and_connection_errors_are_unavailable(
+    api: FakeOpenAiApi, error: Exception
+) -> None:
+    api.fail("POST", "/v1/responses", error)
+    with pytest.raises(LlmUnavailableError) as info:
+        api.finder().find_recipe_urls(["leek"], 2, [])
+    assert str(info.value) == "OpenAI is unavailable"
+    assert len(api.requests) == 1
+
+
+def test_check_key_connection_error_is_unavailable(api: FakeOpenAiApi) -> None:
+    api.fail("GET", "/v1/models", httpx2.ConnectError("down"))
+    with pytest.raises(LlmUnavailableError):
+        api.finder().check_key()
+
+
+def test_request_carries_model_and_web_search_tool(api: FakeOpenAiApi) -> None:
+    reply(api, message('{"urls": ["https://a.test/r"]}'))
+    urls = api.finder().find_recipe_urls(["leek", "potato"], 3, ["bad.test"])
+    assert urls == ["https://a.test/r"]
+    body = api.body()
+    assert body["model"] == "model-x"
+    assert body["tools"] == [{"type": "web_search"}]
+    assert "leek" in body["input"]
+    assert "bad.test" in body["input"]
+
+
+def test_request_uses_the_configured_timeout(api: FakeOpenAiApi) -> None:
+    reply(api, message('{"urls": []}'))
+    api.finder().find_recipe_urls(["leek"], 1, [])
+    assert api.requests[-1].extensions["timeout"]["read"] == 60.0
+
+
+def test_full_recipe_reply_yields_only_the_url(api: FakeOpenAiApi) -> None:
+    reply(api, message(RECIPE_TEXT + " Source: https://a.test/soup"))
+    assert api.finder().find_recipe_urls(["lentils"], 1, []) == ["https://a.test/soup"]
+
+
+def test_recipe_reply_without_url_is_empty(api: FakeOpenAiApi) -> None:
+    reply(api, message(RECIPE_TEXT))
+    assert api.finder().find_recipe_urls(["lentils"], 1, []) == []
+
+
+def test_urls_object_is_deduplicated_in_order(api: FakeOpenAiApi) -> None:
+    reply(api, message('{"urls": ["https://a.test/1", "https://b.test/2", "https://a.test/1"]}'))
+    assert api.finder().find_recipe_urls(["leek"], 2, []) == [
+        "https://a.test/1",
+        "https://b.test/2",
+    ]
+
+
+def test_search_items_and_annotations_ignored_and_text_joined(api: FakeOpenAiApi) -> None:
+    hit = {"type": "url_citation", "url": "https://hit.test/ignored", "title": "Hit"}
+    reply(
+        api,
+        {
+            "type": "web_search_call",
+            "id": "ws_1",
+            "status": "completed",
+            "action": {"query": "https://hit.test/q"},
+        },
+        message('{"urls": ["https://a.test/', 'r"]}', annotations=[hit]),
+    )
+    assert api.finder().find_recipe_urls(["leek"], 1, []) == ["https://a.test/r"]
+
+
+def test_key_never_appears_in_repr_or_errors(api: FakeOpenAiApi) -> None:
+    finder = api.finder()
+    assert KEY not in repr(finder)
+    assert "model-x" in repr(finder)
+    api.respond("POST", "/v1/responses", 401, ERROR_BODY)
+    with pytest.raises(LlmAuthError) as info:
+        finder.find_recipe_urls(["leek"], 1, [])
+    assert KEY not in repr(info.value)
+    assert KEY not in str(info.value)
+    assert KEY not in repr(finder)
