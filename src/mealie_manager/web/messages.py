@@ -31,6 +31,9 @@ SUGGESTION_COUNT_RANGE = "Must be between 0 and 10"
 PLANNING_SAVED = "Planning settings saved"
 NO_RECIPE_SLOT = "No recipe — find more or leave empty"
 
+# Planner cut-off (F04). The PRD names no wording.
+PLAN_APPROXIMATE = "Approximate plan: the search was cut short"
+
 # Plan editing (F10). The PRD names no wording; these follow its style.
 SWAP_NOT_ALLOWED = "That recipe can't be used in this slot"
 NO_SWAP_OPTIONS = "No other recipe is allowed here"

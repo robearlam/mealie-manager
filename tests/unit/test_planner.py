@@ -3,7 +3,6 @@ import itertools
 
 import pytest
 
-from mealie_manager.domain.ingredients import staple_set
 from mealie_manager.domain.models import Meal, Recipe
 from mealie_manager.domain.planner import PlanOutcome, plan_meals
 from mealie_manager.domain.slots import Slot, build_slots
@@ -28,10 +27,6 @@ def _names(outcome: PlanOutcome) -> list[str | None]:
     return [p.recipe.name if p.recipe else None for p in outcome.slots]
 
 
-def test_staple_set_normalises() -> None:
-    assert staple_set([" Salt ", "Black  Pepper", ""]) == {"salt", "black pepper"}
-
-
 @pytest.mark.parametrize("seed", range(6))
 def test_two_slots_choose_a_with_b_or_d(seed: int) -> None:
     outcome = plan_meals(LIBRARY, _slots(2), set(), seed)
@@ -53,9 +48,18 @@ def test_staples_are_not_counted() -> None:
     assert set(_names(with_staple)) in ({"A", "B"}, {"A", "D"})
 
 
+def test_raw_and_normalised_staples_give_the_same_outcome() -> None:
+    salted = [_recipe(r.name, [*r.ingredient_keys, "salt"]) for r in LIBRARY]
+    raw = plan_meals(salted, _slots(2), [" Salt "], 1)
+    assert raw == plan_meals(salted, _slots(2), {"salt"}, 1)
+    assert raw.distinct == 5
+
+
 def test_multiword_staple_is_ignored() -> None:
     only = _recipe("P", ["black pepper", "rice"])
-    assert plan_meals([only], _slots(1), staple_set(["Black  Pepper"]), 0).distinct == 1
+    raw = plan_meals([only], _slots(1), ["Black  Pepper"], 0)
+    assert raw.distinct == 1
+    assert raw == plan_meals([only], _slots(1), {"black pepper"}, 0)
 
 
 def test_fewer_empties_beat_fewer_ingredients() -> None:

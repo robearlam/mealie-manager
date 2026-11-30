@@ -201,3 +201,18 @@
 
 - T010 (RUN-2026-11-30-T010-QA): Plan criteria 1 (CI `docker` job), 6 (compose/CI tag-equality test) and 7 (CI Mealie service, `MEALIE_TEST_REQUIRED=1`) are not delivered because Build is blocked from `.github/`. Judged a spec/environment gap, not a Build defect: Build cannot fix it, so it is non-blocking and needs a human or factory follow-up. Until it lands, the Docker build, Mealie tag `v2.8.0` and the T009 save path against real Mealie remain unproven, and the plan decision that CI contract failures are fixed in this task moves to that follow-up.
 - T010 (RUN-2026-11-30-T010-QA): Correctness-pass nits (unpinned uv image, bind-mount ownership, `networkidle`, `live_server` error visibility) are Low and non-blocking. Rejected as defects: `depends_on` without a healthcheck and the browser collection hook.
+
+## T025 Plan (RUN-2026-11-30-T025-PLAN)
+
+- T025 (RUN-2026-11-30-T025-PLAN): The flag is stored as `plans.exhaustive` (default true) via Alembic revision 0002 — the search is time-budgeted, so a reload cannot recompute it.
+- T025 (RUN-2026-11-30-T025-PLAN): Plans that exist before the migration read as exhaustive — no record of how they finished, and a false warning is worse than none.
+- T025 (RUN-2026-11-30-T025-PLAN): Swap and clear keep the stored flag and regenerate resets it — the flag describes how the generator finished, not later edits.
+- T025 (RUN-2026-11-30-T025-PLAN): Tests lower the budget by monkeypatching the module constant `services.planning.MAX_NODES`, which `_generate` passes on each call — no new `PlanService` constructor argument.
+- T025 (RUN-2026-11-30-T025-PLAN): `plan_meals` keeps `Collection[str]` for staples and normalises inside with `staple_set` — callers keep working and `staple_set` is idempotent.
+- T025 (RUN-2026-11-30-T025-PLAN): `plan-approximate` is a `role="status"` element inside `#plan-grid`, so full-page and HTMX renders match; the testid still needs adding to the protected design standard.
+- T025 (RUN-2026-11-30-T025-PLAN): The new empties-versus-distinct unit test uses same-meal leftovers — a leftover lowers empties without adding ingredients, the case T007 left untested.
+
+## T025 QA (RUN-2026-11-30-T025-QA)
+
+- T025 (RUN-2026-11-30-T025-QA): Correctness nit "the approximate banner stays after the user hand-edits the plan" contradicts no acceptance criterion; it follows the plan decision that swap and clear keep the stored flag. Spec question, non-blocking. Clearing the banner on edit would be a new decision and task.
+- T025 (RUN-2026-11-30-T025-QA): `plan-approximate` still needs adding to the protected design standard's `data-testid` vocabulary. Human follow-up, non-blocking because no test reads the standard.

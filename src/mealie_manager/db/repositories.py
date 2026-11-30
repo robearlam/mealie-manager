@@ -72,6 +72,7 @@ class PlanRepository:
         leftovers: str,
         seed: int,
         slots: Sequence[PlannedSlot],
+        exhaustive: bool = True,
     ) -> int:
         """Store a draft plan with one slot per entry of ``slots``; return its id."""
         plan = Plan(
@@ -83,6 +84,7 @@ class PlanRepository:
             leftovers=leftovers,
             seed=seed,
             status=PlanStatus.DRAFT.value,
+            exhaustive=exhaustive,
         )
         self._session.add(plan)
         self._session.flush()
@@ -129,6 +131,9 @@ class PlanRepository:
 
     def set_seed(self, plan_id: int, seed: int) -> None:
         self._session.execute(update(Plan).where(Plan.id == plan_id).values(seed=seed))
+
+    def set_exhaustive(self, plan_id: int, exhaustive: bool) -> None:
+        self._session.execute(update(Plan).where(Plan.id == plan_id).values(exhaustive=exhaustive))
 
     def apply_states(self, plan_id: int, states: Sequence[SlotState]) -> None:
         """Write edited slot states; each changed row goes back to pending (F10)."""
