@@ -1,0 +1,237 @@
+"""Gemini adapter against a mock transport injected through the SDK's own ``httpx_client``.
+
+An unexpected request raises, so no test can reach the network.
+"""
+
+import json
+from typing import Any
+
+import httpx
+import pytest
+
+from mealie_manager.clients.llm.base import LlmAuthError, LlmUnavailableError
+from mealie_manager.clients.llm.gemini import GeminiUrlFinder
+
+KEY = "AIza-secret-key-1234"
+BODY_MARKER = "provider-body-secret"
+RECIPE_TEXT = "Lentil soup. Ingredients: lentils, carrots. Method: simmer for 30 minutes."
+MODELS_PATH = "/v1beta/models"
+GENERATE_PATH = "/v1beta/models/model-x:generateContent"
+MODELS_BODY = {"models": [{"name": "models/model-x"}], "nextPageToken": "more"}
+
+
+def error_body(code: int, status: str, reason: str | None = None) -> dict[str, Any]:
+    error: dict[str, Any] = {"code": code, "message": BODY_MARKER, "status": status}
+    if reason:
+        error["details"] = [
+            {
+                "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+                "reason": reason,
+                "domain": "googleapis.com",
+            }
+        ]
+    return {"error": error}
+
+
+def candidates(*parts: dict[str, Any], grounding: dict[str, Any] | None = None) -> dict[str, Any]:
+    candidate: dict[str, Any] = {
+        "content": {"role": "model", "parts": list(parts)},
+        "finishReason": "STOP",
+    }
+    if grounding:
+        candidate["groundingMetadata"] = grounding
+    return {"candidates": [candidate]}
+
+
+def text(value: str) -> dict[str, Any]:
+    return {"text": value}
+
+
+class FakeGeminiApi:
+    """Routes ``(method, path)`` to a response or an exception and records every request."""
+
+    def __init__(self) -> None:
+        self.routes: dict[tuple[str, str], httpx.Response | Exception] = {}
+        self.requests: list[httpx.Request] = []
+
+    def respond(self, method: str, path: str, status: int, body: object) -> None:
+        self.routes[(method, path)] = httpx.Response(status, json=body)
+
+    def fail(self, method: str, path: str, error: Exception) -> None:
+        self.routes[(method, path)] = error
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        outcome = self.routes.get((request.method, request.url.path))
+        if outcome is None:
+            raise AssertionError(f"unmocked request: {request.method} {request.url}")
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    def finder(self, model: str = "model-x") -> GeminiUrlFinder:
+        client = httpx.Client(transport=httpx.MockTransport(self.handle))
+        return GeminiUrlFinder(KEY, model, http_client=client)
+
+    def body(self) -> dict[str, Any]:
+        loaded: dict[str, Any] = json.loads(self.requests[-1].content)
+        return loaded
+
+    def reply(self, *parts: dict[str, Any], grounding: dict[str, Any] | None = None) -> None:
+        self.respond("POST", GENERATE_PATH, 200, candidates(*parts, grounding=grounding))
+
+
+@pytest.fixture
+def api() -> FakeGeminiApi:
+    return FakeGeminiApi()
+
+
+def test_injected_client_is_used_and_unmocked_requests_raise(api: FakeGeminiApi) -> None:
+    # Nothing is routed, so the handler raises; the SDK must not swallow it or go elsewhere.
+    with pytest.raises(AssertionError, match="unmocked request"):
+        api.finder().find_recipe_urls(["leek"], 1, [])
+    assert len(api.requests) == 1
+
+
+def test_check_key_makes_one_models_request(api: FakeGeminiApi) -> None:
+    api.respond("GET", MODELS_PATH, 200, MODELS_BODY)
+    api.finder().check_key()
+    assert [(r.method, r.url.path) for r in api.requests] == [("GET", MODELS_PATH)]  # no next page
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_rejected_key_on_check_key(api: FakeGeminiApi, status: int) -> None:
+    api.respond("GET", MODELS_PATH, status, error_body(status, "UNAUTHENTICATED"))
+    with pytest.raises(LlmAuthError) as info:
+        api.finder().check_key()
+    assert str(info.value) == "Gemini rejected the API key"
+    assert info.value.user_message == "Gemini rejected the API key"
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_rejected_key_on_find(api: FakeGeminiApi, status: int) -> None:
+    api.respond("POST", GENERATE_PATH, status, error_body(status, "PERMISSION_DENIED"))
+    with pytest.raises(LlmAuthError) as info:
+        api.finder().find_recipe_urls(["leek"], 2, [])
+    assert str(info.value) == "Gemini rejected the API key"
+    assert len(api.requests) == 1
+
+
+def test_invalid_key_400_is_an_auth_error(api: FakeGeminiApi) -> None:
+    api.respond("POST", GENERATE_PATH, 400, error_body(400, "INVALID_ARGUMENT", "API_KEY_INVALID"))
+    with pytest.raises(LlmAuthError) as info:
+        api.finder().find_recipe_urls(["leek"], 2, [])
+    assert str(info.value) == "Gemini rejected the API key"
+
+
+def test_invalid_key_400_on_check_key(api: FakeGeminiApi) -> None:
+    api.respond("GET", MODELS_PATH, 400, error_body(400, "INVALID_ARGUMENT", "API_KEY_INVALID"))
+    with pytest.raises(LlmAuthError):
+        api.finder().check_key()
+
+
+def test_other_400_is_unavailable(api: FakeGeminiApi) -> None:
+    api.respond("POST", GENERATE_PATH, 400, error_body(400, "INVALID_ARGUMENT", "OTHER_REASON"))
+    with pytest.raises(LlmUnavailableError) as info:
+        api.finder().find_recipe_urls(["leek"], 2, [])
+    assert str(info.value) == "Gemini returned an error (400)"
+
+
+@pytest.mark.parametrize("status", [500, 429, 404, 400])
+def test_error_statuses_are_unavailable(api: FakeGeminiApi, status: int) -> None:
+    api.respond("POST", GENERATE_PATH, status, error_body(status, "INTERNAL"))
+    with pytest.raises(LlmUnavailableError) as info:
+        api.finder().find_recipe_urls(["leek"], 2, [])
+    assert len(api.requests) == 1  # no retries
+    assert str(info.value) == f"Gemini returned an error ({status})"
+    assert BODY_MARKER not in str(info.value)
+    assert KEY not in str(info.value)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [httpx.ReadTimeout("slow"), httpx.ConnectError("down")],
+    ids=["timeout", "connect"],
+)
+def test_timeout_and_connection_errors_are_unavailable(
+    api: FakeGeminiApi, error: Exception
+) -> None:
+    api.fail("POST", GENERATE_PATH, error)
+    with pytest.raises(LlmUnavailableError) as info:
+        api.finder().find_recipe_urls(["leek"], 2, [])
+    assert str(info.value) == "Gemini is unavailable"
+    assert len(api.requests) == 1
+
+
+def test_check_key_connection_error_is_unavailable(api: FakeGeminiApi) -> None:
+    api.fail("GET", MODELS_PATH, httpx.ConnectError("down"))
+    with pytest.raises(LlmUnavailableError):
+        api.finder().check_key()
+
+
+def test_request_carries_model_and_search_tool(api: FakeGeminiApi) -> None:
+    api.reply(text('{"urls": ["https://a.test/r"]}'))
+    urls = api.finder().find_recipe_urls(["leek", "potato"], 3, ["bad.test"])
+    assert urls == ["https://a.test/r"]
+    request = api.requests[-1]
+    assert request.url.path == GENERATE_PATH
+    body = api.body()
+    assert body["tools"] == [{"googleSearch": {}}]
+    prompt = body["contents"][0]["parts"][0]["text"]
+    assert "leek" in prompt
+    assert "bad.test" in prompt
+
+
+def test_request_uses_the_configured_timeout(api: FakeGeminiApi) -> None:
+    api.reply(text('{"urls": []}'))
+    api.finder().find_recipe_urls(["leek"], 1, [])
+    assert api.requests[-1].extensions["timeout"]["read"] == 60.0
+
+
+def test_full_recipe_reply_yields_only_the_url(api: FakeGeminiApi) -> None:
+    api.reply(text(RECIPE_TEXT + " Source: https://a.test/soup"))
+    assert api.finder().find_recipe_urls(["lentils"], 1, []) == ["https://a.test/soup"]
+
+
+def test_recipe_reply_without_url_is_empty(api: FakeGeminiApi) -> None:
+    api.reply(text(RECIPE_TEXT))
+    assert api.finder().find_recipe_urls(["lentils"], 1, []) == []
+
+
+def test_reply_without_candidates_is_empty(api: FakeGeminiApi) -> None:
+    api.respond("POST", GENERATE_PATH, 200, {})
+    assert api.finder().find_recipe_urls(["lentils"], 1, []) == []
+
+
+def test_urls_object_is_deduplicated_in_order(api: FakeGeminiApi) -> None:
+    api.reply(text('{"urls": ["https://a.test/1", "https://b.test/2", "https://a.test/1"]}'))
+    assert api.finder().find_recipe_urls(["leek"], 2, []) == [
+        "https://a.test/1",
+        "https://b.test/2",
+    ]
+
+
+def test_grounding_and_non_text_parts_ignored_and_text_joined(api: FakeGeminiApi) -> None:
+    grounding = {
+        "groundingChunks": [{"web": {"uri": "https://hit.test/ignored", "title": "Hit"}}],
+        "webSearchQueries": ["https://hit.test/q"],
+    }
+    api.reply(
+        text('{"urls": ["https://a.test/'),
+        {"functionCall": {"name": "x", "args": {"u": "https://hit.test/call"}}},
+        text('r"]}'),
+        grounding=grounding,
+    )
+    assert api.finder().find_recipe_urls(["leek"], 1, []) == ["https://a.test/r"]
+
+
+def test_key_never_appears_in_repr_or_errors(api: FakeGeminiApi) -> None:
+    finder = api.finder()
+    assert KEY not in repr(finder)
+    assert "model-x" in repr(finder)
+    api.respond("POST", GENERATE_PATH, 401, error_body(401, "UNAUTHENTICATED"))
+    with pytest.raises(LlmAuthError) as info:
+        finder.find_recipe_urls(["leek"], 1, [])
+    assert KEY not in repr(info.value)
+    assert KEY not in str(info.value)
+    assert KEY not in repr(finder)
