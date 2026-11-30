@@ -267,6 +267,10 @@ class SuggestionRepository:
             update(Suggestion).where(Suggestion.id == suggestion_id).values(**values)
         )
 
+    def delete(self, suggestion_id: int) -> None:
+        """Remove one suggestion."""
+        self._session.execute(delete(Suggestion).where(Suggestion.id == suggestion_id))
+
     def delete_for_plan(self, plan_id: int) -> None:
         self._session.execute(delete(Suggestion).where(Suggestion.plan_id == plan_id))
 

@@ -5,6 +5,7 @@ Mealie's ``test_scrape``. Survivors are stored as ``pending`` suggestions. Nothi
 Mealie here, and nothing from the LLM reply is kept except URLs.
 """
 
+import logging
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -42,6 +43,8 @@ from mealie_manager.services.plan_editing import PlanEditService, SwapResult
 from mealie_manager.services.providers import ProviderService
 from mealie_manager.services.site_rules import SiteRulesService
 
+logger = logging.getLogger(__name__)
+
 
 class ReviewOutcome(StrEnum):
     """What approving or denying a suggestion did."""
@@ -70,6 +73,14 @@ class DiscoveryResult:
     status: str | None
 
 
+@dataclass(frozen=True, slots=True)
+class _Applied:
+    """Whether an imported recipe went into its slot, and the message to show."""
+
+    placed: bool
+    message: str
+
+
 @dataclass(slots=True)
 class _Run:
     """Working state of one discovery: the plan as it would look with accepted suggestions."""
@@ -86,6 +97,7 @@ class _Run:
     seen: set[str]
     claimed: set[SlotKey] = field(default_factory=set)
     stored: int = 0
+    notes: list[str] = field(default_factory=list)
 
     def extend(self, keys: frozenset[str], title: str, key: SlotKey | None) -> None:
         """Count an accepted suggestion as cooked in its target slot, if it has one."""
@@ -135,7 +147,7 @@ class SuggestionService:
             urls = self._ask(finder, run, asked)
         except LlmError as exc:
             return DiscoveryResult(asked, 0, exc.user_message)
-        status = self._process(run, urls)
+        status = self._process(run, urls) or ". ".join(run.notes) or None
         self._session.commit()
         return DiscoveryResult(asked, run.stored, status)
 
@@ -147,21 +159,30 @@ class SuggestionService:
         row = self._suggestions.get(suggestion_id)
         if row is None:
             return None
-        if row.status == "approved":
+        if row.status in ("approved", "auto_imported"):
             return ReviewResult(row.plan_id, ReviewOutcome.UNCHANGED, SUGGESTION_ALREADY_APPROVED)
         if row.status == "denied":
             return ReviewResult(row.plan_id, ReviewOutcome.UNCHANGED, SUGGESTION_ALREADY_DENIED)
+        return self._import_and_apply(row, "approved")[0]
+
+    def _import_and_apply(self, row: Suggestion, status: str) -> tuple[ReviewResult, bool]:
+        """Import the row's URL, record ``status`` and place it; whether it was placed (F07, F08).
+
+        The one path shared by approval and allow-listed auto-import. A Mealie failure writes
+        nothing to the row.
+        """
         try:
             detail = self._client.get_recipe(self._client.create_from_url(row.url))
         except MealieError as exc:
             text = SUGGESTION_IMPORT_FAILED.format(title=row.title, error=exc.user_message)
-            return ReviewResult(row.plan_id, ReviewOutcome.FAILED, text)
+            return ReviewResult(row.plan_id, ReviewOutcome.FAILED, text), False
         self._library.add(detail)
-        self._suggestions.set_status(row.id, "approved", mealie_recipe_id=detail.id)
+        self._suggestions.set_status(row.id, status, mealie_recipe_id=detail.id)
         self._session.commit()
-        return ReviewResult(row.plan_id, ReviewOutcome.IMPORTED, self._apply(row, detail.id))
+        applied = self._apply(row, detail.id)
+        return ReviewResult(row.plan_id, ReviewOutcome.IMPORTED, applied.message), applied.placed
 
-    def _apply(self, row: Suggestion, recipe_id: str) -> str:
+    def _apply(self, row: Suggestion, recipe_id: str) -> _Applied:
         """Put the imported recipe in its target slot when still valid; the message to show."""
         title = row.title
         slot = (
@@ -170,27 +191,28 @@ class SuggestionService:
             else None
         )
         if slot is None:
-            return SUGGESTION_IMPORTED_UNPLACED.format(title=title)
+            return _Applied(False, SUGGESTION_IMPORTED_UNPLACED.format(title=title))
         label = f"{slot.date.isoformat()} {slot.meal}"
         if not placement_fits(Placement(row.placement), SlotKind(slot.kind)):
-            return SUGGESTION_IMPORTED_SLOT_CHANGED.format(title=title, slot=label)
+            return _Applied(False, SUGGESTION_IMPORTED_SLOT_CHANGED.format(title=title, slot=label))
         editor = PlanEditService(self._session, self._library, self._client)
         try:
             result = editor.swap(row.plan_id, slot.id, recipe_id)
         except MealieError as exc:
-            return SUGGESTION_IMPORTED_NOT_PLACED.format(title=title, error=exc.user_message)
+            text = SUGGESTION_IMPORTED_NOT_PLACED.format(title=title, error=exc.user_message)
+            return _Applied(False, text)
         if result is SwapResult.DONE:
-            return SUGGESTION_IMPORTED_PLACED.format(title=title, slot=label)
+            return _Applied(True, SUGGESTION_IMPORTED_PLACED.format(title=title, slot=label))
         if result is SwapResult.NOT_ALLOWED:
-            return SUGGESTION_IMPORTED_REPEAT.format(title=title, slot=label)
-        return SUGGESTION_IMPORTED_SLOT_CHANGED.format(title=title, slot=label)
+            return _Applied(False, SUGGESTION_IMPORTED_REPEAT.format(title=title, slot=label))
+        return _Applied(False, SUGGESTION_IMPORTED_SLOT_CHANGED.format(title=title, slot=label))
 
     def deny(self, suggestion_id: int) -> ReviewResult | None:
         """Remember a pending suggestion's URL as denied for good; no slot changes (F07)."""
         row = self._suggestions.get(suggestion_id)
         if row is None:
             return None
-        if row.status == "approved":
+        if row.status in ("approved", "auto_imported"):
             return ReviewResult(row.plan_id, ReviewOutcome.UNCHANGED, SUGGESTION_DENY_AFTER_IMPORT)
         if row.status == "denied":
             return ReviewResult(row.plan_id, ReviewOutcome.UNCHANGED, SUGGESTION_ALREADY_DENIED)
@@ -273,18 +295,33 @@ class SuggestionService:
         if choice.kind is not Placement.FILL and not (keys - run.staple_keys) & run.plan_keys:
             return
         target = run.slot_ids[choice.slot] if choice.slot is not None else None
-        self._suggestions.add(
+        host = url_host(url) or ""
+        title = preview.name.strip()
+        suggestion_id = self._suggestions.add(
             plan_id=run.plan_id,
             url=url,
-            domain=url_host(url) or "",
-            title=preview.name.strip(),
+            domain=host,
+            title=title,
             servings=preview.servings,
             ingredients=sorted(keys),
             placement=choice.kind.value,
             target_slot_id=target,
         )
+        placed = True
+        if self._sites.rule_for(host) is SiteRuleKind.ALLOW:
+            row = self._suggestions.get(suggestion_id)
+            if row is None:
+                return
+            result, placed = self._import_and_apply(row, "auto_imported")
+            if result.outcome is ReviewOutcome.FAILED:
+                self._suggestions.delete(suggestion_id)
+                logger.warning("Auto-import dropped %s: %s", url, result.message)
+                return
+            if not placed:
+                run.notes.append(result.message)
         run.stored += 1
-        run.extend(keys, preview.name.strip(), choice.slot)
+        if placed:
+            run.extend(keys, title, choice.slot)
 
     def _acceptable(self, run: _Run, raw: str) -> str | None:
         """The normalised URL when no drop rule applies before fetching, else None."""

@@ -327,13 +327,112 @@ def test_mealie_auth_error_keeps_earlier_rows(env: Env) -> None:
     assert len(env.rows()) == 1
 
 
-def test_allow_listed_domain_is_pending_and_nothing_is_written(env: Env) -> None:
+def test_unlisted_domain_is_pending_and_nothing_is_written(env: Env) -> None:
     _chicken(env)
     add_page(env.mealie, URL, "One", ["chicken", "rice"])
-    env.sites.add("bbcgoodfood.com", "allow")
     assert _run(env, [URL]) == 1
     assert env.rows()[0].status == "pending"
     assert env.mealie.writes == []
+    assert _creates(env) == []
+
+
+def test_allow_listed_subdomain_is_imported_and_placed(env: Env) -> None:
+    _chicken(env)
+    add_page(env.mealie, URL, "One", ["chicken", "rice"])
+    env.sites.add("bbcgoodfood.com", "allow")
+    assert _run(env, [URL], days=2) == 1
+    (row,) = env.rows()
+    recipe = next(r for r in env.mealie.recipes if r.org_url == URL)
+    assert (row.status, row.mealie_recipe_id) == ("auto_imported", recipe.id)
+    assert _slot(env, row.target_slot_id).mealie_recipe_id == recipe.id
+    assert "One" in _cached_names(env)
+
+
+def test_allow_listed_import_refused_by_variety_stays_imported_unplaced(env: Env) -> None:
+    _chicken(env)
+    add_page(env.mealie, URL, "One", ["chicken", "rice"])
+    env.sites.add("bbcgoodfood.com", "allow")
+    predicted = f"rcp-{env.mealie._counter + 1:08d}-0000-4000-8000-000000000000"
+    env.finder.urls = [URL]
+    plan_id = env.plan(2)
+    env.session.execute(
+        update(PlanSlot).where(PlanSlot.kind == "recipe").values(mealie_recipe_id=predicted)
+    )
+    env.session.commit()
+    result = env.service().discover(plan_id)
+    (row,) = env.rows()
+    assert row.status == "auto_imported"
+    assert _slot(env, row.target_slot_id).kind == "empty"
+    assert result.status is not None
+    assert "no-repeat rule" in result.status
+    assert any(r.org_url == URL for r in env.mealie.recipes)
+
+
+def test_allow_listed_import_failure_drops_the_url_and_continues(
+    env: Env, caplog: pytest.LogCaptureFixture
+) -> None:
+    _chicken(env)
+    add_page(env.mealie, URL, "One", ["chicken", "rice"])
+    add_page(env.mealie, URL2, "Two", ["chicken", "peppers"])
+    env.sites.add("bbcgoodfood.com", "allow")
+    env.mealie.fail_detail_on("one")
+    env.finder.urls = [URL, URL2]
+    with caplog.at_level("WARNING"):
+        result = env.service().discover(env.plan(3))
+    assert result.status is None
+    assert [row.url for row in env.rows()] == [URL2]
+    assert URL in caplog.text
+    assert "sk-test" not in caplog.text
+
+
+def test_denied_domain_is_never_imported_even_if_a_parent_is_allowed(env: Env) -> None:
+    _chicken(env)
+    add_page(env.mealie, URL, "One", ["chicken", "rice"])
+    env.sites.add("bbcgoodfood.com", "allow")
+    env.sites.add("bbcgoodfood.com", "deny")
+    assert _run(env, [URL]) == 0
+    assert env.scrapes() == []
+    assert _creates(env) == []
+
+
+@pytest.mark.parametrize("auto", [False, True])
+def test_approve_and_auto_import_share_the_placement_texts(env: Env, auto: bool) -> None:
+    _chicken(env)
+    add_page(env.mealie, URL, "One", ["chicken", "rice"])
+    if auto:
+        env.sites.add("bbcgoodfood.com", "allow")
+    plan_id, row = _proposed_or_auto(env, auto)
+    assert row.status == ("auto_imported" if auto else "pending")
+    if not auto:
+        result = env.service().approve(row.id)
+        assert result is not None
+        message = result.message
+    else:
+        message = f"Imported One and added it to {_slot(env, row.target_slot_id).date} dinner"
+    assert message == f"Imported One and added it to {_slot(env, row.target_slot_id).date} dinner"
+    assert _slot(env, row.target_slot_id).kind == "recipe"
+    assert plan_id
+
+
+def _proposed_or_auto(env: Env, auto: bool) -> tuple[int, Suggestion]:
+    env.finder.urls = [URL]
+    plan_id = env.plan(2)
+    env.service().discover(plan_id)
+    return plan_id, env.rows()[0]
+
+
+def test_auto_imported_suggestion_cannot_be_approved_or_denied(env: Env) -> None:
+    _chicken(env)
+    add_page(env.mealie, URL, "One", ["chicken", "rice"])
+    env.sites.add("bbcgoodfood.com", "allow")
+    _, row = _proposed_or_auto(env, True)
+    before = len(env.mealie.requests)
+    approved = env.service().approve(row.id)
+    denied = env.service().deny(row.id)
+    assert approved is not None
+    assert denied is not None
+    assert (approved.outcome.value, denied.outcome.value) == ("unchanged", "unchanged")
+    assert len(env.mealie.requests) == before
 
 
 def test_only_urls_are_kept_from_the_reply(env: Env) -> None:

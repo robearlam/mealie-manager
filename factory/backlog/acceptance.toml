@@ -95,7 +95,7 @@ title = "F08 Site lists: deny drops before fetch, allow imports immediately, lis
 task = "T019"
 path = "tests/acceptance/test_f08_site_lists.py"
 milestone = "M2"
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-013"
