@@ -41,6 +41,39 @@ def test_compose_requires_the_secret_key_and_mounts_a_data_volume() -> None:
     assert re.search(r"image: ghcr\.io/mealie-recipes/mealie:v2\.\d+\.\d+", compose)
 
 
+def test_ci_pins_the_same_mealie_image_and_requires_contract_tests() -> None:
+    pattern = r"ghcr\.io/mealie-recipes/mealie:(\S+)"
+    compose_tags = re.findall(pattern, _read("docker-compose.yml"))
+    ci = _read(".github/workflows/ci.yml")
+    ci_tags = re.findall(pattern, ci)
+
+    assert len(compose_tags) == 1, "docker-compose.yml must name the Mealie image exactly once"
+    assert len(ci_tags) == 1, "ci.yml must name the Mealie image exactly once"
+    assert compose_tags == ci_tags, "compose and CI must pin the same Mealie tag"
+    assert re.fullmatch(r"v\d+\.\d+\.\d+", compose_tags[0]), "Mealie tag must be explicit vN.N.N"
+    validate_job = ci[ci.index("  validate:") : ci.index("  docker:")]
+    assert "MEALIE_TEST_URL:" in validate_job
+    assert 'MEALIE_TEST_REQUIRED: "1"' in validate_job
+
+
+def test_readme_documents_bind_mount_ownership() -> None:
+    readme = _read("README.md")
+
+    assert "10001" in readme
+    assert "chown" in readme
+    assert ".env.example" in readme
+
+
+def test_browser_tests_do_not_wait_for_networkidle() -> None:
+    offenders = [
+        str(path.relative_to(ROOT))
+        for path in (ROOT / "tests" / "browser").rglob("*.py")
+        if "networkidle" in path.read_text(encoding="utf-8")
+    ]
+
+    assert offenders == []
+
+
 def test_readme_documents_the_secret_key_and_compose() -> None:
     readme = _read("README.md")
 

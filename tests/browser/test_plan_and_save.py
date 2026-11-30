@@ -1,6 +1,6 @@
 from playwright.sync_api import Page, expect
 
-from tests.browser.conftest import setup_and_login, tid
+from tests.browser.conftest import commit_plan_field, setup_and_login, tid
 from tests.conftest import LiveServer
 from tests.fakes.fake_mealie import FakeMealie
 
@@ -24,10 +24,7 @@ def test_connect_mealie_generate_edit_and_save_a_plan(
     page.goto(live_server.url + "/")
     # Each committed change re-renders the form over HTMX; wait for that swap before the next.
     for field, value in (("#plan-start", "2026-12-01"), ("#plan-days", "2")):
-        page.fill(field, value)
-        page.locator(field).blur()
-        page.wait_for_load_state("networkidle")
-        expect(page.locator(field)).to_have_value(value)
+        commit_plan_field(page, field, value)
     page.get_by_role("button", name="Make plan").click()
     expect(page.locator(tid("plan-grid"))).to_be_visible()
 
