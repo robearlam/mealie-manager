@@ -36,6 +36,16 @@ def staple_set(names: Iterable[str]) -> frozenset[str]:
     return frozenset(name for name in normalised if name)
 
 
+def parse_staples(text: str) -> tuple[str, ...]:
+    """One staple per line, normalised, without empties or duplicates, in entry order (F04)."""
+    seen: dict[str, None] = {}
+    for line in text.splitlines():
+        name = " ".join(line.lower().split())
+        if name:
+            seen.setdefault(name, None)
+    return tuple(seen)
+
+
 def ingredient_keys(lines: Iterable[IngredientLine]) -> frozenset[str]:
     """Return the distinct non-empty keys of ``lines`` (F04)."""
     keys = (ingredient_key(line) for line in lines)

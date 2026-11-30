@@ -1,3 +1,5 @@
+from datetime import date, timedelta
+
 import httpx
 import pytest
 
@@ -9,7 +11,7 @@ from mealie_manager.clients.mealie import (
     MealieVersionError,
     check_version,
 )
-from mealie_manager.domain.models import MealieAbout, major_version
+from mealie_manager.domain.models import MealieAbout, MealplanEntry, major_version
 from tests.fakes.fake_mealie import FakeMealie
 
 
@@ -247,6 +249,75 @@ def test_get_recipe_missing_identity_is_api_error(body: dict[str, str]) -> None:
     client, _ = _scripted(httpx.Response(200, json=body))
     with pytest.raises(MealieApiError):
         client.get_recipe("a")
+
+
+def test_mealplans_sends_range_and_maps_entries() -> None:
+    fake = FakeMealie()
+    soup = fake.add_recipe("Soup", ["leek"])
+    fake.add_mealplan(date(2026, 12, 2), recipe=soup)
+    fake.add_mealplan(date(2026, 12, 14), title="Leftovers: Soup", entry_type="lunch")
+    fake.add_mealplan(date(2026, 12, 20), recipe=soup)
+    with _client(fake) as client:
+        entries = client.mealplans(date(2026, 12, 2), date(2026, 12, 14))
+    params = fake.requests[-1].url.params
+    assert fake.requests[-1].url.path == "/api/households/mealplans"
+    assert (params["start_date"], params["end_date"], params["perPage"]) == (
+        "2026-12-02",
+        "2026-12-14",
+        "100",
+    )
+    assert entries == (
+        MealplanEntry(date(2026, 12, 2), "dinner", soup.id, None),
+        MealplanEntry(date(2026, 12, 14), "lunch", None, "Leftovers: Soup"),
+    )
+
+
+def test_mealplans_merges_every_page() -> None:
+    fake = FakeMealie()
+    for offset in range(150):
+        fake.add_mealplan(date(2026, 1, 1) + timedelta(days=offset), title=f"n{offset}")
+    with _client(fake) as client:
+        entries = client.mealplans(date(2026, 1, 1), date(2026, 12, 31))
+    assert len(entries) == 150
+    assert [r.url.params["page"] for r in fake.requests] == ["1", "2"]
+
+
+def test_mealplans_empty_result_is_an_empty_tuple() -> None:
+    with _client(FakeMealie()) as client:
+        assert client.mealplans(date(2026, 12, 1), date(2026, 12, 2)) == ()
+
+
+@pytest.mark.parametrize(
+    "item",
+    [{"entryType": "dinner"}, {"date": 5}, {"date": "not-a-date"}, "oops"],
+)
+def test_mealplans_malformed_item_is_api_error(item: object) -> None:
+    body = {"items": [item], "total_pages": 1}
+    client, _ = _scripted(httpx.Response(200, json=body))
+    with pytest.raises(MealieApiError):
+        client.mealplans(date(2026, 12, 1), date(2026, 12, 2))
+
+
+@pytest.mark.parametrize(
+    "body", [{"total_pages": 1}, {"items": []}, {"items": [], "total_pages": "x"}]
+)
+def test_mealplans_malformed_page_is_api_error(body: dict[str, object]) -> None:
+    client, _ = _scripted(httpx.Response(200, json=body))
+    with pytest.raises(MealieApiError):
+        client.mealplans(date(2026, 12, 1), date(2026, 12, 2))
+
+
+def test_mealplans_datetime_string_uses_its_date_part_and_blank_recipe_id_is_none() -> None:
+    item = {"date": "2026-12-05T00:00:00", "entryType": "dinner", "recipeId": "", "title": ""}
+    client, _ = _scripted(httpx.Response(200, json={"items": [item], "total_pages": 1}))
+    assert client.mealplans(date(2026, 12, 1), date(2026, 12, 9)) == (
+        MealplanEntry(date(2026, 12, 5), "dinner", None, None),
+    )
+
+
+def test_mealplans_wrong_key_is_auth_error() -> None:
+    with _client(FakeMealie(), key="wrong") as client, pytest.raises(MealieAuthError):
+        client.mealplans(date(2026, 12, 1), date(2026, 12, 2))
 
 
 @pytest.mark.parametrize(

@@ -4,7 +4,13 @@ import pytest
 from pydantic import ValidationError
 
 from mealie_manager.domain.models import LeftoverMode, Meal
-from mealie_manager.web.forms import MealieForm, PlanForm, SetupForm, field_errors
+from mealie_manager.web.forms import (
+    MealieForm,
+    PlanForm,
+    PlanningForm,
+    SetupForm,
+    field_errors,
+)
 
 
 def test_empty_password_is_rejected() -> None:
@@ -128,6 +134,37 @@ def test_plan_form_seed(seed: str, expected: int | None) -> None:
 def test_plan_form_reports_every_field_error() -> None:
     errors = _plan_errors(start="x", days="0", people="0", meals=[])
     assert set(errors) == {"start", "days", "people", "meals"}
+
+
+def _planning_errors(**overrides: str) -> dict[str, str]:
+    data = {"no_repeat_days": "14", "suggestion_count": "3", "staples": ""} | overrides
+    with pytest.raises(ValidationError) as info:
+        PlanningForm(**data)
+    return field_errors(info.value)
+
+
+@pytest.mark.parametrize("days", ["0", "1", "7", "14", "365", " 30 "])
+def test_planning_form_no_repeat_days_accepted(days: str) -> None:
+    form = PlanningForm(no_repeat_days=days, suggestion_count="3", staples="")
+    assert form.no_repeat_days == int(days)
+
+
+@pytest.mark.parametrize("days", ["366", "400", "-1", "abc", "", "1.5"])
+def test_planning_form_no_repeat_days_refused(days: str) -> None:
+    assert _planning_errors(no_repeat_days=days) == {"no_repeat_days": "Must be between 0 and 365"}
+
+
+@pytest.mark.parametrize("count", ["0", "3", "10"])
+def test_planning_form_suggestion_count_accepted(count: str) -> None:
+    form = PlanningForm(no_repeat_days="14", suggestion_count=count, staples="")
+    assert form.suggestion_count == int(count)
+
+
+@pytest.mark.parametrize("count", ["11", "-1", "x", ""])
+def test_planning_form_suggestion_count_refused(count: str) -> None:
+    assert _planning_errors(suggestion_count=count) == {
+        "suggestion_count": "Must be between 0 and 10"
+    }
 
 
 def test_spaces_are_kept() -> None:

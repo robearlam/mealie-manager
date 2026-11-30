@@ -1,6 +1,7 @@
 import datetime as dt
 from typing import Any
 
+import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -339,6 +340,89 @@ def test_changed_staples_change_the_plan(
         assert row is not None
         row.staples = ["w1", "W2 "]
         session.commit()
+    assert _planned_names(post_plan(logged_in_client, days=2, seed=1)) == {"Plain", "Odd"}
+
+
+def _set_window(app: FastAPI, days: int) -> None:
+    with app.state.session_factory() as session:
+        row = session.get(AppSettings, 1)
+        assert row is not None
+        row.no_repeat_days = days
+        session.commit()
+
+
+def _mealplan_requests(fake: FakeMealie) -> list[Any]:
+    return [r for r in fake.requests if r.url.path == "/api/households/mealplans"]
+
+
+@pytest.mark.parametrize("days", [0, 1])
+def test_no_history_request_when_the_window_is_empty(
+    logged_in_client: TestClient, app: FastAPI, fake_mealie: FakeMealie, days: int
+) -> None:
+    fake_mealie.add_recipe("Soup", ["leek"])
+    _set_window(app, days)
+    post_plan(logged_in_client, start="2026-12-15")
+    assert _mealplan_requests(fake_mealie) == []
+
+
+def test_history_is_read_once_for_the_window_before_the_start(
+    logged_in_client: TestClient, app: FastAPI, fake_mealie: FakeMealie
+) -> None:
+    fake_mealie.add_recipe("Soup", ["leek"])
+    _set_window(app, 14)
+    post_plan(logged_in_client, start="2026-12-15")
+    (request,) = _mealplan_requests(fake_mealie)
+    assert request.url.params["start_date"] == "2026-12-02"
+    assert request.url.params["end_date"] == "2026-12-14"
+
+
+def test_boundary_recipe_cooked_fourteen_days_before_is_allowed_and_thirteen_is_not(
+    logged_in_client: TestClient, app: FastAPI, fake_mealie: FakeMealie
+) -> None:
+    soup = fake_mealie.add_recipe("Soup", ["leek"])
+    _set_window(app, 14)
+    fake_mealie.add_mealplan(dt.date(2026, 12, 1), recipe=soup)
+    first = slots(page(post_plan(logged_in_client, start="2026-12-15", days=2))).values()
+    assert [e.get("data-kind") for e in first] == ["recipe", "empty"]
+    fake_mealie.mealplans.clear()
+    fake_mealie.add_mealplan(dt.date(2026, 12, 2), recipe=soup)
+    second = slots(page(post_plan(logged_in_client, start="2026-12-15", days=2))).values()
+    assert [e.get("data-kind") for e in second] == ["empty", "recipe"]
+
+
+def test_history_failure_rerenders_the_form_and_creates_no_plan(
+    logged_in_client: TestClient, app: FastAPI, fake_mealie: FakeMealie
+) -> None:
+    fake_mealie.add_recipe("Soup", ["leek"])
+    original = fake_mealie.handle
+
+    def failing(request: Any) -> Any:
+        if request.url.path == "/api/households/mealplans":
+            raise httpx.ConnectError("down", request=request)
+        return original(request)
+
+    fake_mealie.transport = httpx.MockTransport(failing)
+    app.state.mealie_transport = fake_mealie.transport
+    response = post_plan(logged_in_client, start="2026-12-15")
+    assert response.status_code == 200
+    assert (
+        page(response).text("plan-status") == "Could not reach Mealie at https://mealie.example.com"
+    )
+    assert _rows(app, Plan) == []
+
+
+def test_changed_staples_through_the_settings_route_change_the_plan(
+    logged_in_client: TestClient, fake_mealie: FakeMealie
+) -> None:
+    fake_mealie.add_recipe("Plain", ["rice", "leek"])
+    fake_mealie.add_recipe("Plus", ["rice", "leek", "kale"])
+    fake_mealie.add_recipe("Odd", ["w1", "w2"])
+    assert _planned_names(post_plan(logged_in_client, days=2, seed=1)) == {"Plain", "Plus"}
+    saved = logged_in_client.post(
+        "/settings/planning",
+        data={"no_repeat_days": "14", "suggestion_count": "3", "staples": "W1\n w2 \nw1"},
+    )
+    assert saved.status_code == 200
     assert _planned_names(post_plan(logged_in_client, days=2, seed=1)) == {"Plain", "Odd"}
 
 

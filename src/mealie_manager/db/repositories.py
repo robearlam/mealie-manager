@@ -137,6 +137,20 @@ class SettingsRepository:
             .values(mealie_base_url=base_url, mealie_api_key_enc=api_key_enc)
         )
 
+    def set_planning(
+        self, no_repeat_days: int, suggestion_count: int, staples: Sequence[str]
+    ) -> None:
+        """Store the planning settings; ``staples`` is saved as a JSON list."""
+        self._session.execute(
+            update(AppSettings)
+            .where(AppSettings.id == SETTINGS_ID)
+            .values(
+                no_repeat_days=no_repeat_days,
+                suggestion_count=suggestion_count,
+                staples=list(staples),
+            )
+        )
+
     def replace_password_hash(self, password_hash: str) -> None:
         """Set a new hash and bump the version so older sessions stop working."""
         self._session.execute(

@@ -13,9 +13,11 @@ from mealie_manager.web.messages import (
     ENTER_MEALIE_URL,
     INVALID_DATE,
     NEXT_DAY_LUNCH_NEEDS_LUNCH,
+    NO_REPEAT_RANGE,
     PASSWORD_REQUIRED,
     PASSWORDS_DONT_MATCH,
     PEOPLE_RANGE,
+    SUGGESTION_COUNT_RANGE,
     URL_MUST_BE_HTTP,
 )
 
@@ -142,7 +144,33 @@ class PlanForm(BaseModel):
         )
 
 
+NO_REPEAT_BOUNDS = (0, 365)
+SUGGESTION_COUNT_BOUNDS = (0, 10)
+
+
+class PlanningForm(BaseModel):
+    """The planning settings form (F12). ``staples`` is the raw text, one per line."""
+
+    no_repeat_days: int
+    suggestion_count: int
+    staples: str = ""
+
+    @field_validator("no_repeat_days", mode="before")
+    @classmethod
+    def _check_no_repeat(cls, value: object) -> int:
+        error = PydanticCustomError("no_repeat_range", NO_REPEAT_RANGE)
+        return _bounded_int(value, NO_REPEAT_BOUNDS, error)
+
+    @field_validator("suggestion_count", mode="before")
+    @classmethod
+    def _check_suggestion_count(cls, value: object) -> int:
+        error = PydanticCustomError("suggestion_count_range", SUGGESTION_COUNT_RANGE)
+        return _bounded_int(value, SUGGESTION_COUNT_BOUNDS, error)
+
+
 _FIELD_ERRORS = {
+    "no_repeat_range": ("no_repeat_days", NO_REPEAT_RANGE),
+    "suggestion_count_range": ("suggestion_count", SUGGESTION_COUNT_RANGE),
     "start_invalid": ("start", INVALID_DATE),
     "days_range": ("days", DAYS_RANGE),
     "people_range": ("people", PEOPLE_RANGE),

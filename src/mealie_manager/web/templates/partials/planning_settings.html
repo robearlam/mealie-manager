@@ -1,0 +1,22 @@
+<section id="planning-settings">
+  <h2>Planning</h2>
+  <form method="post" action="/settings/planning" hx-post="/settings/planning" hx-target="#planning-settings" hx-swap="outerHTML" data-testid="planning-form">
+    <p>
+      <label for="planning-no-repeat-days">No repeat within (days)</label>
+      <input id="planning-no-repeat-days" name="no_repeat_days" type="number" min="0" max="365" value="{{ planning.fields.no_repeat_days }}">
+      <small>Weeks are entered as multiples of 7</small>
+      {% if planning.errors.no_repeat_days %}<span role="alert" data-testid="error-no_repeat_days">{{ planning.errors.no_repeat_days }}</span>{% endif %}
+    </p>
+    <p>
+      <label for="planning-suggestion-count">Web suggestions per plan</label>
+      <input id="planning-suggestion-count" name="suggestion_count" type="number" min="0" max="10" value="{{ planning.fields.suggestion_count }}">
+      {% if planning.errors.suggestion_count %}<span role="alert" data-testid="error-suggestion_count">{{ planning.errors.suggestion_count }}</span>{% endif %}
+    </p>
+    <p>
+      <label for="planning-staples">Staples (ignored when counting ingredients)</label>
+      <textarea id="planning-staples" name="staples" rows="8">{{ planning.fields.staples }}</textarea>
+    </p>
+    <button type="submit">Save</button>
+    <p role="status" data-testid="planning-status">{{ planning.status }}</p>
+  </form>
+</section>

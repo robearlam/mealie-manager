@@ -3,8 +3,6 @@
 from datetime import date, timedelta
 from itertools import pairwise
 
-import pytest
-
 from tests.acceptance.helpers import (
     NO_RECIPE,
     kind,
@@ -17,7 +15,6 @@ from tests.acceptance.helpers import (
 )
 
 
-@pytest.mark.skip(reason="pending: F12 variety")
 def test_f12_recipe_planned_inside_the_window_is_not_used(logged_in_client, fake_mealie):
     """PRD F12: no_repeat_days=14, plan starting 2026-12-15, Mealie has "Chicken stir-fry"
     planned on 2026-12-05 → "Chicken stir-fry" is not in the plan."""
@@ -33,7 +30,6 @@ def test_f12_recipe_planned_inside_the_window_is_not_used(logged_in_client, fake
     assert recipe_id(element) == other.id
 
 
-@pytest.mark.skip(reason="pending: F12 variety")
 def test_f12_recipe_planned_just_outside_the_window_can_be_used(logged_in_client, fake_mealie):
     """PRD F12: no_repeat_days=14, the same stir-fry was last planned on 2026-11-30 (15 days
     before) → it can be planned."""
@@ -48,7 +44,6 @@ def test_f12_recipe_planned_just_outside_the_window_can_be_used(logged_in_client
     assert recipe_id(element) == stir_fry.id
 
 
-@pytest.mark.skip(reason="pending: F12 variety")
 def test_f12_seven_day_window_in_a_fourteen_day_plan(logged_in_client, fake_mealie):
     """PRD F12: no_repeat_days=7, a 14-day dinner plan → no recipe is cooked twice within any
     7 days; a recipe cooked on day 1 can be cooked again on day 8 at the earliest."""
@@ -68,7 +63,6 @@ def test_f12_seven_day_window_in_a_fourteen_day_plan(logged_in_client, fake_meal
             assert later - earlier >= timedelta(days=7)
 
 
-@pytest.mark.skip(reason="pending: F12 variety")
 def test_f12_zero_window_still_never_cooks_twice_in_one_plan(logged_in_client, fake_mealie):
     """PRD F12: no_repeat_days=0, a 5-dinner plan → still 5 different recipes."""
     recent = fake_mealie.add_recipe("Recent dinner", ["lamb"])
@@ -84,7 +78,6 @@ def test_f12_zero_window_still_never_cooks_twice_in_one_plan(logged_in_client, f
     assert len(set(ids)) == 5
 
 
-@pytest.mark.skip(reason="pending: F12 variety")
 def test_f12_zero_window_ignores_mealie_history(logged_in_client, fake_mealie):
     """PRD F12: `0` turns off the history check."""
     only = fake_mealie.add_recipe("Only recipe", ["rice"])
@@ -96,7 +89,6 @@ def test_f12_zero_window_ignores_mealie_history(logged_in_client, fake_mealie):
     assert recipe_id(slot(page(response), "2026-12-01")) == only.id
 
 
-@pytest.mark.skip(reason="pending: F12 variety")
 def test_f12_recently_planned_library_leaves_every_slot_empty(logged_in_client, fake_mealie):
     """PRD F12: a library of 3 recipes, all planned in Mealie in the last 14 days, and
     no_repeat_days=14 with no LLM linked → every slot shows "No recipe — find more or leave
@@ -115,7 +107,6 @@ def test_f12_recently_planned_library_leaves_every_slot_empty(logged_in_client, 
         assert NO_RECIPE in element.text
 
 
-@pytest.mark.skip(reason="pending: F12 variety")
 def test_f12_leftover_note_does_not_block_a_recipe(logged_in_client, fake_mealie):
     """PRD F12: Mealie has a note entry `Leftovers: Beef lasagne` on 2026-12-10 → "Beef
     lasagne" is not blocked by that note."""
@@ -130,7 +121,6 @@ def test_f12_leftover_note_does_not_block_a_recipe(logged_in_client, fake_mealie
     assert recipe_id(element) == lasagne.id
 
 
-@pytest.mark.skip(reason="pending: F12 variety")
 def test_f12_window_over_365_is_refused(logged_in_client):
     """PRD F12: setting no_repeat_days=400 → refused with `Must be between 0 and 365`."""
     response = set_planning(logged_in_client, no_repeat_days=400)
@@ -139,7 +129,6 @@ def test_f12_window_over_365_is_refused(logged_in_client):
     assert page(response).text("error-no_repeat_days") == "Must be between 0 and 365"
 
 
-@pytest.mark.skip(reason="pending: F12 variety")
 def test_f12_window_accepts_the_boundaries(logged_in_client):
     """PRD F12: a whole number from 0 to 365."""
     assert set_planning(logged_in_client, no_repeat_days=0).status_code == 200

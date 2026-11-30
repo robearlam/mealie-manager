@@ -2,11 +2,13 @@
 
 import random
 import time
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 
 from mealie_manager.domain.models import Recipe
 from mealie_manager.domain.slots import Slot
+from mealie_manager.domain.variety import is_allowed
 
 MAX_NODES = 200_000
 MAX_SECONDS = 5.0
@@ -33,14 +35,19 @@ class _Search:
     def __init__(
         self,
         keys: list[frozenset[int]],
-        slot_count: int,
+        slot_dates: list[date],
+        last_cook: list[date | None],
+        no_repeat_days: int,
         rng: random.Random,
         monotonic: Callable[[], float],
         max_nodes: int,
         max_seconds: float,
     ) -> None:
         self.keys = keys
-        self.slot_count = slot_count
+        self.slot_dates = slot_dates
+        self.slot_count = len(slot_dates)
+        self.last_cook = last_cook
+        self.no_repeat_days = no_repeat_days
         self.rng = rng
         self.monotonic = monotonic
         self.max_nodes = max_nodes
@@ -48,9 +55,8 @@ class _Search:
         self.started = monotonic()
         self.nodes = 0
         self.stopped = False
-        self.used = [False] * len(keys)
         self.counts: dict[int, int] = {}
-        self.current = [-1] * slot_count
+        self.current = [-1] * self.slot_count
         self.best: tuple[int, int] | None = None
         self.best_assignment: list[int] = []
 
@@ -84,7 +90,9 @@ class _Search:
                 self.best = (empties, distinct)
                 self.best_assignment = list(self.current)
             return
-        free = [i for i in range(len(self.keys)) if not self.used[i]]
+        day = self.slot_dates[depth]
+        n = self.no_repeat_days
+        free = [i for i in range(len(self.keys)) if is_allowed(self.last_cook[i], day, n)]
         if not free:
             self._step(depth, empties + 1, -1)
             return
@@ -102,15 +110,17 @@ class _Search:
             self.stopped = True
             return
         self.nodes += 1
+        previous: date | None = None
         if index >= 0:
-            self.used[index] = True
+            previous = self.last_cook[index]
+            self.last_cook[index] = self.slot_dates[depth]
             self._add(index)
         self.current[depth] = index
         if not self._not_better(empties, len(self.counts)):
             self.run(depth + 1, empties)
         if index >= 0:
             self._remove(index)
-            self.used[index] = False
+            self.last_cook[index] = previous
 
 
 def plan_meals(
@@ -119,11 +129,17 @@ def plan_meals(
     staples: Collection[str],
     seed: int,
     *,
+    no_repeat_days: int = 0,
+    last_cooked: Mapping[str, date] | None = None,
     monotonic: Callable[[], float] = time.monotonic,
     max_nodes: int = MAX_NODES,
     max_seconds: float = MAX_SECONDS,
 ) -> PlanOutcome:
-    """Fill ``slots`` minimising (empty slots, distinct ingredient keys) (F04)."""
+    """Fill ``slots`` minimising (empty slots, distinct ingredient keys) (F04, F12).
+
+    A recipe may fill a slot only when the no-repeat window allows it, counting
+    ``last_cooked`` (recipe id -> last date from Mealie) and earlier slots of this plan.
+    """
     ordered = sorted(recipes, key=lambda recipe: recipe.id)
     key_ids: dict[str, int] = {}
     indexed = [
@@ -135,7 +151,12 @@ def plan_meals(
         for recipe in ordered
     ]
     rng = random.Random(seed)  # noqa: S311 - seeded tie-breaking, not security
-    search = _Search(indexed, len(slots), rng, monotonic, max_nodes, max_seconds)
+    history = last_cooked or {}
+    last_cook = [history.get(recipe.id) for recipe in ordered]
+    slot_dates = [slot.date for slot in slots]
+    search = _Search(
+        indexed, slot_dates, last_cook, no_repeat_days, rng, monotonic, max_nodes, max_seconds
+    )
     search.run(0, 0)
     planned = tuple(
         PlannedSlot(slot, ordered[index] if index >= 0 else None)

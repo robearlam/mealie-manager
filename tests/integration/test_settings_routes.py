@@ -9,6 +9,7 @@ from sqlalchemy import text
 from mealie_manager.clock import FixedClock
 from mealie_manager.config import Settings
 from mealie_manager.main import Overrides, create_app
+from mealie_manager.services.settings import PlanningSettingsService
 from tests.acceptance.helpers import page
 from tests.fakes.fake_mealie import FakeMealie
 
@@ -181,6 +182,121 @@ def test_changed_secret_key_shows_message_and_allows_re_entry(
     saved = second.post("/settings/mealie", data=_form(fake_mealie))
     assert page(saved).text("mealie-status").endswith("Saved.")
     assert page(second.get("/settings")).text("mealie-status") == "Connection saved"
+
+
+# -- planning settings (F12) ---------------------------------------------------------------
+
+
+def _planning(**overrides: str) -> dict[str, str]:
+    data = {"no_repeat_days": "21", "suggestion_count": "5", "staples": "rice\nsalt"}
+    return data | overrides
+
+
+def _stored_planning(app: FastAPI) -> tuple[int, int, list[str]]:
+    with app.state.session_factory() as session:
+        view = PlanningSettingsService(session).view()
+    return view.no_repeat_days, view.suggestion_count, list(view.staples)
+
+
+def test_planning_post_is_guarded_by_the_login_redirect(client: TestClient) -> None:
+    before = client.post("/settings/planning", data=_planning(), follow_redirects=False)
+    assert (before.status_code, before.headers["location"]) == (303, "/setup")
+    client.post("/setup", data={"password": "pw", "password_confirm": "pw"})
+    client.post("/logout")
+    after = client.post("/settings/planning", data=_planning(), follow_redirects=False)
+    assert (after.status_code, after.headers["location"]) == (303, "/login")
+
+
+def test_planning_save_stores_values_and_reports_it(
+    authed_client: TestClient, app: FastAPI
+) -> None:
+    response = authed_client.post("/settings/planning", data=_planning())
+    assert response.status_code == 200
+    doc = page(response)
+    assert doc.text("planning-status") == "Planning settings saved"
+    assert _stored_planning(app) == (21, 5, ["rice", "salt"])
+
+
+def test_planning_section_shows_defaults_on_first_view(authed_client: TestClient) -> None:
+    doc = page(authed_client.get("/settings"))
+    assert doc.named("input", "no_repeat_days")[0].attrs["value"] == "14"
+    assert doc.named("input", "suggestion_count")[0].attrs["value"] == "3"
+    staples = doc.named("textarea", "staples")[0]
+    assert staples.text.split() == [
+        "salt",
+        "pepper",
+        "black",
+        "pepper",
+        "olive",
+        "oil",
+        "vegetable",
+        "oil",
+        "water",
+    ]
+    assert doc.text("planning-status") == ""
+
+
+def test_planning_staples_are_normalised_deduplicated_and_shown_one_per_line(
+    authed_client: TestClient, app: FastAPI
+) -> None:
+    data = _planning(staples="Salt\n  Olive   Oil\nsalt\n\n")
+    response = authed_client.post("/settings/planning", data=data)
+    assert _stored_planning(app)[2] == ["salt", "olive oil"]
+    assert ">salt\nolive oil</textarea>" in response.text
+
+
+@pytest.mark.parametrize("days", ["366", "400", "-1", "abc", ""])
+def test_planning_bad_no_repeat_days_is_422_and_stores_nothing(
+    authed_client: TestClient, app: FastAPI, days: str
+) -> None:
+    response = authed_client.post("/settings/planning", data=_planning(no_repeat_days=days))
+    assert response.status_code == 422
+    doc = page(response)
+    assert doc.text("error-no_repeat_days") == "Must be between 0 and 365"
+    assert not doc.has("error-suggestion_count")
+    assert doc.named("input", "suggestion_count")[0].attrs["value"] == "5"
+    assert _stored_planning(app)[:2] == (14, 3)
+
+
+def test_planning_bad_suggestion_count_is_422_and_stores_nothing(
+    authed_client: TestClient, app: FastAPI
+) -> None:
+    response = authed_client.post("/settings/planning", data=_planning(suggestion_count="11"))
+    assert response.status_code == 422
+    assert page(response).text("error-suggestion_count") == "Must be between 0 and 10"
+    assert _stored_planning(app)[:2] == (14, 3)
+
+
+def test_planning_boundaries_are_accepted(authed_client: TestClient, app: FastAPI) -> None:
+    low = _planning(no_repeat_days="0", suggestion_count="0")
+    high = _planning(no_repeat_days="365", suggestion_count="10")
+    assert authed_client.post("/settings/planning", data=low).status_code == 200
+    assert _stored_planning(app)[:2] == (0, 0)
+    assert authed_client.post("/settings/planning", data=high).status_code == 200
+    assert _stored_planning(app)[:2] == (365, 10)
+
+
+def test_planning_htmx_gets_partial_and_plain_post_gets_full_page(
+    authed_client: TestClient,
+) -> None:
+    partial = authed_client.post(
+        "/settings/planning", data=_planning(), headers={"HX-Request": "true"}
+    )
+    full = authed_client.post("/settings/planning", data=_planning())
+    assert partial.status_code == full.status_code == 200
+    assert "<html" not in partial.text
+    assert 'id="planning-settings"' in partial.text
+    assert "<html" in full.text
+    assert 'id="planning-settings"' in full.text
+    assert 'id="mealie-settings"' in full.text
+
+
+def test_planning_section_shows_stored_values(authed_client: TestClient) -> None:
+    authed_client.post("/settings/planning", data=_planning())
+    doc = page(authed_client.get("/settings"))
+    assert doc.named("input", "no_repeat_days")[0].attrs["value"] == "21"
+    assert doc.named("input", "suggestion_count")[0].attrs["value"] == "5"
+    assert doc.named("textarea", "staples")[0].text == "rice salt"
 
 
 def test_logged_in_client_has_saved_connection(

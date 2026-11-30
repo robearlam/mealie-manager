@@ -1,8 +1,9 @@
 """In-memory fake of the Mealie v2 API behind an ``httpx.MockTransport``.
 
-Registered so far: ``GET /api/app/about`` (T001), ``GET /api/recipes`` with pagination (T003)
-and ``GET /api/recipes/{slug}`` (T004). The task that adds a ``MealieClient`` method adds the
-matching handler here, together with its contract test.
+Registered so far: ``GET /api/app/about`` (T001), ``GET /api/recipes`` with pagination (T003),
+``GET /api/recipes/{slug}`` (T004) and ``GET /api/households/mealplans`` with an inclusive
+``start_date``/``end_date`` filter and pagination (T006). The task that adds a ``MealieClient``
+method adds the matching handler here, together with its contract test.
 """
 
 import datetime as dt
@@ -83,6 +84,7 @@ class FakeMealie:
         self._routes: dict[tuple[str, str], Handler] = {
             ("GET", "/api/app/about"): self._about,
             ("GET", "/api/recipes"): self._list_recipes,
+            ("GET", "/api/households/mealplans"): self._list_mealplans,
         }
 
     # -- state helpers ---------------------------------------------------------------------
@@ -201,6 +203,37 @@ class FakeMealie:
             "per_page": per_page,
             "total": len(self.recipes),
             "total_pages": -(-len(self.recipes) // per_page),
+            "items": items,
+        }
+        return httpx.Response(200, content=json.dumps(body))
+
+    def _list_mealplans(self, request: httpx.Request) -> httpx.Response:
+        params = request.url.params
+        try:
+            first = dt.date.fromisoformat(params["start_date"])
+            last = dt.date.fromisoformat(params["end_date"])
+        except (KeyError, ValueError) as exc:
+            raise UnexpectedRequestError(f"bad mealplan date range: {request.url}") from exc
+        per_page = max(1, int(params.get("perPage", "50")))
+        page = max(1, int(params.get("page", "1")))
+        found = sorted((e for e in self.mealplans if first <= e.date <= last), key=lambda e: e.date)
+        start = (page - 1) * per_page
+        items = [
+            {
+                "id": e.id,
+                "date": e.date.isoformat(),
+                "entryType": e.entry_type,
+                "title": e.title or "",
+                "text": "",
+                "recipeId": e.recipe_id,
+            }
+            for e in found[start : start + per_page]
+        ]
+        body = {
+            "page": page,
+            "per_page": per_page,
+            "total": len(found),
+            "total_pages": -(-len(found) // per_page),
             "items": items,
         }
         return httpx.Response(200, content=json.dumps(body))
