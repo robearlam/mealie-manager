@@ -12,6 +12,7 @@ from mealie_manager.domain.models import MEAL_ORDER, LeftoverMode, Meal, PlanSta
 from mealie_manager.messages import (
     AI_DISABLED_NOTICE,
     ALREADY_SAVED_WARNING,
+    DISCOVERY_NOTHING_NEW,
     MEALIE_NOT_CONNECTED,
     NO_RECIPE_SLOT,
     NO_SWAP_OPTIONS,
@@ -220,6 +221,7 @@ def _render_plan(
     options: SlotOptions | None = None,
     status_code: int = 200,
     discovery_status: str | None = None,
+    suggestion_status: str | None = None,
 ) -> HTMLResponse:
     template = "partials/plan_grid.html" if request.headers.get("hx-request") == "true" else None
     return render(
@@ -230,6 +232,7 @@ def _render_plan(
         ai_enabled=getattr(request.state, "ai_enabled", True),
         ai_disabled_text=AI_DISABLED_NOTICE,
         discovery_status=discovery_status,
+        suggestion_status=suggestion_status,
         no_recipe_text=NO_RECIPE_SLOT,
         approximate_text=PLAN_APPROXIMATE,
         no_options_text=NO_SWAP_OPTIONS,
@@ -251,6 +254,7 @@ def _edited(
     options: SlotOptions | None = None,
     status_code: int = 200,
     discovery_status: str | None = None,
+    suggestion_status: str | None = None,
 ) -> HTMLResponse:
     """Render the plan section after an edit; the save warning follows the stored status."""
     plan = plans.get(plan_id)
@@ -264,7 +268,50 @@ def _edited(
         options=options,
         status_code=status_code,
         discovery_status=discovery_status,
+        suggestion_status=suggestion_status,
     )
+
+
+@router.post("/suggestions/{suggestion_id}/approve")
+def approve_suggestion(
+    request: Request, suggestion_id: int, plans: PlanServiceDep, reviewer: SuggestionServiceDep
+) -> HTMLResponse:
+    """Import a suggested recipe through Mealie and place it if it still fits (F07)."""
+    if reviewer is None:
+        raise HTTPException(status_code=409, detail=MEALIE_NOT_CONNECTED)
+    result = reviewer.approve(suggestion_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Suggestion not found")
+    return _edited(request, plans, result.plan_id, suggestion_status=result.message)
+
+
+@router.post("/suggestions/{suggestion_id}/deny")
+def deny_suggestion(
+    request: Request, suggestion_id: int, plans: PlanServiceDep, reviewer: SuggestionServiceDep
+) -> HTMLResponse:
+    """Remember a suggested URL as denied; the plan is left alone (F07)."""
+    if reviewer is None:
+        raise HTTPException(status_code=409, detail=MEALIE_NOT_CONNECTED)
+    result = reviewer.deny(suggestion_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Suggestion not found")
+    return _edited(request, plans, result.plan_id, suggestion_status=result.message)
+
+
+@router.post("/plans/{plan_id}/suggestions/find")
+def find_suggestions(
+    request: Request, plan_id: int, plans: PlanServiceDep, finder: SuggestionServiceDep
+) -> HTMLResponse:
+    """Run web discovery again for a plan (F07)."""
+    if plans.get(plan_id) is None:
+        raise HTTPException(status_code=404, detail="Plan not found")
+    if finder is None:
+        return _edited(request, plans, plan_id, edit_status=MEALIE_NOT_CONNECTED)
+    found = finder.discover(plan_id)
+    status = found.status
+    if status is None and found.asked > 0 and found.stored == 0:
+        status = DISCOVERY_NOTHING_NEW
+    return _edited(request, plans, plan_id, discovery_status=status)
 
 
 @router.get("/plans/{plan_id}/slots/{slot_id}/options")

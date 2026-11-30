@@ -12,6 +12,7 @@ from tests.acceptance.helpers import (
     plan_id,
     post_plan,
     set_password,
+    suggestion_id,
     suggestions,
 )
 from tests.fakes.fake_llm import FakeUrlFinder
@@ -48,7 +49,7 @@ def test_notice_is_absent_with_a_provider(
     assert len(suggestions(doc)) == 1
 
 
-def test_suggestion_row_shows_its_contract_and_no_buttons(
+def test_pending_suggestion_row_shows_its_contract_and_review_buttons(
     logged_in_client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
 ) -> None:
     _setup(fake_mealie, fake_finder)
@@ -61,8 +62,35 @@ def test_suggestion_row_shows_its_contract_and_no_buttons(
     assert doc.text("suggestion-title") == "Web chicken"
     assert doc.text("suggestion-site") == "www.bbcgoodfood.com"
     assert doc.text("suggestion-ingredients") == "chicken, rice"
-    assert "approve" not in doc.html.lower()
-    assert "deny" not in doc.html.lower()
+    number = suggestion_id(row)
+    assert doc.one(f"approve-{number}").get("action") == f"/suggestions/{number}/approve"
+    assert doc.one(f"deny-{number}").get("action") == f"/suggestions/{number}/deny"
+    assert doc.has("find-more")
+
+
+def test_reviewed_suggestion_row_has_no_buttons(
+    logged_in_client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+) -> None:
+    _setup(fake_mealie, fake_finder)
+    link_provider(logged_in_client)
+    (row,) = suggestions(page(post_plan(logged_in_client)))
+    number = suggestion_id(row)
+    doc = page(logged_in_client.post(f"/suggestions/{number}/deny"))
+    (row,) = suggestions(doc)
+    assert row.get("data-status") == "denied"
+    assert not doc.has(f"approve-{number}")
+    assert not doc.has(f"deny-{number}")
+    assert doc.text("suggestion-state") == "Denied"
+
+
+def test_find_more_is_hidden_without_a_provider(
+    logged_in_client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+) -> None:
+    _setup(fake_mealie, fake_finder)
+    link_provider(logged_in_client)
+    created = post_plan(logged_in_client)
+    logged_in_client.post("/settings/providers/anthropic/delete")
+    assert not page(logged_in_client.get(f"/plans/{plan_id(created)}")).has("find-more")
 
 
 def test_provider_failure_keeps_the_plan_and_flashes_once(

@@ -63,12 +63,32 @@
       <li data-testid="suggestion-{{ item.id }}" data-status="{{ item.status }}" data-placement="{{ item.target }}" data-placement-kind="{{ item.placement }}">
         <a href="{{ item.url }}" rel="noopener noreferrer" target="_blank" data-testid="suggestion-title">{{ item.title }}</a>
         <span data-testid="suggestion-site">{{ item.site }}</span>
+        <small data-testid="suggestion-url">{{ item.url }}</small>
+        {% if item.servings %}<small data-testid="suggestion-servings">Serves {{ item.servings }}</small>{% endif %}
         <span data-testid="suggestion-ingredients">{{ item.ingredients | join(", ") }}</span>
         {% if item.placement == "none" %}<small>extra option</small>{% endif %}
+        {% if item.status == "pending" %}
+        <form method="post" action="/suggestions/{{ item.id }}/approve" hx-post="/suggestions/{{ item.id }}/approve" hx-target="#plan-grid" hx-swap="outerHTML" hx-disabled-elt="find button" data-testid="approve-{{ item.id }}">
+          <button type="submit">Approve</button>
+        </form>
+        <form method="post" action="/suggestions/{{ item.id }}/deny" hx-post="/suggestions/{{ item.id }}/deny" hx-target="#plan-grid" hx-swap="outerHTML" hx-disabled-elt="find button" data-testid="deny-{{ item.id }}">
+          <button type="submit">Deny</button>
+        </form>
+        {% else %}
+        <small data-testid="suggestion-state">{{ "Approved" if item.status == "approved" else "Denied" }}</small>
+        {% endif %}
       </li>
       {% endfor %}
     </ul>
+    {% if suggestion_status %}<p role="status" data-testid="suggestion-status">{{ suggestion_status }}</p>{% endif %}
+    {% if ai_enabled %}
+    <form method="post" action="/plans/{{ plan.id }}/suggestions/find" hx-post="/plans/{{ plan.id }}/suggestions/find" hx-target="#plan-grid" hx-swap="outerHTML" hx-disabled-elt="find button" data-testid="find-more">
+      <button type="submit">Find more</button>
+    </form>
+    {% endif %}
   </section>
+  {% elif suggestion_status %}
+  <p role="status" data-testid="suggestion-status">{{ suggestion_status }}</p>
   {% endif %}
   {% if not plan.exhaustive %}<p role="status" data-testid="plan-approximate">{{ approximate_text }}</p>{% endif %}
   {% if save_warning %}<p class="warning" data-testid="save-warning">{{ save_warning }}</p>{% endif %}

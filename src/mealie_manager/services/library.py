@@ -74,6 +74,18 @@ class LibraryService:
         self.problems = tuple(problems)
         return self.cached()
 
+    def add(self, detail: RecipeDetail) -> None:
+        """Put one recipe into the cache; the caller commits (F07)."""
+        self._cache.upsert(
+            mealie_id=detail.id,
+            slug=detail.slug,
+            name=detail.name,
+            servings=detail.servings,
+            org_url=detail.org_url,
+            date_updated=detail.date_updated,
+            ingredient_keys=ingredient_keys(detail.ingredients),
+        )
+
     def cached(self) -> tuple[Recipe, ...]:
         """The cached library as planner input."""
         return tuple(

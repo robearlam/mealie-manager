@@ -23,6 +23,17 @@ class PlacementChoice:
 _NOWHERE = PlacementChoice(Placement.NONE, None)
 
 
+def placement_fits(placement: Placement, slot_kind: SlotKind | None) -> bool:
+    """Fill needs an empty slot; swap needs a cooked recipe; none or no slot never fits (F07)."""
+    if slot_kind is None:
+        return False
+    if placement is Placement.FILL:
+        return slot_kind is SlotKind.EMPTY
+    if placement is Placement.SWAP:
+        return slot_kind is SlotKind.RECIPE
+    return False
+
+
 def _ordered(slots: Sequence[SlotState]) -> list[SlotState]:
     return sorted(slots, key=lambda slot: (slot.date, _MEAL_RANK.get(slot.meal, 99)))
 

@@ -57,6 +57,27 @@ NO_SWAP_OPTIONS = "No other recipe is allowed here"
 # Web discovery (F02, F06).
 AI_DISABLED_NOTICE = "Link an AI provider to find recipes on the web"
 
+# Approving and denying suggestions (F07). The PRD names no wording; these follow its style.
+SUGGESTION_IMPORTED_PLACED = "Imported {title} and added it to {slot}"
+SUGGESTION_IMPORTED_SLOT_CHANGED = (
+    "Imported {title}, but {slot} has changed. Pick it from the slot's options"
+)
+SUGGESTION_IMPORTED_REPEAT = (
+    "Imported {title}, but it can't go in {slot} without breaking the no-repeat rule. "
+    "Pick it from another slot's options"
+)
+SUGGESTION_IMPORTED_UNPLACED = "Imported {title}. Pick it from a slot's options"
+SUGGESTION_IMPORTED_NOT_PLACED = "Imported {title}, but it could not be placed: {error}"
+SUGGESTION_IMPORT_FAILED = "Could not import {title}: {error}"
+SUGGESTION_ALREADY_APPROVED = "Already imported"
+SUGGESTION_ALREADY_DENIED = "Already denied"
+SUGGESTION_DENIED = "Denied {title}. It will not be suggested again"
+SUGGESTION_DENY_AFTER_IMPORT = "Already imported, so it can't be denied"
+DISCOVERY_NOTHING_NEW = "No new recipes found"
+DENIED_URLS_NONE = "No denied URLs"
+DENIED_URLS_COUNT = "{count} denied {noun}"
+DENIED_URLS_CLEARED = "Cleared {count} denied {noun}"
+
 # Save to Mealie (F10). The PRD names no wording; these follow its style.
 ALREADY_SAVED_WARNING = (
     "This plan was already saved. Saving again writes only entries that failed or changed."
