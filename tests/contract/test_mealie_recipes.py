@@ -13,11 +13,13 @@ def _create(http: httpx.Client, name: str, ingredients: list[str], servings: int
     created = http.post("/api/recipes", json={"name": name})
     created.raise_for_status()
     slug = str(created.json())
-    changes = {
-        "recipeIngredient": [{"note": text} for text in ingredients],
-        "recipeServings": servings,
-    }
-    http.patch(f"/api/recipes/{slug}", json=changes).raise_for_status()
+    # Mealie v2.8 answers a partial PATCH with a 500 (ValidationError); update the full recipe.
+    recipe = http.get(f"/api/recipes/{slug}")
+    recipe.raise_for_status()
+    body = recipe.json()
+    body["recipeIngredient"] = [{"note": text} for text in ingredients]
+    body["recipeServings"] = servings
+    http.put(f"/api/recipes/{slug}", json=body).raise_for_status()
     return slug
 
 

@@ -19,14 +19,14 @@ Methods return domain models (`domain/models.py`), never raw JSON:
 
 | Method | Mealie v2 endpoint (confirm against pinned OpenAPI) |
 |---|---|
-| `about()` → version | `GET /api/app/about` |
+| `about()` → version | `GET /api/app/about` (public in real Mealie: it answers without a valid token, so `recipe_count()` is the call that detects a bad key) |
 | `recipe_count()` | `GET /api/recipes?perPage=1` (`total`) |
 | `list_recipes(page)` | `GET /api/recipes?page=&perPage=100&orderBy=dateUpdated` |
 | `get_recipe(slug)` | `GET /api/recipes/{slug}` |
-| `mealplans(start, end)` | `GET /api/households/mealplans?start_date=&end_date=` |
+| `mealplans(start, end)` | `GET /api/households/mealplans?start_date=&end_date=&orderBy=date&orderDirection=asc` (Mealie's default order is not by date; the client also sorts by date) |
 | `create_mealplan_entry(...)` | `POST /api/households/mealplans` (`date`, `entryType`, `recipeId` or `title`) |
 | `create_shopping_list(name)` | `POST /api/households/shopping/lists` |
-| `add_recipe_to_list(list_id, recipe_id)` | `POST /api/households/shopping/lists/{id}/recipe` (Mealie merges duplicates) |
+| `add_recipe_to_list(list_id, recipe_id)` | `POST /api/households/shopping/lists/{id}/recipe/{recipe_id}` (Mealie merges duplicates; per-recipe path confirmed against v2.8.0) |
 | `test_scrape(url)` → preview | `POST /api/recipes/test-scrape-url` |
 | `create_from_url(url)` → slug | `POST /api/recipes/create/url` |
 
@@ -45,7 +45,7 @@ direct web requests.
 **Ingredients.** For each recipe ingredient: if `food.name` is set, the key is
 `food.name.strip().lower()`; otherwise `note`/`display` text with leading quantities, fractions
 and units (a fixed unit word list in `domain/ingredients.py`) removed, lower-cased and trimmed.
-Empty keys are discarded. Servings = `recipeServings` if > 0, else `None` (intake).
+Empty keys are discarded. Servings = `recipeServings` rounded down to a whole number if ≥ 1, else `None` (intake). Real Mealie v2.8.0 sends it as a float (`3.0`).
 
 **Version pin.** One pinned image tag, `ghcr.io/mealie-recipes/mealie:<v2.x.y>`, chosen at
 Skeleton as the latest stable v2 release and written in exactly two places that must match:

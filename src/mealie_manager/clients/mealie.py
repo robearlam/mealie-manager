@@ -79,8 +79,15 @@ def check_version(about: MealieAbout) -> None:
         raise MealieVersionError(about.version)
 
 
-def _is_positive_int(value: object) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+def _servings(value: object) -> int | None:
+    """Whole servings from Mealie's ``recipeServings``, or None when missing or under 1.
+
+    Real Mealie (v2.8) sends a float such as ``3.0``; a fractional value is rounded down.
+    """
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    whole = int(value)
+    return whole if whole >= 1 else None
 
 
 def _optional_str(value: object) -> str | None:
@@ -174,7 +181,11 @@ class MealieClient:
         self._http.close()
 
     def about(self) -> MealieAbout:
-        """Return Mealie's version (``GET /api/app/about``)."""
+        """Return Mealie's version (``GET /api/app/about``).
+
+        Real Mealie serves this route without authentication, so it never reports a bad key;
+        ``recipe_count`` is the first authenticated call in the connection test.
+        """
         body = self._get_json("api/app/about")
         version = body.get("version")
         if not isinstance(version, str) or not version:
@@ -215,7 +226,7 @@ class MealieClient:
             id=recipe_id,
             slug=recipe_slug,
             name=name,
-            servings=servings if _is_positive_int(servings) else None,
+            servings=_servings(servings),
             org_url=_optional_str(body.get("orgURL")),
             date_updated=_optional_str(body.get("dateUpdated")),
             ingredients=tuple(_ingredient_line(line) for line in lines),
@@ -233,6 +244,10 @@ class MealieClient:
                     "end_date": end.isoformat(),
                     "page": page,
                     "perPage": RECIPE_PAGE_SIZE,
+                    # Mealie's default order is not by date; ask for a stable one so paging
+                    # cannot skip or repeat entries.
+                    "orderBy": "date",
+                    "orderDirection": "asc",
                 },
             )
             raw_items = body.get("items")
@@ -243,7 +258,7 @@ class MealieClient:
                 raise MealieApiError(200, "missing total_pages")
             entries.extend(_mealplan_entry(item) for item in raw_items)
             if page >= total_pages:
-                return tuple(entries)
+                return tuple(sorted(entries, key=lambda entry: entry.date))
             page += 1
 
     def create_mealplan_entry(
