@@ -85,18 +85,26 @@ class PlanRepository:
         )
         self._session.add(plan)
         self._session.flush()
-        self._session.add_all(
+        rows = [
             PlanSlot(
                 plan_id=plan.id,
                 date=planned.slot.date,
                 meal=planned.slot.meal.value,
-                kind=(SlotKind.EMPTY if planned.recipe is None else SlotKind.RECIPE).value,
+                kind=(SlotKind.EMPTY if planned.recipe is None else planned.kind).value,
                 mealie_recipe_id=None if planned.recipe is None else planned.recipe.id,
                 recipe_name=None if planned.recipe is None else planned.recipe.name,
                 save_status=SaveStatus.PENDING.value,
             )
             for planned in slots
-        )
+        ]
+        self._session.add_all(rows)
+        self._session.flush()
+        pairs = list(zip(slots, rows, strict=True))
+        by_slot = {(planned.slot.date, planned.slot.meal): row for planned, row in pairs}
+        for planned, row in pairs:
+            if planned.leftover_of is not None:
+                origin = by_slot[(planned.leftover_of.date, planned.leftover_of.meal)]
+                row.leftover_of_slot_id = origin.id
         self._session.flush()
         return plan.id
 

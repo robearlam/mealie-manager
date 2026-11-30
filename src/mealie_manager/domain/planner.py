@@ -4,20 +4,47 @@ import random
 import time
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
-from mealie_manager.domain.models import Recipe
+from mealie_manager.domain.models import LeftoverMode, Meal, Recipe, SlotKind
 from mealie_manager.domain.slots import Slot
 from mealie_manager.domain.variety import is_allowed
 
 MAX_NODES = 200_000
 MAX_SECONDS = 5.0
+LEFTOVER_MARK = -2
 
 
 @dataclass(frozen=True, slots=True)
 class PlannedSlot:
     slot: Slot
     recipe: Recipe | None  # None = empty slot
+    kind: SlotKind = SlotKind.RECIPE
+    leftover_of: Slot | None = None  # the cooked slot a leftover slot comes from
+
+
+def leftover_portions(servings: int | None, people: int) -> int:
+    """Portions left after cooking for ``people``; missing or 0 servings means ``people`` (F05)."""
+    return (servings or people) - people
+
+
+def serving_note(servings: int | None, people: int) -> str | None:
+    """The note for a recipe serving fewer than the people eating, else None (F05)."""
+    if servings is not None and 0 < servings < people:
+        return f"serves {servings}, cooking for {people}"
+    return None
+
+
+def _target_indices(slots: Sequence[Slot], leftovers: LeftoverMode) -> list[int]:
+    """Per slot, the index of the slot its leftovers go to; -1 when there is none."""
+    if leftovers is LeftoverMode.NONE:
+        return [-1] * len(slots)
+    position = {(slot.date, slot.meal): i for i, slot in enumerate(slots)}
+    targets: list[int] = []
+    for slot in slots:
+        meal = Meal.LUNCH if leftovers is LeftoverMode.NEXT_DAY_LUNCH else slot.meal
+        targets.append(position.get((slot.date + timedelta(days=1), meal), -1))
+    return targets
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,7 +69,13 @@ class _Search:
         monotonic: Callable[[], float],
         max_nodes: int,
         max_seconds: float,
+        target_of: list[int],
+        has_leftover: list[bool],
     ) -> None:
+        self.target_of = target_of
+        self.has_leftover = has_leftover
+        self.source = [-1] * len(slot_dates)
+        self.best_source: list[int] = []
         self.keys = keys
         self.slot_dates = slot_dates
         self.slot_count = len(slot_dates)
@@ -89,6 +122,11 @@ class _Search:
             if self.best is None or (empties, distinct) < self.best:
                 self.best = (empties, distinct)
                 self.best_assignment = list(self.current)
+                self.best_source = list(self.source)
+            return
+        if self.source[depth] >= 0:  # leftovers: costs nothing and is not a cook
+            self.current[depth] = LEFTOVER_MARK
+            self.run(depth + 1, empties)
             return
         day = self.slot_dates[depth]
         n = self.no_repeat_days
@@ -111,16 +149,38 @@ class _Search:
             return
         self.nodes += 1
         previous: date | None = None
+        claimed = -1
         if index >= 0:
             previous = self.last_cook[index]
             self.last_cook[index] = self.slot_dates[depth]
             self._add(index)
+            target = self.target_of[depth]
+            if self.has_leftover[index] and target >= 0 and self.source[target] < 0:
+                self.source[target] = depth
+                claimed = target
         self.current[depth] = index
         if not self._not_better(empties, len(self.counts)):
             self.run(depth + 1, empties)
+        if claimed >= 0:
+            self.source[claimed] = -1
         if index >= 0:
             self._remove(index)
             self.last_cook[index] = previous
+
+
+def _planned(
+    slots: Sequence[Slot],
+    ordered: Sequence[Recipe],
+    assignment: Sequence[int],
+    source: Sequence[int],
+    i: int,
+) -> PlannedSlot:
+    if assignment[i] == LEFTOVER_MARK:
+        origin = source[i]
+        return PlannedSlot(slots[i], ordered[assignment[origin]], SlotKind.LEFTOVER, slots[origin])
+    if assignment[i] < 0:
+        return PlannedSlot(slots[i], None, SlotKind.EMPTY)
+    return PlannedSlot(slots[i], ordered[assignment[i]])
 
 
 def plan_meals(
@@ -134,11 +194,14 @@ def plan_meals(
     monotonic: Callable[[], float] = time.monotonic,
     max_nodes: int = MAX_NODES,
     max_seconds: float = MAX_SECONDS,
+    people: int = 1,
+    leftovers: LeftoverMode = LeftoverMode.NONE,
 ) -> PlanOutcome:
-    """Fill ``slots`` minimising (empty slots, distinct ingredient keys) (F04, F12).
+    """Fill ``slots`` minimising (empty slots, distinct ingredient keys) (F04, F05, F12).
 
     A recipe may fill a slot only when the no-repeat window allows it, counting
     ``last_cooked`` (recipe id -> last date from Mealie) and earlier slots of this plan.
+    A cooked recipe serving at least twice ``people`` gives its target slot leftovers.
     """
     ordered = sorted(recipes, key=lambda recipe: recipe.id)
     key_ids: dict[str, int] = {}
@@ -154,13 +217,23 @@ def plan_meals(
     history = last_cooked or {}
     last_cook = [history.get(recipe.id) for recipe in ordered]
     slot_dates = [slot.date for slot in slots]
+    has_leftover = [leftover_portions(recipe.servings, people) >= people for recipe in ordered]
     search = _Search(
-        indexed, slot_dates, last_cook, no_repeat_days, rng, monotonic, max_nodes, max_seconds
+        indexed,
+        slot_dates,
+        last_cook,
+        no_repeat_days,
+        rng,
+        monotonic,
+        max_nodes,
+        max_seconds,
+        _target_indices(slots, leftovers),
+        has_leftover,
     )
     search.run(0, 0)
     planned = tuple(
-        PlannedSlot(slot, ordered[index] if index >= 0 else None)
-        for slot, index in zip(slots, search.best_assignment, strict=True)
+        _planned(slots, ordered, search.best_assignment, search.best_source, i)
+        for i in range(len(slots))
     )
     empties, distinct = search.best if search.best is not None else (0, 0)
     return PlanOutcome(planned, empties, distinct, not search.stopped, search.nodes)

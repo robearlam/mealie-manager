@@ -128,3 +128,18 @@
 - T006 (RUN-2026-11-30-T006-PLAN): Staples are stored normalised (strip, lowercase, collapse spaces), de-duplicated and in entry order, and displayed one per line — the planner already compares normalised values.
 - T006 (RUN-2026-11-30-T006-PLAN): A non-numeric `no_repeat_days` or `suggestion_count` gets the same range message as an out-of-range one — one message per field, as the plan form does for `days`.
 - T006 (RUN-2026-11-30-T006-PLAN): No schema change — `app_settings.no_repeat_days`, `suggestion_count` and `staples` already exist in revision 0001.
+
+## T007 Plan (RUN-2026-11-30-T007-PLAN)
+
+- T007 (RUN-2026-11-30-T007-PLAN): A leftover row stores the source recipe's id and name plus `leftover_of_slot_id`, and "Leftovers: " is added at render — one source of truth, no schema change.
+- T007 (RUN-2026-11-30-T007-PLAN): The "serves S, cooking for P" note is computed at view time from the cached library and not stored — avoids a migration; shown only when 0 < servings < people.
+- T007 (RUN-2026-11-30-T007-PLAN): `plan_meals` gains keyword-only `people=1` and `leftovers=NONE` — T005/T006 callers and seeded results stay unchanged.
+- T007 (RUN-2026-11-30-T007-PLAN): Leftover placement happens inside the search at each assignment and is undone on backtrack — ADR-006 requires the search to see it at once.
+- T007 (RUN-2026-11-30-T007-PLAN): The `next_day_lunch`-needs-lunch validation was delivered and tested in T004, so T007 adds no code for it.
+- T007 (RUN-2026-11-30-T007-PLAN): Leftover slots never set `last_cook`; the variety rule stays the amended `x - c >= N` for history and in-plan alike (checkpoint carry-forward).
+
+## T007 QA (RUN-2026-11-30-T007-QA)
+
+- T007 (RUN-2026-11-30-T007-QA): A cooked recipe with enough servings always claims its free target slot as a leftover, and the search does not try a normal cook there. This is the specified behaviour (PRD F05, plan design "claim the target"), and a leftover costs no new keys, so it never worsens the objective. Not a defect.
+- T007 (RUN-2026-11-30-T007-QA): The serving note is computed at view time from the cached library, as the plan decided. A recipe removed from the cache shows no note; recorded as a non-blocking limitation.
+- T007 (RUN-2026-11-30-T007-QA): Leftover rows keep the source recipe id with `save_status=PENDING` and are told apart by `kind="leftover"`. No save service exists yet, so the save task (T009) must write them as "Leftovers: <name>" note entries and keep them out of the shopping list and out of the variety history. Leftover slots omit `data-recipe-id` as the plan specifies; the design standard lists the attribute for slots in general and the plan narrows it to cooked slots.
