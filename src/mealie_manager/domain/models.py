@@ -54,6 +54,19 @@ class SaveStatus(StrEnum):
     FAILED = "failed"
 
 
+class SuggestionStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    DENIED = "denied"
+    AUTO_IMPORTED = "auto_imported"
+
+
+class Placement(StrEnum):
+    FILL = "fill"
+    SWAP = "swap"
+    NONE = "none"
+
+
 @dataclass(frozen=True, slots=True)
 class RecipeSummary:
     """One row of Mealie's paged recipe list."""
