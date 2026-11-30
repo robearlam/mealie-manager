@@ -9,6 +9,15 @@ jobs:
   validate:
     name: validate
     runs-on: ubuntu-latest
+    services:
+      # A real, pinned Mealie for the contract tests. Keep this tag the same as
+      # docker-compose.yml.
+      mealie:
+        image: ghcr.io/mealie-recipes/mealie:v2.8.0
+        env:
+          ALLOW_SIGNUP: "false"
+        ports:
+          - 9000:9000
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -17,4 +26,44 @@ jobs:
           python-version: "3.12"
       - run: uv sync --locked
       - run: uv run --locked playwright install --with-deps chromium
-      - run: factory/validate all
+      - name: Wait for Mealie
+        run: |
+          for i in $(seq 1 60); do
+            curl -fsS http://localhost:9000/api/app/about && exit 0
+            sleep 3
+          done
+          echo "Mealie did not start within 3 minutes" >&2
+          exit 1
+      - name: factory/validate all
+        run: factory/validate all
+        env:
+          MEALIE_TEST_URL: http://localhost:9000
+          MEALIE_TEST_REQUIRED: "1"
+
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t mealie-manager:ci .
+      - name: Refuses to start without MEALIE_MANAGER_SECRET_KEY
+        run: |
+          if docker run --rm mealie-manager:ci; then
+            echo "The container started without MEALIE_MANAGER_SECRET_KEY" >&2
+            exit 1
+          fi
+      - name: Starts and serves /healthz with the key
+        run: |
+          docker run -d --name mm -p 8000:8000 \
+            -e MEALIE_MANAGER_SECRET_KEY="ci-only-secret-key-0123456789abcdef" \
+            mealie-manager:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8000/healthz; then
+              docker rm -f mm >/dev/null
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs mm
+          exit 1

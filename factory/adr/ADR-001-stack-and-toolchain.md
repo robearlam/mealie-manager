@@ -28,8 +28,12 @@ tool, a config library, a password hasher, an encryption library, or a sync-vers
   `google-genai`.
 - **Dev dependencies** (uv `dev` group): `pytest`, `pytest-playwright`, `respx`,
   `beautifulsoup4`, `ruff`, `mypy`.
-- **Front end:** HTMX 2.x vendored as one file, `src/mealie_manager/web/static/htmx.min.js`,
-  plus one hand-written `app.css`. No npm, no CDN.
+- **Front end:** HTMX 2.x vendored as one file, `src/mealie_manager/web/static/htmx.min.js`.
+  **Styling (amended after M1, by a human):** Pico.css v2.0.6, the *classless* build, vendored as
+  `src/mealie_manager/web/static/pico.classless.min.css` (sha256 `c7a78913…1c44`, verified
+  identical on unpkg and jsDelivr). It styles semantic HTML with no classes: typography, forms,
+  buttons, tables, nav, and light or dark mode from the OS setting. `app.css` is loaded after it
+  and holds only app-specific layout, using Pico's `--pico-*` variables. No npm, no CDN.
 - **Style:** synchronous throughout. Route handlers are plain `def` (FastAPI runs them in its
   threadpool), `httpx.Client`, sync SQLAlchemy `Session`, the SDKs' sync clients. One user, one
   process, one worker (intake), so async buys nothing and complicates tests.
@@ -66,5 +70,9 @@ tool, a config library, a password hasher, an encryption library, or a sync-vers
   pydantic plugin.
 - **bcrypt instead of argon2:** PRD allows either; argon2id is the current recommendation.
 - **HTMX from a CDN:** breaks offline/self-hosted installs and adds a third-party dependency.
+- **Hand-written CSS only (the original M1 choice):** it shipped a near-unstyled UI. It was
+  replaced by Pico after M1.
+- **Tailwind / Bootstrap:** both need a build step or a class on every element; Pico's classless
+  build fits server-rendered semantic HTML with no build step.
 - **A `build` check running `docker build` or `uv build`:** `docker build` needs Docker in every
   agent session; `uv build` proves little for an app that is not published as a wheel.

@@ -59,7 +59,7 @@ def test_authorization_header_is_bearer() -> None:
 
 def test_wrong_key_is_auth_error() -> None:
     with _client(FakeMealie(), key="wrong") as client, pytest.raises(MealieAuthError) as info:
-        client.about()
+        client.recipe_count()
     assert info.value.user_message == "Mealie rejected the API key (401)"
     assert "wrong" not in str(info.value)
 
@@ -218,6 +218,24 @@ def test_get_recipe_zero_servings_and_empty_url_become_none() -> None:
     assert (detail.servings, detail.org_url, detail.ingredients) == (None, None, ())
 
 
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [(3.0, 3), (4, 4), (2.5, 2), (0.5, None), (0.0, None), (-2.0, None), (True, None), ("3", None)],
+)
+def test_get_recipe_servings_accepts_mealie_floats(raw: object, expected: int | None) -> None:
+    """Real Mealie v2.8 sends recipeServings as a float (seen in the contract run)."""
+    body = {
+        "id": "r1",
+        "slug": "soup",
+        "name": "Soup",
+        "recipeServings": raw,
+        "recipeIngredient": [],
+    }
+    client, _ = _scripted(httpx.Response(200, json=body))
+    with client:
+        assert client.get_recipe("soup").servings == expected
+
+
 def test_get_recipe_text_falls_back_through_display_and_original() -> None:
     body = {
         "id": "1",
@@ -270,6 +288,26 @@ def test_mealplans_sends_range_and_maps_entries() -> None:
         MealplanEntry(date(2026, 12, 2), "dinner", soup.id, None),
         MealplanEntry(date(2026, 12, 14), "lunch", None, "Leftovers: Soup"),
     )
+
+
+def test_about_is_public_like_real_mealie() -> None:
+    """Real Mealie answers /api/app/about without a valid token (seen in the contract run)."""
+    with _client(FakeMealie(), key="wrong") as client:
+        assert client.about() == MealieAbout(version="v2.8.0")
+
+
+def test_mealplans_asks_for_date_order_and_sorts_by_date() -> None:
+    """Real Mealie's default order is not by date, so the client asks for it and sorts."""
+    items = [
+        {"date": "2026-12-04", "entryType": "dinner", "title": "b", "recipeId": None},
+        {"date": "2026-12-02", "entryType": "dinner", "title": "a", "recipeId": None},
+    ]
+    client, calls = _scripted(httpx.Response(200, json={"items": items, "total_pages": 1}))
+    with client:
+        entries = client.mealplans(date(2026, 12, 1), date(2026, 12, 5))
+    assert [entry.date for entry in entries] == [date(2026, 12, 2), date(2026, 12, 4)]
+    params = calls[0].url.params
+    assert (params["orderBy"], params["orderDirection"]) == ("date", "asc")
 
 
 def test_mealplans_merges_every_page() -> None:

@@ -1,59 +1,63 @@
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+/*
+ * App styles on top of Pico.css (classless, v2.0.6, vendored as pico.classless.min.css).
+ * Pico styles the semantic HTML: typography, forms, buttons, tables, nav, and light/dark
+ * mode from the OS setting. Use Pico's --pico-* variables here, never fixed colours, so both
+ * themes keep working.
+ */
+
+/* Pico sets the page width per breakpoint; keep a gutter at every width. */
+body > header,
+body > main {
+  padding-left: var(--pico-spacing);
+  padding-right: var(--pico-spacing);
 }
 
-body {
+body > header {
+  border-bottom: 1px solid var(--pico-muted-border-color);
+}
+
+body > header nav form {
   margin: 0;
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
-  color: #1f2933;
-  background: #fff;
 }
 
-nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.75rem 1rem;
-  border-bottom: 1px solid #d9dee3;
+/* "Log out" is a POST form for safety, but reads as a nav link. */
+body > header nav button[type="submit"] {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pico-primary);
+  font-size: inherit;
+  width: auto;
 }
 
-nav form {
-  margin: 0 0 0 auto;
+body > header nav button[type="submit"]:hover {
+  text-decoration: underline;
 }
 
-main {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 1rem;
-}
-
-fieldset {
-  margin: 0 0 1rem;
-}
-
+/* One field per line inside a group of checkboxes or radios. */
 fieldset label {
   display: block;
 }
 
 [role="alert"] {
-  color: #b42318;
-  margin-left: 0.5rem;
+  color: var(--pico-del-color);
 }
 
+.warning {
+  color: var(--pico-mark-color, #8a5a00);
+  background: var(--pico-mark-background-color, transparent);
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--pico-border-radius);
+}
+
+/* Plan grid: a table on desktop, stacked cards on phones. */
 .plan-grid {
   width: 100%;
-  border-collapse: collapse;
 }
 
 .plan-grid th,
 .plan-grid td {
-  padding: 0.5rem;
-  border: 1px solid #d9dee3;
-  text-align: left;
   vertical-align: top;
 }
 
@@ -72,8 +76,9 @@ fieldset label {
 
   .plan-grid tr {
     margin-bottom: 1rem;
-    border: 1px solid #d9dee3;
-    border-radius: 0.5rem;
+    border: 1px solid var(--pico-muted-border-color);
+    border-radius: var(--pico-border-radius);
+    padding: 0.5rem;
   }
 
   .plan-grid td::before {
@@ -84,12 +89,14 @@ fieldset label {
 
 .save-result {
   font-size: 0.85rem;
+  color: var(--pico-ins-color);
 }
 
 .save-result[data-status="failed"] {
-  color: #a61e1e;
+  color: var(--pico-del-color);
 }
 
+/* Swap / clear / candidate list under each slot: small and inline. */
 .slot-actions {
   margin-top: 0.25rem;
   font-size: 0.85rem;
@@ -97,6 +104,14 @@ fieldset label {
 
 .slot-actions form {
   display: inline;
+  margin: 0;
+}
+
+.slot-actions button {
+  width: auto;
+  margin: 0 0 0 0.5rem;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.85rem;
 }
 
 .slot-actions ul {
@@ -104,12 +119,6 @@ fieldset label {
   padding-left: 1rem;
 }
 
-.warning {
-  color: #8a5a00;
-}
-
-@media (min-width: 640px) {
-  main {
-    max-width: 60rem;
-  }
+.slot-actions li {
+  list-style: disc;
 }

@@ -75,8 +75,13 @@ def test_foreign_host_raises_connect_error() -> None:
 
 def test_wrong_api_key_gives_401() -> None:
     fake = FakeMealie()
-    assert _client(fake, "wrong").get("/api/app/about").status_code == 401
+    assert _client(fake, "wrong").get("/api/recipes").status_code == 401
     assert len(fake.requests) == 1
+
+
+def test_about_is_public_like_real_mealie() -> None:
+    fake = FakeMealie()
+    assert _client(fake, "wrong").get("/api/app/about").status_code == 200
 
 
 def test_recipe_listing_returns_pagination_envelope() -> None:
