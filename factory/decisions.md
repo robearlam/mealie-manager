@@ -237,3 +237,9 @@
 - T024 (RUN-2026-11-30-T024-QA): Correctness finding "the shopping list is never reconciled after slots change" (recipes of removed slots stay on the list) contradicts no acceptance criterion; the plan's Risks accept an additive list. Spec question, non-blocking. Reconciling needs a new decision and task.
 - T024 (RUN-2026-11-30-T024-QA): Criterion 5 writes the stale-delete text as `({error})`; the plan's Design table and the build use ` — {error}`, and tests assert the shared substring. Spec question, non-blocking; the plan's table wording stands.
 - T024 (RUN-2026-11-30-T024-QA): A shopping-list add failure on a re-save is not retried, because only freshly written recipes are offered once the list id is stored. Criterion 6 limits re-save adds to newly saved slots, so this is a gap beyond it and not a break. Non-blocking, in the follow-up task.
+
+## T024 QA round 2 (RUN-2026-11-30-T024-QA-REV2)
+
+- T024 (RUN-2026-11-30-T024-QA-REV2): The "nothing new" re-save leaves a `partial` plan `partial` after an earlier list-add failure, and its text says every entry is already in Mealie. The text is true of entries, and the plan decides that a nothing-to-write re-save leaves status alone. Spec question, non-blocking; it shares the fix with the list-add retry in the follow-up task.
+- T024 (RUN-2026-11-30-T024-QA-REV2): The guard serialises saves of one plan only; swap, clear and regenerate during a save are not blocked. Criterion 8 requires only overlapping saves to write once. Non-blocking; each slot commits separately, and a concurrent edit just leaves that slot pending for the next save.
+- T024 (RUN-2026-11-30-T024-QA-REV2): Mealie v2.8.0 returns an integer meal-plan entry id; the client now stores it as a `str`, which the design standard's "ids stored as strings" rule matches. No change to the plan.
