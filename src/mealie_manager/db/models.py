@@ -54,6 +54,11 @@ class Plan(Base):
     seed: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String, nullable=False, server_default="draft")
     exhaustive: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=true())
+    mealie_list_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Entries ({"id", "date", "meal"}) that match no slot any more and must still be deleted.
+    stale_entry_ids: Mapped[list[dict[str, str]]] = mapped_column(
+        JSON, nullable=False, server_default=text("'[]'")
+    )
 
 
 class PlanSlot(Base):
@@ -72,6 +77,7 @@ class PlanSlot(Base):
     )
     save_status: Mapped[str] = mapped_column(String, nullable=False, server_default="pending")
     save_error: Mapped[str | None] = mapped_column(String, nullable=True)
+    mealie_entry_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 class RecipeCache(Base):

@@ -14,6 +14,7 @@ from mealie_manager.services.library import LibraryService
 from mealie_manager.services.plan_editing import PlanEditService
 from mealie_manager.services.planning import PlanService
 from mealie_manager.services.save import SaveService
+from mealie_manager.services.save_guard import SaveGuard
 from mealie_manager.services.settings import MealieSettingsService, PlanningSettingsService
 
 
@@ -98,13 +99,20 @@ PlanEditServiceDep = Annotated[PlanEditService, Depends(get_plan_edit_service)]
 def get_save_service(
     db: Annotated[Session, Depends(get_db)],
     client: Annotated[MealieClient | None, Depends(get_mealie_client)],
-    clock: Annotated[Clock, Depends(get_clock)],
 ) -> SaveService | None:
     """The save service, or None when Mealie is not connected."""
-    return None if client is None else SaveService(db, client, clock)
+    return None if client is None else SaveService(db, client)
 
 
 SaveServiceDep = Annotated[SaveService | None, Depends(get_save_service)]
+
+
+def get_save_guard(request: Request) -> SaveGuard:
+    guard: SaveGuard = request.app.state.save_guard
+    return guard
+
+
+SaveGuardDep = Annotated[SaveGuard, Depends(get_save_guard)]
 
 
 class LoginRedirect(Exception):  # noqa: N818 - a control-flow signal, not an error

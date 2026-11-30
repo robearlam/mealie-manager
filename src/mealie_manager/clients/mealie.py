@@ -94,6 +94,15 @@ def _optional_str(value: object) -> str | None:
     return value if isinstance(value, str) and value else None
 
 
+def _entry_id(value: object) -> str | None:
+    """A meal-plan entry id as str: Mealie v2 returns an integer, older shapes a string."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return str(value)
+    return _optional_str(value)
+
+
 def _identity(item: object) -> tuple[str, str, str]:
     """Return ``(id, slug, name)`` of a recipe JSON object, or raise MealieApiError."""
     if not isinstance(item, dict):
@@ -268,15 +277,35 @@ class MealieClient:
         *,
         recipe_id: str | None = None,
         title: str | None = None,
-    ) -> None:
-        """Add one meal-plan entry: a recipe, or a note when only ``title`` is given (F10)."""
+    ) -> str | None:
+        """Add one meal-plan entry; return its Mealie id, or None if the reply has none (F10).
+
+        A recipe entry carries ``recipe_id``; a note carries only ``title``.
+        """
         body: dict[str, Any] = {"date": day.isoformat(), "entryType": entry_type}
         if recipe_id is not None:
             body["recipeId"] = recipe_id
         else:
             body["title"] = title or ""
             body["text"] = ""
-        self._post_json("api/households/mealplans", body)
+        reply = self._post_json("api/households/mealplans", body)
+        return _entry_id(reply.get("id"))
+
+    def delete_mealplan_entry(self, entry_id: str) -> None:
+        """Delete one meal-plan entry; a 404 means it is already gone (F10).
+
+        ``DELETE /api/households/mealplans/{id}``. Never retried (ADR-005).
+        """
+        try:
+            response = self._http.delete(f"api/households/mealplans/{quote(entry_id, safe='')}")
+        except httpx.TransportError as exc:
+            raise MealieUnreachableError(self._base_url) from exc
+        if response.status_code in (401, 403):
+            raise MealieAuthError(response.status_code)
+        if response.status_code == 404:
+            return
+        if not response.is_success:
+            raise MealieApiError(response.status_code, response.text[:200])
 
     def create_shopping_list(self, name: str) -> ShoppingList:
         """Create an empty shopping list (``POST /api/households/shopping/lists``) (F10)."""

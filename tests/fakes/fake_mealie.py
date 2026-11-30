@@ -5,7 +5,8 @@ Registered so far: ``GET /api/app/about`` (T001), ``GET /api/recipes`` with pagi
 ``start_date``/``end_date`` filter and pagination (T006), and the save writes (T009):
 ``POST /api/households/mealplans`` (500 when ``fail_mealplan_on`` matches, 404 for an unknown
 ``recipeId``), ``POST /api/households/shopping/lists`` and
-``POST /api/households/shopping/lists/{id}/recipe/{recipe_id}``. The task that adds a
+``POST /api/households/shopping/lists/{id}/recipe/{recipe_id}``, and
+``DELETE /api/households/mealplans/{id}`` (T024; 404 for an unknown id). The task that adds a
 ``MealieClient`` method adds the matching handler here, together with its contract test.
 """
 
@@ -81,6 +82,7 @@ class FakeMealie:
         self.writes: list[httpx.Request] = []
         self.pages: dict[str, ScrapeResult] = {}
         self._failing_mealplans: set[tuple[dt.date, str]] = set()
+        self._failing_deletes: set[str] = set()
         self._counter = 0
         self._updates = 0
         self.transport = httpx.MockTransport(self.handle)
@@ -97,6 +99,11 @@ class FakeMealie:
     def _next_id(self, prefix: str) -> str:
         self._counter += 1
         return f"{prefix}-{self._counter:08d}-0000-4000-8000-000000000000"
+
+    def _next_entry_id(self) -> str:
+        """Meal-plan entry ids are integers in real Mealie; held as digit strings here."""
+        self._counter += 1
+        return str(self._counter)
 
     def add_recipe(
         self,
@@ -150,7 +157,7 @@ class FakeMealie:
         entry_type: str = "dinner",
     ) -> FakeMealplan:
         entry = FakeMealplan(
-            id=self._next_id("mpl"),
+            id=self._next_entry_id(),
             date=day,
             entry_type=entry_type,
             title=title,
@@ -162,6 +169,17 @@ class FakeMealie:
     def fail_mealplan_on(self, day: dt.date, meal: str) -> None:
         """Make the create call for this entry return 500 (used by the mealplan handler)."""
         self._failing_mealplans.add((day, meal))
+
+    def clear_mealplan_failures(self) -> None:
+        """Let every create call succeed again."""
+        self._failing_mealplans.clear()
+
+    def fail_delete_on(self, entry_id: str) -> None:
+        """Make the delete call for this entry return 500 until ``allow_delete_on``."""
+        self._failing_deletes.add(entry_id)
+
+    def allow_delete_on(self, entry_id: str) -> None:
+        self._failing_deletes.discard(entry_id)
 
     def should_fail_mealplan(self, day: dt.date, meal: str) -> bool:
         return (day, meal) in self._failing_mealplans
@@ -194,6 +212,11 @@ class FakeMealie:
                 and parts[7]
             ):
                 return self._add_recipe_to_list(parts[5], parts[7])
+        if handler is None and request.method == "DELETE":
+            parts = request.url.path.split("/")
+            # /api/households/mealplans/{entry_id}
+            if len(parts) == 5 and parts[:4] == ["", "api", "households", "mealplans"] and parts[4]:
+                return self._delete_mealplan(parts[4])
         if handler is None:
             raise UnexpectedRequestError(f"unexpected request: {request.method} {request.url}")
         return handler(request)
@@ -224,7 +247,7 @@ class FakeMealie:
         if isinstance(recipe_id, str) and all(r.id != recipe_id for r in self.recipes):
             return httpx.Response(404, json={"detail": {"message": "Recipe not found"}})
         entry = FakeMealplan(
-            id=self._next_id("mpl"),
+            id=self._next_entry_id(),
             date=day,
             entry_type=entry_type,
             title=title if isinstance(title, str) else None,
@@ -234,12 +257,31 @@ class FakeMealie:
         return httpx.Response(
             201,
             json={
-                "id": entry.id,
+                "id": int(entry.id),
                 "date": day.isoformat(),
                 "entryType": entry_type,
                 "title": entry.title or "",
                 "text": "",
                 "recipeId": entry.recipe_id,
+            },
+        )
+
+    def _delete_mealplan(self, entry_id: str) -> httpx.Response:
+        if entry_id in self._failing_deletes:
+            return httpx.Response(500, json={"detail": "Internal Server Error"})
+        found = next((e for e in self.mealplans if e.id == entry_id), None)
+        if found is None:
+            return httpx.Response(404, json={"detail": {"message": "Not found"}})
+        self.mealplans.remove(found)
+        return httpx.Response(
+            200,
+            json={
+                "id": int(found.id),
+                "date": found.date.isoformat(),
+                "entryType": found.entry_type,
+                "title": found.title or "",
+                "text": "",
+                "recipeId": found.recipe_id,
             },
         )
 
@@ -298,7 +340,7 @@ class FakeMealie:
         start = (page - 1) * per_page
         items = [
             {
-                "id": e.id,
+                "id": int(e.id),
                 "date": e.date.isoformat(),
                 "entryType": e.entry_type,
                 "title": e.title or "",

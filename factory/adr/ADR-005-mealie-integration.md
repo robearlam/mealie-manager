@@ -25,6 +25,7 @@ Methods return domain models (`domain/models.py`), never raw JSON:
 | `get_recipe(slug)` | `GET /api/recipes/{slug}` |
 | `mealplans(start, end)` | `GET /api/households/mealplans?start_date=&end_date=&orderBy=date&orderDirection=asc` (Mealie's default order is not by date; the client also sorts by date) |
 | `create_mealplan_entry(...)` | `POST /api/households/mealplans` (`date`, `entryType`, `recipeId` or `title`) |
+| `delete_mealplan_entry(entry_id)` | `DELETE /api/households/mealplans/{id}` (404 counts as already gone; never retried; confirmed by the contract test against v2.8.0) |
 | `create_shopping_list(name)` | `POST /api/households/shopping/lists` |
 | `add_recipe_to_list(list_id, recipe_id)` | `POST /api/households/shopping/lists/{id}/recipe/{recipe_id}` (Mealie merges duplicates; per-recipe path confirmed against v2.8.0) |
 | `test_scrape(url)` → preview | `POST /api/recipes/test-scrape-url` |
@@ -60,8 +61,18 @@ mealplan entry per slot (`entryType` = meal; leftover slots → `entryType` = me
 `title` "Leftovers: <recipe name>" and no `recipeId`), then creates the list
 "Mealie Manager <start>–<end>" (en dash, ISO dates) and adds each cooked recipe once. Each
 write's outcome is stored on `plan_slots.save_status`; failures don't stop later writes; no
-rollback. A second save of the same plan shows a warning and creates a second list
-(intake question 7 default).
+rollback.
+
+**Re-save** (T024). Saving is idempotent. Entries the app writes are tracked by Mealie id
+(`plan_slots.mealie_entry_id`); the list's id is stored on the plan (`plans.mealie_list_id`).
+A second save writes only slots that failed or were edited, and creates no second list: it
+adds to the stored list only recipes that are not already on it. When a slot is edited,
+cleared or regenerated, its old entry id moves to `plans.stale_entry_ids` and the next save
+deletes it through Mealie's API before writing the replacement. A delete that fails (other
+than 404) leaves the old entry in Mealie, skips the replacement write, and the slot's result
+says so; the next save retries the delete. This replaces the earlier "a second save creates
+a second list" default (intake question 7). A recipe swapped out of a slot stays on the
+shopping list, which is additive.
 
 ## Consequences
 

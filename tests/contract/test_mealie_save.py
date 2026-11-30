@@ -33,6 +33,21 @@ def test_create_mealplan_entry_writes_a_recipe_entry_and_a_note(
     assert by_type["lunch"].title == "Leftovers: stew"
 
 
+def test_delete_mealplan_entry_removes_it_and_a_second_delete_is_a_404(
+    mealie_url: str, mealie_token: str, mealie_http: httpx.Client
+) -> None:
+    recipe_id = _recipe(mealie_http, "pie")
+    with MealieClient(mealie_url, mealie_token) as client:
+        entry_id = client.create_mealplan_entry(DAY, "dinner", recipe_id=recipe_id)
+        assert entry_id is not None
+        assert [e.recipe_id for e in client.mealplans(DAY, DAY)] == [recipe_id]
+        client.delete_mealplan_entry(entry_id)
+        assert client.mealplans(DAY, DAY) == ()
+        client.delete_mealplan_entry(entry_id)
+    again = mealie_http.delete(f"/api/households/mealplans/{entry_id}")
+    assert again.status_code == 404
+
+
 def test_create_shopping_list_returns_an_id_and_the_name(
     mealie_url: str, mealie_token: str, mealie_http: httpx.Client
 ) -> None:

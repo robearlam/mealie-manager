@@ -125,9 +125,38 @@ class PlanRepository:
         ).one_or_none()
 
     def replace_slots(self, plan_id: int, slots: Sequence[PlannedSlot]) -> None:
-        """Delete the plan's slots and store ``slots`` in their place."""
+        """Delete the plan's slots and store ``slots`` in their place.
+
+        Entries already written to Mealie for the old slots move to the plan's stale list.
+        """
+        for row in self.slots(plan_id):
+            self._retire_entry(plan_id, row)
         self._session.execute(delete(PlanSlot).where(PlanSlot.plan_id == plan_id))
         self._add_slots(plan_id, slots)
+
+    def _retire_entry(self, plan_id: int, row: PlanSlot) -> None:
+        """Move the row's Mealie entry id (if any) to the plan's stale list."""
+        entry_id = row.mealie_entry_id
+        plan = self.get(plan_id)
+        if entry_id is None or plan is None:
+            return
+        stale = {"id": entry_id, "date": row.date.isoformat(), "meal": row.meal}
+        plan.stale_entry_ids = [*plan.stale_entry_ids, stale]
+        row.mealie_entry_id = None
+
+    def stale_entries(self, plan_id: int) -> list[dict[str, str]]:
+        """Entries that still have to be deleted from Mealie (id, date, meal)."""
+        plan = self.get(plan_id)
+        return [] if plan is None else [dict(item) for item in plan.stale_entry_ids]
+
+    def drop_stale(self, plan_id: int, entry_id: str) -> None:
+        """Forget a stale entry once Mealie no longer has it."""
+        plan = self.get(plan_id)
+        if plan is not None:
+            plan.stale_entry_ids = [item for item in plan.stale_entry_ids if item["id"] != entry_id]
+
+    def set_list_id(self, plan_id: int, list_id: str) -> None:
+        self._session.execute(update(Plan).where(Plan.id == plan_id).values(mealie_list_id=list_id))
 
     def set_seed(self, plan_id: int, seed: int) -> None:
         self._session.execute(update(Plan).where(Plan.id == plan_id).values(seed=seed))
@@ -144,6 +173,7 @@ class PlanRepository:
             wanted = (state.kind.value, state.recipe_id, state.recipe_name, origin)
             if wanted == (row.kind, row.mealie_recipe_id, row.recipe_name, row.leftover_of_slot_id):
                 continue
+            self._retire_entry(plan_id, row)
             row.kind = state.kind.value
             row.mealie_recipe_id = state.recipe_id
             row.recipe_name = state.recipe_name
@@ -157,13 +187,14 @@ class PlanRepository:
         rows = self._session.scalars(select(PlanSlot).where(PlanSlot.plan_id == plan_id)).all()
         return sorted(rows, key=lambda row: (row.date, _MEAL_RANK.get(row.meal, 99), row.id))
 
-    def set_slot_result(self, slot_id: int, status: str, error: str | None) -> None:
-        """Store the outcome of the latest save attempt for one slot."""
-        self._session.execute(
-            update(PlanSlot)
-            .where(PlanSlot.id == slot_id)
-            .values(save_status=status, save_error=error)
-        )
+    def set_slot_result(
+        self, slot_id: int, status: str, error: str | None, entry_id: str | None = None
+    ) -> None:
+        """Store the outcome of the latest save attempt; ``entry_id`` is kept on success."""
+        values: dict[str, str | None] = {"save_status": status, "save_error": error}
+        if entry_id is not None:
+            values["mealie_entry_id"] = entry_id
+        self._session.execute(update(PlanSlot).where(PlanSlot.id == slot_id).values(**values))
 
     def set_status(self, plan_id: int, status: str) -> None:
         self._session.execute(update(Plan).where(Plan.id == plan_id).values(status=status))
