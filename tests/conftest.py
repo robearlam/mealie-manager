@@ -1,7 +1,13 @@
+import socket
+import threading
+import time
+from collections.abc import Iterator
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
 import pytest
+import uvicorn
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -40,6 +46,32 @@ def clock() -> FixedClock:
 def app(tmp_path: Path, secret_key: str, clock: FixedClock, fake_mealie: FakeMealie) -> FastAPI:
     settings = Settings(secret_key=secret_key, data_dir=tmp_path / "data")
     return create_app(settings, Overrides(clock=clock, mealie_transport=fake_mealie.transport))
+
+
+@dataclass(frozen=True)
+class LiveServer:
+    url: str
+
+
+@pytest.fixture
+def live_server(app: FastAPI) -> Iterator[LiveServer]:
+    """Serve ``app`` (wired to the fakes) on a free localhost port for browser tests."""
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
+    thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+    thread.start()
+    try:
+        deadline = time.monotonic() + 5
+        while not server.started and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert server.started, "live server did not start within 5 s"
+        yield LiveServer(url=f"http://127.0.0.1:{port}")
+    finally:
+        server.should_exit = True
+        thread.join(timeout=5)
+        sock.close()
 
 
 @pytest.fixture

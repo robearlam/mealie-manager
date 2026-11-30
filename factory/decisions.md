@@ -185,3 +185,19 @@
 - T008 (RUN-2026-11-30-T008-QA): Editing or regenerating a `saved` or `partial` plan keeps its status and resets changed slots to `pending`, as criterion 6 specifies. A re-save then writes a second Mealie entry for each saved slot. This is the T009 re-save spec question and needs a product decision (for example update or skip already-saved slots). Not a defect.
 - T008 (RUN-2026-11-30-T008-QA): Options and swap read Mealie history, so a Mealie outage gives a 200 with its `user_message` and no change (criterion 8). Clear needs no history and works offline. The plan's "offline-tolerant" means no saved connection plus a cached library, not a Mealie outage.
 - T008 (RUN-2026-11-30-T008-QA): The six T008 testids still need adding to the design standard's vocabulary. The file is protected from Build, so a human or a follow-up task must add them. Non-blocking.
+
+## T010 Plan (RUN-2026-11-30-T010-PLAN)
+
+- T010 (RUN-2026-11-30-T010-PLAN): Mealie image pinned to `v2.8.0` in compose and CI — no tag was chosen at Skeleton; this matches the fake's version.
+- T010 (RUN-2026-11-30-T010-PLAN): Browser tests use the in-process `FakeMealie` transport via the existing `Overrides` seam — ADR-003 allows no network in browser tests.
+- T010 (RUN-2026-11-30-T010-PLAN): `live_server` is function-scoped and reuses the `app` fixture — one database per test keeps tests order independent.
+- T010 (RUN-2026-11-30-T010-PLAN): The browser flow edits a slot with Clear, not Swap — clear is deterministic for any unseeded plan.
+- T010 (RUN-2026-11-30-T010-PLAN): Static packaging checks are text checks, and the real `docker build` and `/healthz` run in a separate CI `docker` job — ADR-001 keeps Docker out of `factory/validate`, and no PyYAML dependency is added.
+- T010 (RUN-2026-11-30-T010-PLAN): Healthcheck uses Python `urllib` — the slim image has no curl.
+- T010 (RUN-2026-11-30-T010-PLAN): A unit test asserts every M1 acceptance entry is enabled and unskipped — the task criterion then fails loudly if a marker returns.
+- T010 (RUN-2026-11-30-T010-PLAN): Any client or fake mismatch exposed by the first real-Mealie CI contract run (notably the add-recipe-to-list path) is fixed in this task with the ADR text — T009 QA left that check to this run.
+
+## T010 QA (RUN-2026-11-30-T010-QA)
+
+- T010 (RUN-2026-11-30-T010-QA): Plan criteria 1 (CI `docker` job), 6 (compose/CI tag-equality test) and 7 (CI Mealie service, `MEALIE_TEST_REQUIRED=1`) are not delivered because Build is blocked from `.github/`. Judged a spec/environment gap, not a Build defect: Build cannot fix it, so it is non-blocking and needs a human or factory follow-up. Until it lands, the Docker build, Mealie tag `v2.8.0` and the T009 save path against real Mealie remain unproven, and the plan decision that CI contract failures are fixed in this task moves to that follow-up.
+- T010 (RUN-2026-11-30-T010-QA): Correctness-pass nits (unpinned uv image, bind-mount ownership, `networkidle`, `live_server` error visibility) are Low and non-blocking. Rejected as defects: `depends_on` without a healthcheck and the browser collection hook.

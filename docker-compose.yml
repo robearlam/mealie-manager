@@ -1,0 +1,26 @@
+services:
+  mealie:
+    image: ghcr.io/mealie-recipes/mealie:v2.8.0
+    ports:
+      - "9925:9000"
+    environment:
+      ALLOW_SIGNUP: "false"
+    volumes:
+      - mealie-data:/app/data
+    restart: unless-stopped
+
+  mealie-manager:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      MEALIE_MANAGER_SECRET_KEY: ${MEALIE_MANAGER_SECRET_KEY:?Set MEALIE_MANAGER_SECRET_KEY to a random string of 32+ characters}
+    volumes:
+      - manager-data:/data
+    depends_on:
+      - mealie
+    restart: unless-stopped
+
+volumes:
+  mealie-data:
+  manager-data:
