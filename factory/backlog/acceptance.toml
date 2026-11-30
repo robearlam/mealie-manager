@@ -39,7 +39,7 @@ title = "F09 Never invent recipes: every planned and saved recipe is a Mealie re
 task = "T009"
 path = "tests/acceptance/test_f09_never_invent.py"
 milestone = "M1"
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-006"
@@ -47,7 +47,7 @@ title = "F10 Save plan: entries, shopping list, leftover notes, partial failure 
 task = "T009"
 path = "tests/acceptance/test_f10_save_plan.py"
 milestone = "M1"
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-007"

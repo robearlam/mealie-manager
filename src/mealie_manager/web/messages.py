@@ -30,3 +30,13 @@ NO_REPEAT_RANGE = "Must be between 0 and 365"
 SUGGESTION_COUNT_RANGE = "Must be between 0 and 10"
 PLANNING_SAVED = "Planning settings saved"
 NO_RECIPE_SLOT = "No recipe — find more or leave empty"
+
+# Save to Mealie (F10). The PRD names no wording; these follow its style.
+ALREADY_SAVED_WARNING = "This plan was already saved. Saving again adds another shopping list."
+SAVE_NOTHING_TO_DO = "Nothing to save — the plan has no recipes"
+SAVE_RESULT_SAVED = "Saved"
+SAVE_RESULT_FAILED = "Failed — {error}"
+SAVE_SUMMARY = "Saved {saved} of {total} entries"
+SAVE_SUMMARY_FAILED = " — {failed} failed"
+SAVE_LIST_CREATED = "Shopping list: {name}"
+SAVE_LIST_FAILED = "Shopping list failed — {error}"

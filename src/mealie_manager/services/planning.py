@@ -25,6 +25,8 @@ class SlotView:
     recipe_id: str | None
     recipe_name: str | None
     note: str | None = None
+    save_status: str = "pending"
+    save_error: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,6 +135,8 @@ class PlanService:
                 row.mealie_recipe_id,
                 row.recipe_name,
                 self._note(row.kind, row.mealie_recipe_id, servings, plan.people),
+                row.save_status,
+                row.save_error,
             )
             for row in self._plans.slots(plan_id)
         )

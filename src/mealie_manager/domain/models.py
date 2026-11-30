@@ -113,6 +113,14 @@ class MealplanEntry:
 
 
 @dataclass(frozen=True, slots=True)
+class ShoppingList:
+    """A Mealie shopping list as created by the save (F10)."""
+
+    id: str
+    name: str
+
+
+@dataclass(frozen=True, slots=True)
 class PlanRequest:
     """A validated plan form (F03). ``seed`` is None until the service draws one."""
 

@@ -18,6 +18,9 @@
           {% if slot.kind == "leftover" and slot.recipe_name %}Leftovers: {{ slot.recipe_name }}
           {% elif slot.recipe_name %}{{ slot.recipe_name }}{% if slot.note %} <small data-testid="slot-note">{{ slot.note }}</small>{% endif %}
           {% else %}{{ no_recipe_text }}{% endif %}
+          {% if slot.kind in ("recipe", "leftover") and slot.save_status != "pending" %}
+          <div class="save-result" data-status="{{ slot.save_status }}" data-testid="save-result-{{ day.isoformat() }}-{{ meal }}">{% if slot.save_status == "failed" %}{{ failed_text.format(error=slot.save_error or "") }}{% else %}{{ saved_text }}{% endif %}</div>
+          {% endif %}
         </td>
         {% endif %}
         {% endfor %}
@@ -25,4 +28,9 @@
       {% endfor %}
     </tbody>
   </table>
+  {% if save_warning %}<p class="warning" data-testid="save-warning">{{ save_warning }}</p>{% endif %}
+  {% if save_status %}<p role="status" data-testid="save-status">{{ save_status }}</p>{% endif %}
+  <form method="post" action="/plans/{{ plan.id }}/save" hx-post="/plans/{{ plan.id }}/save" hx-target="#plan-grid" hx-swap="outerHTML">
+    <button type="submit">Save to Mealie</button>
+  </form>
 </section>

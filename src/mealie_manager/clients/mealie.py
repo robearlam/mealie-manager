@@ -14,6 +14,7 @@ from mealie_manager.domain.models import (
     RecipeDetail,
     RecipePage,
     RecipeSummary,
+    ShoppingList,
     major_version,
 )
 
@@ -244,6 +245,53 @@ class MealieClient:
             if page >= total_pages:
                 return tuple(entries)
             page += 1
+
+    def create_mealplan_entry(
+        self,
+        day: date,
+        entry_type: str,
+        *,
+        recipe_id: str | None = None,
+        title: str | None = None,
+    ) -> None:
+        """Add one meal-plan entry: a recipe, or a note when only ``title`` is given (F10)."""
+        body: dict[str, Any] = {"date": day.isoformat(), "entryType": entry_type}
+        if recipe_id is not None:
+            body["recipeId"] = recipe_id
+        else:
+            body["title"] = title or ""
+            body["text"] = ""
+        self._post_json("api/households/mealplans", body)
+
+    def create_shopping_list(self, name: str) -> ShoppingList:
+        """Create an empty shopping list (``POST /api/households/shopping/lists``) (F10)."""
+        body = self._post_json("api/households/shopping/lists", {"name": name})
+        list_id = _optional_str(body.get("id"))
+        if list_id is None:
+            raise MealieApiError(200, "shopping list is missing its id")
+        return ShoppingList(id=list_id, name=_optional_str(body.get("name")) or name)
+
+    def add_recipe_to_list(self, list_id: str, recipe_id: str) -> None:
+        """Add a recipe's ingredients to a list; Mealie merges duplicates (F10)."""
+        lists = "api/households/shopping/lists"
+        path = f"{lists}/{quote(list_id, safe='')}/recipe/{quote(recipe_id, safe='')}"
+        self._post_json(path, {"recipeIncrementQuantity": 1})
+
+    def _post_json(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+        """POST JSON once (writes are never retried, ADR-005); return the JSON object or ``{}``."""
+        try:
+            response = self._http.post(path, json=payload)
+        except httpx.TransportError as exc:
+            raise MealieUnreachableError(self._base_url) from exc
+        if response.status_code in (401, 403):
+            raise MealieAuthError(response.status_code)
+        if not response.is_success:
+            raise MealieApiError(response.status_code, response.text[:200])
+        try:
+            body = response.json()
+        except ValueError:
+            return {}
+        return body if isinstance(body, dict) else {}
 
     def _get_json(self, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         response = self._get(path, params)

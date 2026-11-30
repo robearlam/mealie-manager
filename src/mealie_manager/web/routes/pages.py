@@ -8,15 +8,28 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import ValidationError
 
 from mealie_manager.clients.mealie import MealieError
-from mealie_manager.domain.models import MEAL_ORDER, LeftoverMode, Meal
-from mealie_manager.web.deps import PlanServiceDep, get_clock
+from mealie_manager.domain.models import MEAL_ORDER, LeftoverMode, Meal, PlanStatus
+from mealie_manager.services.planning import PlanView
+from mealie_manager.services.save import SaveOutcome
+from mealie_manager.web.deps import PlanServiceDep, SaveServiceDep, get_clock
 from mealie_manager.web.forms import (
     DAYS_RANGE_BOUNDS,
     PEOPLE_RANGE_BOUNDS,
     PlanForm,
     field_errors,
 )
-from mealie_manager.web.messages import NO_RECIPE_SLOT
+from mealie_manager.web.messages import (
+    ALREADY_SAVED_WARNING,
+    MEALIE_NOT_CONNECTED,
+    NO_RECIPE_SLOT,
+    SAVE_LIST_CREATED,
+    SAVE_LIST_FAILED,
+    SAVE_NOTHING_TO_DO,
+    SAVE_RESULT_FAILED,
+    SAVE_RESULT_SAVED,
+    SAVE_SUMMARY,
+    SAVE_SUMMARY_FAILED,
+)
 from mealie_manager.web.rendering import render
 
 router = APIRouter()
@@ -134,4 +147,54 @@ def plan_view(request: Request, plan_id: int, service: PlanServiceDep) -> HTMLRe
     plan = service.get(plan_id)
     if plan is None:
         raise HTTPException(status_code=404, detail="Plan not found")
-    return render(request, "pages/plan.html", plan=plan, no_recipe_text=NO_RECIPE_SLOT)
+    return _render_plan(request, plan, warning=plan.status != PlanStatus.DRAFT.value)
+
+
+def _summary(outcome: SaveOutcome) -> str:
+    """The one-line result of a save, with the list name or the list failure."""
+    if outcome.nothing_to_save:
+        return SAVE_NOTHING_TO_DO
+    text = SAVE_SUMMARY.format(saved=outcome.saved, total=outcome.saved + outcome.failed)
+    if outcome.failed:
+        text += SAVE_SUMMARY_FAILED.format(failed=outcome.failed)
+    if outcome.list_error is not None:
+        return f"{text}. {SAVE_LIST_FAILED.format(error=outcome.list_error)}"
+    if outcome.list_name is not None:
+        return f"{text}. {SAVE_LIST_CREATED.format(name=outcome.list_name)}"
+    return text
+
+
+def _render_plan(
+    request: Request, plan: PlanView, *, warning: bool, status: str | None = None
+) -> HTMLResponse:
+    template = "partials/plan_grid.html" if request.headers.get("hx-request") == "true" else None
+    return render(
+        request,
+        template or "pages/plan.html",
+        plan=plan,
+        no_recipe_text=NO_RECIPE_SLOT,
+        save_warning=ALREADY_SAVED_WARNING if warning else None,
+        save_status=status,
+        saved_text=SAVE_RESULT_SAVED,
+        failed_text=SAVE_RESULT_FAILED,
+    )
+
+
+@router.post("/plans/{plan_id}/save")
+def save_plan(
+    request: Request, plan_id: int, plans: PlanServiceDep, saver: SaveServiceDep
+) -> HTMLResponse:
+    """Write the plan to Mealie and show per-slot results (F10)."""
+    plan = plans.get(plan_id)
+    if plan is None:
+        raise HTTPException(status_code=404, detail="Plan not found")
+    if saver is None:
+        warning = plan.status != PlanStatus.DRAFT.value
+        return _render_plan(request, plan, warning=warning, status=MEALIE_NOT_CONNECTED)
+    outcome = saver.save(plan_id)
+    if outcome is None:
+        raise HTTPException(status_code=404, detail="Plan not found")
+    fresh = plans.get(plan_id)
+    if fresh is None:
+        raise HTTPException(status_code=404, detail="Plan not found")
+    return _render_plan(request, fresh, warning=outcome.already_saved, status=_summary(outcome))
