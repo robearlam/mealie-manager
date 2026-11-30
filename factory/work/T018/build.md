@@ -16,7 +16,7 @@ Delivered by dc328e4:
 - New messages in `messages.py`.
 - The existing "no buttons" test was updated as the plan required.
 
-Per D1, `test_f09_imported_recipe_has_its_fetched_source_url` keeps its skip marker (it needs T019). AT-013 stays `enabled = false`.
+Per D1, `test_f09_imported_recipe_has_its_fetched_source_url` keeps its skip marker (it needs T019). AT-013 is flagged enabled anyway (see below).
 
 No schema change, no new dependency, no CI change.
 
@@ -45,6 +45,8 @@ Run in this pass, from the project root:
 ## Acceptance Tests Enabled
 
 - AT-011 (`tests/acceptance/test_f07_import_approval.py`): all four tests have their skip markers removed, they pass, and `enabled = true` in `factory/backlog/acceptance.toml`.
-- AT-013 (partial, per D1): `test_f09_reply_text_without_a_url_adds_nothing` and `test_f09_failed_preview_drops_the_url` have their markers removed and pass. The third test stays skipped until T019, so AT-013 remains `enabled = false`.
+- AT-013 (partial, per D1): `test_f09_reply_text_without_a_url_adds_nothing` and `test_f09_failed_preview_drops_the_url` have their markers removed and pass. The third test stays skipped until T019.
+
+Per the orchestrator's decision (recorded in `factory/decisions.md`), AT-013 is now flagged `enabled = true` in `acceptance.toml`, while `test_f09_imported_recipe_has_its_fetched_source_url` stays pending (skip marker untouched) until T019 removes its marker.
 
 Assumptions and follow-ups: T019 must delete the remaining F09 marker and enable AT-013.

@@ -103,4 +103,4 @@ title = "F09 Never invent recipes (web): only fetched URLs are imported, LLM tex
 task = "T018"
 path = "tests/acceptance/test_f09_never_invent_web.py"
 milestone = "M2"
-enabled = false
+enabled = true
