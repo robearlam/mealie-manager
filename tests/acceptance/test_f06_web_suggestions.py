@@ -3,8 +3,6 @@
 from datetime import date
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import (
     NO_RECIPE,
     add_page,
@@ -29,7 +27,6 @@ def _chicken_library(fake_mealie: Any) -> None:
     fake_mealie.add_recipe("Chicken stir-fry", ["chicken", "peppers", "rice", "soy sauce"])
 
 
-@pytest.mark.skip(reason="pending: F06 web suggestions")
 def test_f06_valid_urls_become_suggestions(logged_in_client, fake_mealie, fake_finder):
     """PRD F06: the plan uses chicken, peppers and rice; the mocked LLM returns 3 URLs whose
     pages are valid recipes → 3 suggestions appear in the review queue, each with its title,
@@ -59,7 +56,6 @@ def test_f06_valid_urls_become_suggestions(logged_in_client, fake_mealie, fake_f
     assert all("chicken" in element.text and "rice" in element.text for element in ingredients)
 
 
-@pytest.mark.skip(reason="pending: F06 web suggestions")
 def test_f06_unparseable_url_is_dropped(logged_in_client, fake_mealie, fake_finder):
     """PRD F06: the mocked LLM returns https://example.com/about, a page with no recipe
     (Mealie can't parse it) → that URL is dropped and is not shown."""
@@ -73,7 +69,6 @@ def test_f06_unparseable_url_is_dropped(logged_in_client, fake_mealie, fake_find
     assert "example.com/about" not in response.text
 
 
-@pytest.mark.skip(reason="pending: F06 web suggestions")
 def test_f06_denied_domain_is_dropped_before_fetching(logged_in_client, fake_mealie, fake_finder):
     """PRD F06: the mocked LLM returns https://www.allrecipes.com/recipe/1 while
     `allrecipes.com` is denied → it is dropped before it is fetched."""
@@ -90,7 +85,6 @@ def test_f06_denied_domain_is_dropped_before_fetching(logged_in_client, fake_mea
     assert requests_mentioning(fake_mealie, "allrecipes.com") == []
 
 
-@pytest.mark.skip(reason="pending: F06 web suggestions")
 def test_f06_empty_slots_are_offered_web_recipes(logged_in_client, fake_mealie, fake_finder):
     """PRD F06: a library of 2 recipes and a 4-dinner plan with no leftovers → the 2 empty
     slots are filled from web suggestions. If none are approved, those slots show "No recipe —
@@ -114,7 +108,6 @@ def test_f06_empty_slots_are_offered_web_recipes(logged_in_client, fake_mealie, 
     assert placements == {element.testid.removeprefix("slot-") for element in empties}
 
 
-@pytest.mark.skip(reason="pending: F06 web suggestions")
 def test_f06_suggestion_count_zero_turns_suggestions_off(
     logged_in_client, fake_mealie, fake_finder
 ):
@@ -131,7 +124,6 @@ def test_f06_suggestion_count_zero_turns_suggestions_off(
     assert suggestions(page(response)) == []
 
 
-@pytest.mark.skip(reason="pending: F06 web suggestions")
 def test_f06_url_of_a_recently_planned_recipe_is_dropped(
     logged_in_client, fake_mealie, fake_finder
 ):

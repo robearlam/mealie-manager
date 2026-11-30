@@ -173,3 +173,26 @@ def test_raw_and_normalised_staples_match() -> None:
     raw = run({"salt"}, slots, keys=keys, staples=[" Salt "])
     assert raw == run({"salt"}, slots, keys=keys, staples=["salt"])
     assert raw.slot == (D1, "dinner")
+
+
+def test_locked_empty_slot_is_skipped_for_the_next_empty() -> None:
+    slots = [empty(D1), empty(D2)]
+    result = place({"x"}, slots, KEYS, STAPLES, (), 0, locked=[(D1, "dinner")])
+    assert result == PlacementChoice(Placement.FILL, (D2, "dinner"))
+
+
+def test_locked_cooked_slot_is_not_swapped() -> None:
+    slots = [recipe(D1, "a"), recipe(D2, "b"), recipe(D3, "c")]
+    result = place({"x"}, slots, KEYS, STAPLES, (), 0, locked=[(D3, "dinner")])
+    assert result.kind is Placement.SWAP
+    assert result.slot != (D3, "dinner")
+
+
+def test_locked_slots_still_count_in_the_union() -> None:
+    # Slot a is locked; swapping b ({y,z}) for {y} gives {x,y} = 2 < 3.
+    slots = [recipe(D1, "a"), recipe(D2, "b")]
+    result = place({"y"}, slots, KEYS, STAPLES, (), 0, locked=[(D1, "dinner")])
+    assert result == PlacementChoice(Placement.SWAP, (D2, "dinner"))
+    # The only cooked slot is locked: nothing can be swapped.
+    only = place({"x"}, [recipe(D1, "a")], KEYS, STAPLES, (), 0, locked=[(D1, "dinner")])
+    assert only.kind is Placement.NONE

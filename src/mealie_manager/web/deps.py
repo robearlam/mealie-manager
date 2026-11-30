@@ -18,6 +18,7 @@ from mealie_manager.services.save import SaveService
 from mealie_manager.services.save_guard import SaveGuard
 from mealie_manager.services.settings import MealieSettingsService, PlanningSettingsService
 from mealie_manager.services.site_rules import SiteRulesService
+from mealie_manager.services.suggestion import SuggestionService
 
 
 def get_db(request: Request) -> Iterator[Session]:
@@ -104,6 +105,29 @@ def get_plan_service(
 
 
 PlanServiceDep = Annotated[PlanService, Depends(get_plan_service)]
+
+
+def get_suggestion_service(
+    db: Annotated[Session, Depends(get_db)],
+    client: Annotated[MealieClient | None, Depends(get_mealie_client)],
+    providers: Annotated[ProviderService, Depends(get_provider_service)],
+) -> SuggestionService | None:
+    """The discovery service, or None when Mealie is not connected."""
+    if client is None:
+        return None
+    return SuggestionService(
+        db, client, providers, LibraryService(db, client), SiteRulesService(db)
+    )
+
+
+SuggestionServiceDep = Annotated[SuggestionService | None, Depends(get_suggestion_service)]
+
+
+def set_ai_enabled(
+    request: Request, providers: Annotated[ProviderService, Depends(get_provider_service)]
+) -> None:
+    """Record on the request whether an AI provider is active, for the plan templates."""
+    request.state.ai_enabled = providers.active_name() is not None
 
 
 def get_plan_edit_service(

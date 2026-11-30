@@ -3,13 +3,14 @@
 import datetime as dt
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import ValidationError
 
 from mealie_manager.clients.mealie import MealieError
 from mealie_manager.domain.models import MEAL_ORDER, LeftoverMode, Meal, PlanStatus
 from mealie_manager.messages import (
+    AI_DISABLED_NOTICE,
     ALREADY_SAVED_WARNING,
     MEALIE_NOT_CONNECTED,
     NO_RECIPE_SLOT,
@@ -30,12 +31,15 @@ from mealie_manager.messages import (
 from mealie_manager.services.plan_editing import SlotOptions, SwapResult
 from mealie_manager.services.planning import PlanService, PlanView
 from mealie_manager.services.save import SaveOutcome
+from mealie_manager.services.suggestion import SuggestionService
 from mealie_manager.web.deps import (
     PlanEditServiceDep,
     PlanServiceDep,
     SaveGuardDep,
     SaveServiceDep,
+    SuggestionServiceDep,
     get_clock,
+    set_ai_enabled,
 )
 from mealie_manager.web.forms import (
     DAYS_RANGE_BOUNDS,
@@ -47,8 +51,9 @@ from mealie_manager.web.forms import (
 )
 from mealie_manager.web.rendering import render
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(set_ai_enabled)])
 
+FLASH_KEY = "discovery_status"
 PAGE = "pages/plan_new.html"
 FORM_PARTIAL = "partials/plan_form.html"
 DEFAULT_DAYS = 7
@@ -127,6 +132,7 @@ def plan_new(
 def create_plan(
     request: Request,
     service: PlanServiceDep,
+    finder: SuggestionServiceDep,
     start: Annotated[str, Form()] = "",
     days: Annotated[str, Form()] = "",
     people: Annotated[str, Form()] = "",
@@ -153,7 +159,17 @@ def create_plan(
         plan_id = service.create(plan_form.to_request())
     except MealieError as exc:
         return render(request, PAGE, **_form_context(submitted, status=exc.user_message))
+    message = _discover(finder, plan_id)
+    if message is not None:
+        request.session[FLASH_KEY] = {"plan_id": plan_id, "message": message}
     return RedirectResponse(f"/plans/{plan_id}", status_code=303)
+
+
+def _discover(finder: SuggestionService | None, plan_id: int) -> str | None:
+    """Queue web suggestions for the plan; the failure text, or None (F06)."""
+    if finder is None:
+        return None
+    return finder.discover(plan_id).status
 
 
 @router.get("/plans/{plan_id}")
@@ -161,7 +177,14 @@ def plan_view(request: Request, plan_id: int, service: PlanServiceDep) -> HTMLRe
     plan = service.get(plan_id)
     if plan is None:
         raise HTTPException(status_code=404, detail="Plan not found")
-    return _render_plan(request, plan, warning=plan.status != PlanStatus.DRAFT.value)
+    flash = request.session.get(FLASH_KEY)
+    message: str | None = None
+    if isinstance(flash, dict) and flash.get("plan_id") == plan_id:
+        message = str(flash.get("message") or "") or None
+        del request.session[FLASH_KEY]
+    return _render_plan(
+        request, plan, warning=plan.status != PlanStatus.DRAFT.value, discovery_status=message
+    )
 
 
 def _summary(outcome: SaveOutcome) -> str:
@@ -196,6 +219,7 @@ def _render_plan(
     edit_status: str | None = None,
     options: SlotOptions | None = None,
     status_code: int = 200,
+    discovery_status: str | None = None,
 ) -> HTMLResponse:
     template = "partials/plan_grid.html" if request.headers.get("hx-request") == "true" else None
     return render(
@@ -203,6 +227,9 @@ def _render_plan(
         template or "pages/plan.html",
         status_code=status_code,
         plan=plan,
+        ai_enabled=getattr(request.state, "ai_enabled", True),
+        ai_disabled_text=AI_DISABLED_NOTICE,
+        discovery_status=discovery_status,
         no_recipe_text=NO_RECIPE_SLOT,
         approximate_text=PLAN_APPROXIMATE,
         no_options_text=NO_SWAP_OPTIONS,
@@ -223,6 +250,7 @@ def _edited(
     edit_status: str | None = None,
     options: SlotOptions | None = None,
     status_code: int = 200,
+    discovery_status: str | None = None,
 ) -> HTMLResponse:
     """Render the plan section after an edit; the save warning follows the stored status."""
     plan = plans.get(plan_id)
@@ -235,6 +263,7 @@ def _edited(
         edit_status=edit_status,
         options=options,
         status_code=status_code,
+        discovery_status=discovery_status,
     )
 
 
@@ -288,6 +317,7 @@ def regenerate_plan(
     request: Request,
     plan_id: int,
     plans: PlanServiceDep,
+    finder: SuggestionServiceDep,
     seed: Annotated[str, Form()] = "",
 ) -> HTMLResponse:
     """Replace all slots with a new planner result under a new seed (F10)."""
@@ -297,7 +327,7 @@ def regenerate_plan(
         return _edited(request, plans, plan_id, edit_status=exc.user_message)
     if not found:
         raise HTTPException(status_code=404, detail="Plan not found")
-    return _edited(request, plans, plan_id)
+    return _edited(request, plans, plan_id, discovery_status=_discover(finder, plan_id))
 
 
 def _seed_or_none(raw: str) -> int | None:

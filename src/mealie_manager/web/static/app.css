@@ -51,6 +51,14 @@ fieldset label {
   border-radius: var(--pico-border-radius);
 }
 
+/* Web suggestions queued under the plan grid. */
+.suggestions li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+}
+
 /* Plan grid: a table on desktop, stacked cards on phones. */
 .plan-grid {
   width: 100%;

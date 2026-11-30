@@ -71,7 +71,7 @@ title = "F02 LLM providers: test keys, model override, active provider, AI-disab
 task = "T017"
 path = "tests/acceptance/test_f02_llm_providers.py"
 milestone = "M2"
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-010"
@@ -79,7 +79,7 @@ title = "F06 Web suggestions: valid URLs queued, bad and denied URLs dropped, em
 task = "T017"
 path = "tests/acceptance/test_f06_web_suggestions.py"
 milestone = "M2"
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-011"
