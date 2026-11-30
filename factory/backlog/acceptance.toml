@@ -68,6 +68,7 @@ enabled = true
 [[test]]
 id = "AT-009"
 title = "F02 LLM providers: test keys, model override, active provider, AI-disabled notice"
+task = "T017"
 path = "tests/acceptance/test_f02_llm_providers.py"
 milestone = "M2"
 enabled = false
@@ -75,6 +76,7 @@ enabled = false
 [[test]]
 id = "AT-010"
 title = "F06 Web suggestions: valid URLs queued, bad and denied URLs dropped, empty slots offered"
+task = "T017"
 path = "tests/acceptance/test_f06_web_suggestions.py"
 milestone = "M2"
 enabled = false
@@ -82,6 +84,7 @@ enabled = false
 [[test]]
 id = "AT-011"
 title = "F07 Import approval: queue writes nothing, approve imports, deny is remembered"
+task = "T018"
 path = "tests/acceptance/test_f07_import_approval.py"
 milestone = "M2"
 enabled = false
@@ -89,6 +92,7 @@ enabled = false
 [[test]]
 id = "AT-012"
 title = "F08 Site lists: deny drops before fetch, allow imports immediately, lists are exclusive"
+task = "T019"
 path = "tests/acceptance/test_f08_site_lists.py"
 milestone = "M2"
 enabled = false
@@ -96,6 +100,7 @@ enabled = false
 [[test]]
 id = "AT-013"
 title = "F09 Never invent recipes (web): only fetched URLs are imported, LLM text is discarded"
+task = "T018"
 path = "tests/acceptance/test_f09_never_invent_web.py"
 milestone = "M2"
 enabled = false

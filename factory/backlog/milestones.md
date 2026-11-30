@@ -23,6 +23,9 @@ them, and manage the site allow and deny lists.
 PRD features: 2 (LLM providers), 6 (web suggestions), 7 (import approval), 8 (site lists),
 9 (never invent recipes, web part).
 
-Exit criteria: AT-009 to AT-013 enabled and passing, plus the approve/deny browser flow.
+Exit criteria: AT-009 to AT-013 enabled and passing, plus the approve/deny browser flow, the
+contract suite passing against the pinned real Mealie in CI (carried from M1, T022), and the
+live provider smoke tests written (a human runs them with real keys before release, T020).
 
-Size: L. Planned when M1 finishes.
+Size: L (15 tasks: 11 for the feature and its verification, 4 follow-ups from M1).
+Planned at the end of M1; tasks T011 to T025.
