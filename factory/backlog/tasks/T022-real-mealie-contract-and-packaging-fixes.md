@@ -11,6 +11,17 @@ Acceptance tests: None
 M1's save path and Mealie client have never run against a real Mealie, and the packaging has a few
 loose ends (T010 follow-ups). Close them before M2 builds more on the same client.
 
+## Done by a human before M2 (PR #11)
+
+- The `.github/workflows/ci.yml` edit is in: a `mealie` v2.8.0 service, a wait step,
+  `MEALIE_TEST_URL` and `MEALIE_TEST_REQUIRED: "1"` on the validate step, and a `docker` job.
+- The contract suite was run against real Mealie v2.8.0, and the 4 failures were fixed in
+  `MealieClient`, `FakeMealie` and the tests: float `recipeServings`, meal-plan date order, public
+  `/api/app/about`, and the recipe update helper. The T009 per-recipe add-to-list path is
+  confirmed, and ADR-005 is corrected.
+- What's left for this task is the `test_ci_pins_...` test and the packaging items below. Build
+  can start straight away, with no blocker.
+
 ## Scope
 
 In scope:
