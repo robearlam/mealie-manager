@@ -359,4 +359,19 @@
 - T020 (RUN-2026-11-30-T020-PLAN): Smoke assertions do not require a non-empty result — the task says to assert only list-of-http(s)-URLs and the count cap.
 - T020 (RUN-2026-11-30-T020-PLAN): Added `tests/unit/test_smoke_layout.py` (AST import allow-list and marker check) — those criteria cannot be shown by a keyless run.
 - T020 (RUN-2026-11-30-T020-PLAN): No `pyproject.toml` change — the `smoke` marker and `-m 'not smoke'` already exist; Build only verifies that a later `-m smoke` overrides it.
+## T013 plan (RUN-2026-11-30-T013-PLAN)
+
+- T013 (RUN-2026-11-30-T013-PLAN): One `ai_providers.html` section with one `provider_section.html` per provider, all swapping `#ai-providers` — each provider saves alone, and the active label must update across all.
+- T013 (RUN-2026-11-30-T013-PLAN): Save does not call `check_key`; Test is a separate action — a provider outage must not block storing a key, and testing writes nothing.
+- T013 (RUN-2026-11-30-T013-PLAN): A blank key on Save keeps the stored key and updates only the model — key inputs render empty, so editing the model would otherwise force re-entering the key.
+- T013 (RUN-2026-11-30-T013-PLAN): A blank model, or one equal to the provider default, is stored as NULL — it means "use the default", and the form shows the default in the field.
+- T013 (RUN-2026-11-30-T013-PLAN): The service resolves the model before calling the finder factory, which takes a concrete `(provider, api_key, model)` — the fake records what a real adapter would use.
+- T013 (RUN-2026-11-30-T013-PLAN): Saving a key does not make the provider active; "Make active" does, and activating an unlinked provider is a 422 — matches the task's separate set-active action.
+- T013 (RUN-2026-11-30-T013-PLAN): A rejected or unavailable key answers 200 with the message in the status element; only a missing key is 422 — as for Mealie in T003.
+- T013 (RUN-2026-11-30-T013-PLAN): Unknown provider names, including the `provider` field of `/active`, answer 404; `/active` is declared before `/{provider}` — the path variable would swallow it.
+- T013 (RUN-2026-11-30-T013-PLAN): Deleting an unlinked provider is a quiet 200 — idempotent, as for site rules.
+- T013 (RUN-2026-11-30-T013-PLAN): `FakeLlmAuthError` is removed and the fake raises the real `LlmAuthError` with the registry display name; `FakeUrlFinder` gains `key_checks` — "exactly one check_key call" needs a count.
+- T013 (RUN-2026-11-30-T013-PLAN): `active_finder()` returns `None` for a missing row or unreadable key, never raising — T017 treats no finder as discovery off.
+- T013 (RUN-2026-11-30-T013-PLAN): Default model constants stay unchanged, including the past-end-of-life Anthropic one — no key to confirm a replacement here, Test uses a models-list call, and T020 owns confirmation.
+
 - T020 (RUN-2026-11-30-T020-QA): The smoke test passing on an empty URL list contradicts no defect bar; criterion 2 and the plan forbid asserting non-empty. Spec question, non-blocking. A retired model or changed tool shape returning [] stays green; tightening needs a human decision after the first live run. The substring-based layout checks are Low and non-blocking.
