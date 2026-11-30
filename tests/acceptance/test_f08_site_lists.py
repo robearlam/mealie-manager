@@ -2,8 +2,6 @@
 
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import (
     add_page,
     link_provider,
@@ -21,7 +19,6 @@ def _suggest(client: Any, fake_mealie: Any, fake_finder: Any, url: str) -> None:
     link_provider(client)
 
 
-@pytest.mark.skip(reason="pending: F08 site lists")
 def test_f08_denied_domain_is_never_fetched_or_shown(logged_in_client, fake_mealie, fake_finder):
     """PRD F08: `allrecipes.com` on the deny list → a suggested
     `https://www.allrecipes.com/recipe/123` is never fetched or shown."""
@@ -36,7 +33,6 @@ def test_f08_denied_domain_is_never_fetched_or_shown(logged_in_client, fake_meal
     assert all(recipe.org_url != url for recipe in fake_mealie.recipes)
 
 
-@pytest.mark.skip(reason="pending: F08 site lists")
 def test_f08_allowed_domain_is_imported_without_review(logged_in_client, fake_mealie, fake_finder):
     """PRD F08: `bbcgoodfood.com` on the allow list → a suggested recipe from that site is in
     Mealie immediately and does not appear in the review queue."""
@@ -54,7 +50,6 @@ def test_f08_allowed_domain_is_imported_without_review(logged_in_client, fake_me
     ] == []
 
 
-@pytest.mark.skip(reason="pending: F08 site lists")
 def test_f08_unlisted_domain_goes_to_the_review_queue(logged_in_client, fake_mealie, fake_finder):
     """PRD F08: `example-recipes.net` on neither list → the recipe appears in the review
     queue."""
@@ -69,7 +64,6 @@ def test_f08_unlisted_domain_goes_to_the_review_queue(logged_in_client, fake_mea
     assert all(recipe.org_url != url for recipe in fake_mealie.recipes)
 
 
-@pytest.mark.skip(reason="pending: F08 site lists")
 def test_f08_domain_moves_between_lists(logged_in_client):
     """PRD F08: adding `bbcgoodfood.com` to the deny list while it is on the allow list → it
     moves to the deny list."""
@@ -87,7 +81,6 @@ def test_f08_domain_moves_between_lists(logged_in_client):
     assert entries[0].get("data-rule") == "deny"
 
 
-@pytest.mark.skip(reason="pending: F08 site lists")
 def test_f08_entry_matches_subdomains(logged_in_client, fake_mealie, fake_finder):
     """PRD F08: an entry matches its domain and every subdomain: `bbcgoodfood.com` matches
     `www.bbcgoodfood.com`."""

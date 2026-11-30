@@ -87,6 +87,14 @@ def test_set_status_keeps_and_stores_recipe_id(session: Session) -> None:
     assert (row.status, row.mealie_recipe_id) == ("auto_imported", "r1")
 
 
+def test_delete_removes_only_that_suggestion(session: Session) -> None:
+    repo = SuggestionRepository(session)
+    plan = _plan(session)
+    first, second = _add(repo, plan), _add(repo, plan)
+    repo.delete(first)
+    assert [row.id for row in repo.for_plan(plan)] == [second]
+
+
 def test_delete_for_plan_leaves_other_plans(session: Session) -> None:
     repo = SuggestionRepository(session)
     first, second = _plan(session), _plan(session)

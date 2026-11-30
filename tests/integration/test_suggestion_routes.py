@@ -81,6 +81,27 @@ def test_approve_imports_and_shows_the_placement(
     assert page(logged_in_client.get(f"/plans/{created}")).has("plan-heading")
 
 
+def test_auto_imported_suggestion_shows_a_label_and_no_forms(
+    logged_in_client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+) -> None:
+    logged_in_client.post("/settings/sites", data={"domain": "bbcgoodfood.com", "rule": "allow"})
+    _propose_auto(logged_in_client, fake_mealie, fake_finder)
+
+
+def _propose_auto(client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder) -> None:
+    fake_mealie.add_recipe("Chicken stir-fry", ["chicken", "rice", "peppers"])
+    add_page(fake_mealie, URL, "Chicken rice bowl", ["chicken", "rice"], servings=2)
+    fake_finder.urls = [URL]
+    link_provider(client)
+    doc = page(post_plan(client, start="2026-12-01", days=2))
+    (row,) = suggestions(doc)
+    number = suggestion_id(row)
+    assert row.get("data-status") == "auto_imported"
+    assert doc.text("suggestion-state").startswith("Auto-imported")
+    assert not doc.has(f"approve-{number}")
+    assert not doc.has(f"deny-{number}")
+
+
 def test_second_approve_makes_no_request(
     logged_in_client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
 ) -> None:

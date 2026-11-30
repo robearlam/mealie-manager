@@ -75,7 +75,7 @@
           <button type="submit">Deny</button>
         </form>
         {% else %}
-        <small data-testid="suggestion-state">{{ "Approved" if item.status == "approved" else "Denied" }}</small>
+        <small data-testid="suggestion-state">{% if item.status == "approved" %}Approved{% elif item.status == "auto_imported" %}Auto-imported (site is on your allow list){% else %}Denied{% endif %}</small>
         {% endif %}
       </li>
       {% endfor %}

@@ -41,6 +41,13 @@ docker run -d -p 8000:8000 -v manager-data:/data \
 curl http://localhost:8000/healthz
 ```
 
+## Allow-listed sites
+
+A recipe suggested from a site on your allow list is imported into Mealie while the plan is being
+generated, before you save the plan, and is placed in its slot when the no-repeat rule allows. If
+you abandon or regenerate the plan, those imported recipes stay in Mealie; they are not rolled
+back.
+
 ## Backup
 
 All state is in the `/data` volume (`manager-data` in compose). Back that up together with the

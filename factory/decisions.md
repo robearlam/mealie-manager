@@ -1,5 +1,13 @@
 # Decisions
 
+## T019 Plan (RUN-2026-12-01-T019-PLAN)
+
+- T019 (RUN-2026-12-01-T019-PLAN): Approve and auto-import share one `_import_and_apply` path; auto-import stores the row `pending`, imports, then sets `auto_imported` — reuses `_apply` and the row fields unchanged.
+- T019 (RUN-2026-12-01-T019-PLAN): A failed allow-listed import deletes the suggestion row, logs a warning and continues with the next URL — the task says drop with a logged reason, not queue.
+- T019 (RUN-2026-12-01-T019-PLAN): `test_f09_imported_recipe_has_its_fetched_source_url` is enabled here and AT-012 set `enabled = true` — T018 deferred that test to this task.
+- T019 (RUN-2026-12-01-T019-PLAN): An auto-imported recipe that cannot be placed keeps status `auto_imported`; its message goes into the discovery status — avoids a new status value or migration.
+- T019 (RUN-2026-12-01-T019-PLAN): Label text "Auto-imported (site is on your allow list)" — PRD gives no wording; `data-testid="suggestion-state"` reused.
+
 ## T018 Plan (RUN-2026-11-30-T018-PLAN)
 
 - T018 (RUN-2026-11-30-T018-PLAN): AT-013 test one (`test_f09_imported_recipe_has_its_fetched_source_url`) keeps its skip marker; AT-013 stays `enabled = false` until T019; the other two F09 tests and all four F07 tests are enabled — test one needs allow-list auto-import, which is T019's scope.

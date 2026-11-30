@@ -2,8 +2,6 @@
 
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import (
     add_page,
     link_provider,
@@ -19,7 +17,6 @@ def _setup(client: Any, fake_mealie: Any, fake_finder: Any) -> None:
     link_provider(client)
 
 
-@pytest.mark.skip(reason="pending: F09 never invent recipes (web)")
 def test_f09_imported_recipe_has_its_fetched_source_url(logged_in_client, fake_mealie, fake_finder):
     """PRD F09: every imported recipe has an `orgURL` (its source URL) that the app fetched
     successfully."""
