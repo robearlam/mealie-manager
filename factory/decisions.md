@@ -164,3 +164,24 @@
 - T009 (RUN-2026-11-30-T009-QA): Re-saving a `saved` or `partial` plan re-writes every writable slot, including slots already saved, so a retry after a partial failure duplicates Mealie entries. The plan and criterion 7 specify this (a second save warns and makes a second list), and the PRD is silent, so it is a spec question and not a defect. A candidate follow-up is to retry only failed slots; this needs a product decision.
 - T009 (RUN-2026-11-30-T009-QA): `save-status` and `save-warning` still need adding to the design standard's `data-testid` vocabulary. The file is protected from the Build agent, so a human or the follow-up task must add them. Non-blocking because no test reads the standard.
 - T009 (RUN-2026-11-30-T009-QA): The add-recipe-to-list path `.../lists/{id}/recipe/{recipe_id}` remains unverified against the pinned Mealie. Run the contract tests with `MEALIE_TEST_URL` and reconcile ADR-005 and the client together.
+
+## T008 Plan (RUN-2026-11-30-T008-PLAN)
+
+- T008 (RUN-2026-11-30-T008-PLAN): Options and swap use the cached library; regenerate refreshes it like create — swaps stay fast and offline-tolerant, regeneration sees current recipes.
+- T008 (RUN-2026-11-30-T008-PLAN): The swap rule is symmetric (later cooks within N days also block) and reuses `is_allowed` — one rule `x - c >= N` for history, in-plan and swaps.
+- T008 (RUN-2026-11-30-T008-PLAN): The slot's current recipe is excluded from options and posting it is a 422 — the task says swap to "another" recipe.
+- T008 (RUN-2026-11-30-T008-PLAN): Any slot kind can be swapped or cleared; swapping a leftover slot makes it a normal cooked slot — the user may want a different meal there.
+- T008 (RUN-2026-11-30-T008-PLAN): Only the edited slot may claim a leftover target, and only when it is `empty` — implements ADR-006's forward pass without undoing a user's clear.
+- T008 (RUN-2026-11-30-T008-PLAN): Edits keep plan `status` and reset changed slots to `pending` with the error cleared; regenerate resets every slot — T009's persisted status drives the already-saved warning and a changed slot has no valid save result.
+- T008 (RUN-2026-11-30-T008-PLAN): Disallowed swap is 422 with `That recipe can't be used in this slot`; Mealie failures are 200 with the message; non-HTMX POSTs return 200 full page — matches T003/T004/T009 conventions.
+- T008 (RUN-2026-11-30-T008-PLAN): Regenerate takes an optional hidden `seed` for deterministic tests, otherwise a new seed always differs from the old — keeps "regenerating changes the seed" true.
+- T008 (RUN-2026-11-30-T008-PLAN): `swap`, `clear` and `options` live in a new `PlanEditService`; `regenerate` stays in `PlanService` — it shares generation code with `create`.
+- T008 (RUN-2026-11-30-T008-PLAN): New testids `swap-<date>-<meal>`, `clear-<date>-<meal>`, `slot-options`, `option-<recipe_id>`, `regenerate`, `edit-status` — the design standard is protected, so a human adds them to its vocabulary.
+
+## T008 QA (RUN-2026-11-30-T008-QA)
+
+- T008 (RUN-2026-11-30-T008-QA): A rejected swap returning 422 is not a defect. `base.html`'s htmx config swaps 422 responses, so `edit-status` shows, and the design standard says validation failures are 422 re-renders.
+- T008 (RUN-2026-11-30-T008-QA): An invalid `seed` on regenerate is silently ignored, as criterion 5 and `PlanForm._parse_seed` specify. It is a test hook, so no message is needed. Not a defect.
+- T008 (RUN-2026-11-30-T008-QA): Editing or regenerating a `saved` or `partial` plan keeps its status and resets changed slots to `pending`, as criterion 6 specifies. A re-save then writes a second Mealie entry for each saved slot. This is the T009 re-save spec question and needs a product decision (for example update or skip already-saved slots). Not a defect.
+- T008 (RUN-2026-11-30-T008-QA): Options and swap read Mealie history, so a Mealie outage gives a 200 with its `user_message` and no change (criterion 8). Clear needs no history and works offline. The plan's "offline-tolerant" means no saved connection plus a cached library, not a Mealie outage.
+- T008 (RUN-2026-11-30-T008-QA): The six T008 testids still need adding to the design standard's vocabulary. The file is protected from Build, so a human or a follow-up task must add them. Non-blocking.
