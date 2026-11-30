@@ -34,8 +34,10 @@ def test_recipe_count_matches_the_library(
 
 
 def test_bad_key_is_an_auth_error(mealie_url: str) -> None:
-    with MealieClient(mealie_url, "not-a-real-token") as client, pytest.raises(MealieAuthError):
-        client.about()
+    with MealieClient(mealie_url, "not-a-real-token") as client:
+        client.about()  # public in real Mealie: answers even with a bad key
+        with pytest.raises(MealieAuthError):
+            client.recipe_count()
 
 
 def test_unroutable_url_is_unreachable() -> None:

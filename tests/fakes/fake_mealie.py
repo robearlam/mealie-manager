@@ -174,7 +174,9 @@ class FakeMealie:
         self.requests.append(request)
         if request.method != "GET" and not request.url.path.endswith("test-scrape-url"):
             self.writes.append(request)
-        if request.headers.get("Authorization") != f"Bearer {self.api_key}":
+        public = request.method == "GET" and request.url.path == "/api/app/about"
+        if not public and request.headers.get("Authorization") != f"Bearer {self.api_key}":
+            # Like real Mealie, /api/app/about answers without a valid token.
             return httpx.Response(401, json={"detail": "Unauthorized"})
         handler = self._routes.get((request.method, request.url.path))
         if handler is None and request.method == "GET":
@@ -269,7 +271,7 @@ class FakeMealie:
                 "slug": r.slug,
                 "name": r.name,
                 "dateUpdated": r.date_updated,
-                "recipeServings": r.servings if r.servings is not None else 0,
+                "recipeServings": float(r.servings) if r.servings is not None else 0.0,
                 "orgURL": r.org_url or "",
             }
             for r in self.recipes[start : start + per_page]
@@ -323,7 +325,7 @@ class FakeMealie:
             "slug": recipe.slug,
             "name": recipe.name,
             "dateUpdated": recipe.date_updated,
-            "recipeServings": recipe.servings if recipe.servings is not None else 0,
+            "recipeServings": float(recipe.servings) if recipe.servings is not None else 0.0,
             "orgURL": recipe.org_url or "",
             "recipeIngredient": [
                 {

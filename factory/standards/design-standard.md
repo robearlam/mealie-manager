@@ -33,6 +33,10 @@ container's `uvicorn` command.
 `data-status`, `data-placement`), `suggestion-title`, `suggestion-site`,
 `suggestion-ingredients`, `save-result-<YYYY-MM-DD>-<meal>`, `site-rule-<domain>` (with
 `data-rule`), `login-error`.
+Plan editing and saving (added by a human after M1; already used by T008 and T009):
+`swap-<YYYY-MM-DD>-<meal>`, `clear-<YYYY-MM-DD>-<meal>`, `slot-options` (the swap candidate
+list), `option-<recipe-id>` (one candidate), `regenerate`, `edit-status`, `save-status`,
+`save-warning`.
 
 ## HTTP routes
 
