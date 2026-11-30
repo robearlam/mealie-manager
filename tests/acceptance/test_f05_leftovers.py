@@ -2,8 +2,6 @@
 
 from datetime import timedelta
 
-import pytest
-
 from tests.acceptance.helpers import kind, page, post_plan, recipe_id, slot, slots
 
 MONDAY = "2026-11-30"
@@ -11,7 +9,6 @@ TUESDAY = "2026-12-01"
 WEDNESDAY = "2026-12-02"
 
 
-@pytest.mark.skip(reason="pending: F05 leftovers")
 def test_f05_next_day_lunch_takes_monday_dinner_leftovers(logged_in_client, fake_mealie):
     """PRD F05: people=2, leftovers=next_day_lunch, meals=[lunch, dinner], Monday dinner
     servings=4 → Tuesday lunch is "Leftovers: <Monday dinner>"."""
@@ -36,7 +33,6 @@ def test_f05_next_day_lunch_takes_monday_dinner_leftovers(logged_in_client, fake
     assert any("Monday stew" in element.text and kind(element) == "recipe" for element in monday)
 
 
-@pytest.mark.skip(reason="pending: F05 leftovers")
 def test_f05_same_meal_next_day_then_a_new_recipe(logged_in_client, fake_mealie):
     """PRD F05: people=2, leftovers=same_meal, meals=[dinner], Monday dinner servings=4 →
     Tuesday dinner is leftovers, and Wednesday dinner is a new recipe."""
@@ -64,7 +60,6 @@ def test_f05_same_meal_next_day_then_a_new_recipe(logged_in_client, fake_mealie)
         assert recipe_id(found[(after, "dinner")]) != stew.id
 
 
-@pytest.mark.skip(reason="pending: F05 leftovers")
 def test_f05_surplus_portions_are_dropped(logged_in_client, fake_mealie):
     """PRD F05: people=2, leftovers=same_meal, Monday dinner servings=6 → Tuesday dinner is
     leftovers. The other 2 portions are dropped (not used on Wednesday)."""
@@ -85,7 +80,6 @@ def test_f05_surplus_portions_are_dropped(logged_in_client, fake_mealie):
     assert sum(1 for element in cooked if recipe_id(element) == stew.id) == 1
 
 
-@pytest.mark.skip(reason="pending: F05 leftovers")
 def test_f05_no_leftovers_gives_every_slot_its_own_recipe(logged_in_client, fake_mealie):
     """PRD F05: leftovers=none → every slot gets its own recipe."""
     for name in ("Monday stew", "Big stew", "Tomato soup"):
@@ -98,7 +92,6 @@ def test_f05_no_leftovers_gives_every_slot_its_own_recipe(logged_in_client, fake
     assert len({recipe_id(element) for element in found.values()}) == 3
 
 
-@pytest.mark.skip(reason="pending: F05 leftovers")
 def test_f05_recipe_serving_fewer_than_people_has_no_leftovers(logged_in_client, fake_mealie):
     """PRD F05: people=4, recipe servings=2 → no leftovers; the plan shows the recipe with a
     "serves 2, cooking for 4" note."""
@@ -111,7 +104,6 @@ def test_f05_recipe_serving_fewer_than_people_has_no_leftovers(logged_in_client,
     assert any("serves 2, cooking for 4" in element.text for element in doc.all("slot-note"))
 
 
-@pytest.mark.skip(reason="pending: F05 leftovers")
 def test_f05_recipe_without_servings_leaves_no_leftovers(logged_in_client, fake_mealie):
     """PRD F05: a recipe with no servings value in Mealie is treated as serving exactly the
     number of people, so it leaves no leftovers."""

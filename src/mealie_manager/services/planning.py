@@ -10,8 +10,8 @@ from mealie_manager.clients.mealie import MealieClient
 from mealie_manager.clock import Clock
 from mealie_manager.db.repositories import PlanRepository, SettingsRepository
 from mealie_manager.domain.ingredients import staple_set
-from mealie_manager.domain.models import MEAL_ORDER, PlanRequest
-from mealie_manager.domain.planner import plan_meals
+from mealie_manager.domain.models import MEAL_ORDER, PlanRequest, SlotKind
+from mealie_manager.domain.planner import plan_meals, serving_note
 from mealie_manager.domain.slots import build_slots
 from mealie_manager.domain.variety import history_window, last_cooks
 from mealie_manager.services.library import LibraryService
@@ -24,6 +24,7 @@ class SlotView:
     kind: str
     recipe_id: str | None
     recipe_name: str | None
+    note: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,6 +95,8 @@ class PlanService:
             seed,
             no_repeat_days=no_repeat_days,
             last_cooked=last_cooked,
+            people=request.people,
+            leftovers=request.leftovers,
         )
         plan_id = self._plans.add(
             created_at=self._clock.now(),
@@ -108,13 +111,29 @@ class PlanService:
         self._session.commit()
         return plan_id
 
+    @staticmethod
+    def _note(
+        kind: str, recipe_id: str | None, servings: dict[str, int | None], people: int
+    ) -> str | None:
+        if kind != SlotKind.RECIPE.value or recipe_id is None or recipe_id not in servings:
+            return None
+        return serving_note(servings[recipe_id], people)
+
     def get(self, plan_id: int) -> PlanView | None:
         """The plan and its slots, or None when it does not exist."""
         plan = self._plans.get(plan_id)
         if plan is None:
             return None
+        servings = {recipe.id: recipe.servings for recipe in self._library.cached()}
         slots = tuple(
-            SlotView(row.date, row.meal, row.kind, row.mealie_recipe_id, row.recipe_name)
+            SlotView(
+                row.date,
+                row.meal,
+                row.kind,
+                row.mealie_recipe_id,
+                row.recipe_name,
+                self._note(row.kind, row.mealie_recipe_id, servings, plan.people),
+            )
             for row in self._plans.slots(plan_id)
         )
         return PlanView(

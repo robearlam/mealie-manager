@@ -31,7 +31,7 @@ title = "F05 Leftovers: next-day-lunch, same-meal, dropped surplus, none, servin
 task = "T007"
 path = "tests/acceptance/test_f05_leftovers.py"
 milestone = "M1"
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-005"
