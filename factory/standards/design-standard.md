@@ -16,7 +16,16 @@ container's `uvicorn` command.
   plan, with the suggestion review queue as a section), `settings` (Mealie, AI providers,
   planning, sites, denied URLs). Every page extends `base.html` (nav: Plan, Settings, Log out).
 - Mobile first: one column below 640 px, semantic HTML (`<form>`, `<fieldset>`, `<label for>`,
-  `<table>` for the plan grid on desktop, stacked cards on mobile). No CSS framework.
+  `<table>` for the plan grid on desktop, stacked cards on mobile).
+- **Styling:** Pico.css classless v2.0.6 (ADR-001), linked in `base.html` before `app.css`.
+  Write plain semantic HTML and let Pico style it; don't add Pico classes. Page chrome is
+  `body > header > nav` (brand on the left, links on the right) and `body > main`. Group a
+  settings section in `<section>` with an `<h2>`; use `<article>` for a card such as a suggestion.
+  Buttons are full width by default. Use `class="secondary"` only on the nav's Log out button,
+  which `app.css` restyles as a link. In `app.css`, use Pico's `--pico-*` variables for colours,
+  never fixed hex values, so light and dark mode both work; app colours are
+  `--pico-del-color` (errors and failures), `--pico-ins-color` (saved), and the `--pico-mark-*`
+  variables (warnings).
 - Forms post normally and are enhanced with HTMX (`hx-post`, `hx-target="#<section-id>"`,
   `hx-swap="outerHTML"`). Each settings section is its own form and partial so it saves alone.
 - Dependent controls are rendered disabled server-side and re-rendered on change via
