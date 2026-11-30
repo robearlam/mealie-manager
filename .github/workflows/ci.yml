@@ -18,6 +18,8 @@ jobs:
           ALLOW_SIGNUP: "false"
         ports:
           - 9000:9000
+        # Lets Mealie reach the contract tests' fixture page server on the runner.
+        options: --add-host=host.docker.internal:host-gateway
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -39,6 +41,9 @@ jobs:
         env:
           MEALIE_TEST_URL: http://localhost:9000
           MEALIE_TEST_REQUIRED: "1"
+          # The fixture page server the scrape contract tests start (T015). Mealie
+          # v2.8.0 refuses to scrape private addresses, so these tests assert that refusal.
+          MEALIE_TEST_FIXTURE_BASE_URL: http://host.docker.internal:8765
 
   docker:
     name: docker
