@@ -56,6 +56,24 @@ def test_ci_pins_the_same_mealie_image_and_requires_contract_tests() -> None:
     assert 'MEALIE_TEST_REQUIRED: "1"' in validate_job
 
 
+def test_dockerfile_pins_the_uv_image() -> None:
+    dockerfile = _read("Dockerfile")
+
+    tags = re.findall(r"^COPY --from=ghcr\.io/astral-sh/uv:(\S+) ", dockerfile, re.MULTILINE)
+
+    assert len(tags) == 1, "Dockerfile must copy uv from ghcr.io/astral-sh/uv exactly once"
+    assert re.fullmatch(r"\d+\.\d+\.\d+", tags[0]), "uv tag must be an explicit x.y.z, not latest"
+
+
+def test_env_example_has_a_placeholder_key_and_no_real_secret() -> None:
+    example = _read(".env.example")
+
+    match = re.search(r"^MEALIE_MANAGER_SECRET_KEY=(.*)$", example, re.MULTILINE)
+    assert match is not None
+    assert 0 < len(match.group(1).strip()) < 32, "placeholder must be too short to use unchanged"
+    assert re.search(r"^# MEALIE_MANAGER_DATA_DIR=", example, re.MULTILINE)
+
+
 def test_readme_documents_bind_mount_ownership() -> None:
     readme = _read("README.md")
 
