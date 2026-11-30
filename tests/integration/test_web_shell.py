@@ -40,3 +40,16 @@ def test_htmx_is_served(client: TestClient) -> None:
 
 def test_app_css_is_served(client: TestClient) -> None:
     assert client.get("/static/app.css").status_code == 200
+
+
+def test_pico_is_vendored_served_and_linked_before_app_css(
+    app: FastAPI, client: TestClient
+) -> None:
+    """ADR-001 (amended): Pico.css classless v2.0.6 is the styling layer, vendored, no CDN."""
+    response = client.get("/static/pico.classless.min.css")
+    assert response.status_code == 200
+    assert "Pico CSS" in response.text[:200]
+    assert "v2.0.6" in response.text[:200]
+    html = app.state.templates.get_template("base.html").render()
+    assert html.index("/static/pico.classless.min.css") < html.index("/static/app.css")
+    assert "https://" not in "".join(line for line in html.splitlines() if "stylesheet" in line)
