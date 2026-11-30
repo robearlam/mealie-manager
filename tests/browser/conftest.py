@@ -17,6 +17,24 @@ def tid(name: str) -> str:
     return f'[data-testid="{name}"]'
 
 
+def commit_plan_field(page: Page, selector: str, value: str) -> None:
+    """Fill a plan-form field and wait until the HTMX re-render of the form has landed."""
+    # The outerHTML swap replaces the form node, so the marker vanishing proves the swap is done.
+    # Set it first: the change event may fire on fill (date inputs) or on blur (number inputs).
+    page.evaluate("document.querySelector('#plan-form').setAttribute('data-stale', '1')")
+    field = page.locator(selector)
+    if field.get_attribute("type") == "date":
+        field.fill(value)
+    else:
+        # Real typing, then Tab: a programmatic fill does not fire `change` on a number input.
+        field.click()
+        page.keyboard.press("ControlOrMeta+A")
+        page.keyboard.type(value)
+        page.keyboard.press("Tab")
+    expect(page.locator("#plan-form[data-stale]")).to_have_count(0)
+    expect(page.locator(selector)).to_have_value(value)
+
+
 def setup_and_login(page: Page, live_server: LiveServer) -> None:
     """First-run setup through the UI; leaves the browser logged in on the plan form."""
     page.goto(live_server.url + "/")

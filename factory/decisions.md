@@ -12,6 +12,16 @@
 - T021 (RUN-2026-12-01-T021-PLAN): The browser test leaves the plan form at its defaults — each field change re-renders the form over HTMX and waiting on it needs `networkidle`, which the task forbids.
 - T021 (RUN-2026-12-01-T021-PLAN): Template changes are made only if the browser run exposes a defect, each with an integration test; none is expected.
 
+## T022 Plan (RUN-2026-12-01-T022-PLAN)
+
+- T022 (RUN-2026-12-01-T022-PLAN): The human CI edit and the contract run (PR #11) are already in the tree (`ci.yml` has the mealie service, wait step, `MEALIE_TEST_REQUIRED`, docker job; ADR-005 and `FakeMealie` paths agree), so there is no blocker and no further client or fake change is planned.
+- T022 (RUN-2026-12-01-T022-PLAN): `test_ci_pins_...` lives in `tests/unit/test_packaging.py` and reads `ci.yml` and `docker-compose.yml` with regexes — no PyYAML dependency, as with the other packaging tests.
+- T022 (RUN-2026-12-01-T022-PLAN): The uv image is pinned to the exact version of the uv in use when Build runs (`uv --version`), as `ghcr.io/astral-sh/uv:<x.y.z>`; a test rejects `latest` and an unversioned tag.
+- T022 (RUN-2026-12-01-T022-PLAN): The `networkidle` wait is replaced by marking `#plan-form` with a `data-stale` attribute before the field commits, then expecting that element to have no marker — htmx's outerHTML swap replaces the node, so the marker disappearing is an element-level signal of the swap.
+- T022 (RUN-2026-12-01-T022-PLAN): A unit test greps `tests/browser/` for `networkidle` so it cannot return.
+- T022 (RUN-2026-12-01-T022-PLAN): T015's unverified real-Mealie success shapes (scrape servings, slug, 400, 409) are not testable here, because v2.8.0 refuses every address the fixture server could have; ADR-005 already records the refusal. They are left as a documented limit, not new work.
+- T022 (RUN-2026-12-01-T022-PLAN): README bind-mount note says to `chown 10001:10001` the host directory (the image's `app` uid); `.env.example` holds a placeholder key that the app's 32-character rule would reject, so it cannot be used by accident.
+
 ## T018 Plan (RUN-2026-11-30-T018-PLAN)
 
 - T018 (RUN-2026-11-30-T018-PLAN): AT-013 test one (`test_f09_imported_recipe_has_its_fetched_source_url`) keeps its skip marker; AT-013 stays `enabled = false` until T019; the other two F09 tests and all four F07 tests are enabled — test one needs allow-list auto-import, which is T019's scope.

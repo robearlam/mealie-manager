@@ -22,8 +22,12 @@ Everything else (Mealie URL, API keys, planning settings) is set in the app and 
 
 ## Running with Docker Compose
 
+Copy `.env.example` to `.env`, then set `MEALIE_MANAGER_SECRET_KEY` in it to a random string of
+32+ characters (`python -c "import secrets; print(secrets.token_urlsafe(48))"`). `.env` is
+git-ignored.
+
 ```
-python -c "import secrets; print('MEALIE_MANAGER_SECRET_KEY=' + secrets.token_urlsafe(48))" > .env
+cp .env.example .env
 docker compose up -d --build
 ```
 
@@ -39,6 +43,19 @@ docker run -d -p 8000:8000 -v manager-data:/data \
   -e MEALIE_MANAGER_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" \
   mealie-manager
 curl http://localhost:8000/healthz
+```
+
+### Bind mounts
+
+The container runs as uid 10001, so a host directory mounted at `/data` must be writable by that
+user. A named volume needs nothing.
+
+```
+mkdir -p ./manager-data
+sudo chown 10001:10001 ./manager-data
+docker run -d -p 8000:8000 -v "$PWD/manager-data:/data" \
+  -e MEALIE_MANAGER_SECRET_KEY="<your key>" \
+  mealie-manager
 ```
 
 ## Allow-listed sites
