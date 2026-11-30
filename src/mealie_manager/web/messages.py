@@ -33,6 +33,11 @@ SUGGESTION_COUNT_RANGE = "Must be between 0 and 10"
 PLANNING_SAVED = "Planning settings saved"
 NO_RECIPE_SLOT = "No recipe — find more or leave empty"
 
+# Site lists (F08). The PRD names no wording.
+INVALID_DOMAIN = "Enter a domain such as bbcgoodfood.com"
+INVALID_SITE_RULE = "Choose Always allow or Always deny"
+SITE_SAVED = "Site list updated"
+
 # Planner cut-off (F04). The PRD names no wording.
 PLAN_APPROXIMATE = "Approximate plan: the search was cut short"
 

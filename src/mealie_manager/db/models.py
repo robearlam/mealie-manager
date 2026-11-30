@@ -105,6 +105,15 @@ class DeniedUrl(Base):
     denied_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class SiteRule(Base):
+    """An always-allow or always-deny entry; the domain is stored normalised."""
+
+    __tablename__ = "site_rules"
+
+    domain: Mapped[str] = mapped_column(String, primary_key=True)
+    rule: Mapped[str] = mapped_column(String, nullable=False)
+
+
 class RecipeCache(Base):
     __tablename__ = "recipe_cache"
 

@@ -61,6 +61,11 @@ class SuggestionStatus(StrEnum):
     AUTO_IMPORTED = "auto_imported"
 
 
+class SiteRuleKind(StrEnum):
+    ALLOW = "allow"
+    DENY = "deny"
+
+
 class Placement(StrEnum):
     FILL = "fill"
     SWAP = "swap"
