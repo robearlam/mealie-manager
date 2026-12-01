@@ -347,14 +347,15 @@ def test_changed_staples_change_the_plan(
 ) -> None:
     fake_mealie.add_recipe("Plain", ["rice", "leek"])
     fake_mealie.add_recipe("Plus", ["rice", "leek", "kale"])
-    fake_mealie.add_recipe("Odd", ["w1", "w2"])
-    assert _planned_names(post_plan(logged_in_client, days=2, seed=1)) == {"Plain", "Plus"}
+    fake_mealie.add_recipe("Odd1", ["w1", "w2", "w3"])
+    fake_mealie.add_recipe("Odd2", ["w1", "w2", "w3"])
+    assert _planned_names(post_plan(logged_in_client, days=2, seed=1)) == {"Odd1", "Odd2"}
     with app.state.session_factory() as session:
         row = session.get(AppSettings, 1)
         assert row is not None
-        row.staples = ["w1", "W2 "]
+        row.staples = ["w1", "W2 ", "w3"]
         session.commit()
-    assert _planned_names(post_plan(logged_in_client, days=2, seed=1)) == {"Plain", "Odd"}
+    assert _planned_names(post_plan(logged_in_client, days=2, seed=1)) == {"Plain", "Plus"}
 
 
 def _set_window(app: FastAPI, days: int) -> None:
@@ -430,14 +431,15 @@ def test_changed_staples_through_the_settings_route_change_the_plan(
 ) -> None:
     fake_mealie.add_recipe("Plain", ["rice", "leek"])
     fake_mealie.add_recipe("Plus", ["rice", "leek", "kale"])
-    fake_mealie.add_recipe("Odd", ["w1", "w2"])
-    assert _planned_names(post_plan(logged_in_client, days=2, seed=1)) == {"Plain", "Plus"}
+    fake_mealie.add_recipe("Odd1", ["w1", "w2", "w3"])
+    fake_mealie.add_recipe("Odd2", ["w1", "w2", "w3"])
+    assert _planned_names(post_plan(logged_in_client, days=2, seed=1)) == {"Odd1", "Odd2"}
     saved = logged_in_client.post(
         "/settings/planning",
-        data={"no_repeat_days": "14", "suggestion_count": "3", "staples": "W1\n w2 \nw1"},
+        data={"no_repeat_days": "14", "suggestion_count": "3", "staples": "W1\n w2 \nw1\nw3"},
     )
     assert saved.status_code == 200
-    assert _planned_names(post_plan(logged_in_client, days=2, seed=1)) == {"Plain", "Odd"}
+    assert _planned_names(post_plan(logged_in_client, days=2, seed=1)) == {"Plain", "Plus"}
 
 
 def test_plan_page_heading_names_range_and_people(logged_in_client: TestClient) -> None:

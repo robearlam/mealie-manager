@@ -1,4 +1,4 @@
-"""Fill plan slots with as few distinct ingredients as possible (F04). Pure."""
+"""Fill plan slots with the most weighted ingredient reuse (F04, C5). Pure."""
 
 import random
 import time
@@ -6,8 +6,9 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from mealie_manager.domain.ingredients import staple_set
+from mealie_manager.domain.ingredients import IngredientLabel, resolve, staple_set
 from mealie_manager.domain.models import LeftoverMode, Meal, Recipe, SlotKind
+from mealie_manager.domain.reuse import name_weights
 from mealie_manager.domain.slots import Slot, leftover_target
 from mealie_manager.domain.variety import is_allowed
 
@@ -50,9 +51,21 @@ def _target_indices(slots: Sequence[Slot], leftovers: LeftoverMode) -> list[int]
 class PlanOutcome:
     slots: tuple[PlannedSlot, ...]  # same order as the input slots
     empties: int
-    distinct: int
+    reuse: int  # weighted reuse over the cooked recipes
     exhaustive: bool  # False when a budget stopped the search
     nodes: int
+
+
+@dataclass(frozen=True, slots=True)
+class _Library:
+    """Per recipe (in planner order): resolved name ids, their total weight, last cook, fits."""
+
+    names: list[tuple[int, ...]]
+    totals: list[int]
+    weight: list[int]  # per name id
+    last_cook: list[date | None]
+    has_leftover: list[bool]
+    fits: list[frozenset[Meal]]
 
 
 class _Search:
@@ -60,29 +73,23 @@ class _Search:
 
     def __init__(
         self,
-        keys: list[frozenset[int]],
+        library: _Library,
         slot_dates: list[date],
-        last_cook: list[date | None],
+        slot_meals: list[Meal],
+        target_of: list[int],
         no_repeat_days: int,
         rng: random.Random,
         monotonic: Callable[[], float],
         max_nodes: int,
         max_seconds: float,
-        target_of: list[int],
-        has_leftover: list[bool],
-        slot_meals: list[Meal],
-        fits: list[frozenset[Meal]],
     ) -> None:
+        self.lib = library
         self.slot_meals = slot_meals
-        self.fits = fits
         self.target_of = target_of
-        self.has_leftover = has_leftover
         self.source = [-1] * len(slot_dates)
         self.best_source: list[int] = []
-        self.keys = keys
         self.slot_dates = slot_dates
         self.slot_count = len(slot_dates)
-        self.last_cook = last_cook
         self.no_repeat_days = no_repeat_days
         self.rng = rng
         self.monotonic = monotonic
@@ -91,62 +98,81 @@ class _Search:
         self.started = monotonic()
         self.nodes = 0
         self.stopped = False
-        self.counts: dict[int, int] = {}
+        self.counts = [0] * len(library.weight)
+        self.reuse = 0
         self.current = [-1] * self.slot_count
-        self.best: tuple[int, int] | None = None
+        self.best: tuple[int, int] | None = None  # (empties, reuse)
         self.best_assignment: list[int] = []
+        best_total: dict[Meal, int] = {
+            meal: max(
+                (t for t, fit in zip(library.totals, library.fits, strict=True) if meal in fit),
+                default=0,
+            )
+            for meal in set(slot_meals)
+        }
+        self.slot_bound = [best_total[meal] for meal in slot_meals]
+        self.suffix = [0] * (self.slot_count + 1)
+        for d in range(self.slot_count - 1, -1, -1):
+            self.suffix[d] = self.suffix[d + 1] + self.slot_bound[d]
+        self.claimed_bound = 0  # bound of the leftover slots ahead that a cook has claimed
 
     def _over_budget(self) -> bool:
         if self.best is None:  # the first dive is always completed
             return False
         return self.nodes >= self.max_nodes or self.monotonic() - self.started >= self.max_seconds
 
-    def _not_better(self, empties: int, distinct: int) -> bool:
-        return self.best is not None and (empties, distinct) >= self.best
+    def _not_better(self, empties: int, reuse_bound: int) -> bool:
+        """True when nothing with ``empties`` and at most ``reuse_bound`` can beat the best."""
+        if self.best is None:
+            return False
+        best_empties, best_reuse = self.best
+        return empties > best_empties or (empties == best_empties and reuse_bound <= best_reuse)
 
-    def _new_keys(self, index: int) -> int:
+    def _gain(self, index: int) -> int:
         counts = self.counts
-        return sum(1 for key in self.keys[index] if key not in counts)
+        weight = self.lib.weight
+        return sum(weight[n] for n in self.lib.names[index] if counts[n] >= 1)
 
-    def _add(self, index: int) -> None:
-        for key in self.keys[index]:
-            self.counts[key] = self.counts.get(key, 0) + 1
-
-    def _remove(self, index: int) -> None:
-        for key in self.keys[index]:
-            if self.counts[key] == 1:
-                del self.counts[key]
-            else:
-                self.counts[key] -= 1
+    def _upper(self, depth: int) -> int:
+        """Most reuse the slots from ``depth`` on can still add."""
+        return self.suffix[depth] - self.claimed_bound
 
     def run(self, depth: int, empties: int) -> None:
-        distinct = len(self.counts)
         if depth == self.slot_count:
-            if self.best is None or (empties, distinct) < self.best:
-                self.best = (empties, distinct)
+            if (
+                self.best is None
+                or empties < self.best[0]
+                or (empties == self.best[0] and self.reuse > self.best[1])
+            ):
+                self.best = (empties, self.reuse)
                 self.best_assignment = list(self.current)
                 self.best_source = list(self.source)
             return
-        if self.source[depth] >= 0:  # leftovers: costs nothing and is not a cook
+        if self.source[depth] >= 0:  # leftovers: add nothing and are not a cook
             self.current[depth] = LEFTOVER_MARK
+            self.claimed_bound -= self.slot_bound[depth]
             self.run(depth + 1, empties)
+            self.claimed_bound += self.slot_bound[depth]
             return
         day = self.slot_dates[depth]
         n = self.no_repeat_days
         meal = self.slot_meals[depth]
+        lib = self.lib
         free = [
             i
-            for i in range(len(self.keys))
-            if meal in self.fits[i] and is_allowed(self.last_cook[i], day, n)
+            for i in range(len(lib.names))
+            if meal in lib.fits[i] and is_allowed(lib.last_cook[i], day, n)
         ]
         if not free:
             self._step(depth, empties + 1, -1)
             return
         self.rng.shuffle(free)
-        free.sort(key=self._new_keys)
+        gains = {i: self._gain(i) for i in free}
+        free.sort(key=gains.__getitem__, reverse=True)
+        ahead = self._upper(depth + 1)
         for index in free:
-            if self._not_better(empties, distinct + self._new_keys(index)):
-                break  # sorted by added keys, so the rest cannot be better either
+            if self._not_better(empties, self.reuse + gains[index] + ahead):
+                break  # sorted by gain, so the rest cannot be better either
             self._step(depth, empties, index)
             if self.stopped:
                 return
@@ -156,24 +182,33 @@ class _Search:
             self.stopped = True
             return
         self.nodes += 1
+        lib = self.lib
         previous: date | None = None
         claimed = -1
+        gain = 0
         if index >= 0:
-            previous = self.last_cook[index]
-            self.last_cook[index] = self.slot_dates[depth]
-            self._add(index)
+            previous = lib.last_cook[index]
+            lib.last_cook[index] = self.slot_dates[depth]
+            gain = self._gain(index)
+            self.reuse += gain
+            for name in lib.names[index]:
+                self.counts[name] += 1
             target = self.target_of[depth]
-            if self.has_leftover[index] and target >= 0 and self.source[target] < 0:
+            if lib.has_leftover[index] and target >= 0 and self.source[target] < 0:
                 self.source[target] = depth
                 claimed = target
+                self.claimed_bound += self.slot_bound[target]
         self.current[depth] = index
-        if not self._not_better(empties, len(self.counts)):
+        if not self._not_better(empties, self.reuse + self._upper(depth + 1)):
             self.run(depth + 1, empties)
         if claimed >= 0:
             self.source[claimed] = -1
+            self.claimed_bound -= self.slot_bound[claimed]
         if index >= 0:
-            self._remove(index)
-            self.last_cook[index] = previous
+            for name in lib.names[index]:
+                self.counts[name] -= 1
+            self.reuse -= gain
+            lib.last_cook[index] = previous
 
 
 def _planned(
@@ -191,6 +226,28 @@ def _planned(
     return PlannedSlot(slots[i], ordered[assignment[i]])
 
 
+def _library(
+    ordered: Sequence[Recipe],
+    staples: frozenset[str],
+    labels: Mapping[str, IngredientLabel],
+    history: Mapping[str, date],
+    people: int,
+    meal_fit: Mapping[str, frozenset[Meal]],
+) -> _Library:
+    resolved = [resolve(sorted(recipe.ingredient_keys), labels, staples) for recipe in ordered]
+    weights = name_weights(resolved)
+    ids = {name: i for i, name in enumerate(weights)}
+    every_meal = frozenset(Meal)
+    return _Library(
+        names=[tuple(ids[name] for name in recipe) for recipe in resolved],
+        totals=[sum(recipe.values()) for recipe in resolved],
+        weight=list(weights.values()),
+        last_cook=[history.get(recipe.id) for recipe in ordered],
+        has_leftover=[leftover_portions(r.servings, people) >= people for r in ordered],
+        fits=[meal_fit.get(recipe.id, every_meal) for recipe in ordered],
+    )
+
+
 def plan_meals(
     recipes: Sequence[Recipe],
     slots: Sequence[Slot],
@@ -205,8 +262,13 @@ def plan_meals(
     people: int = 1,
     leftovers: LeftoverMode = LeftoverMode.NONE,
     meal_fit: Mapping[str, frozenset[Meal]] | None = None,
+    labels: Mapping[str, IngredientLabel] | None = None,
 ) -> PlanOutcome:
-    """Fill ``slots`` minimising (empty slots, distinct ingredient keys) (F04, F05, F12, C4).
+    """Fill ``slots`` for fewest empties, then most weighted ingredient reuse (F04, F05, F12, C5).
+
+    Ingredients are compared by resolved name (``labels`` gives canonical names and perishables,
+    which weigh 2); with no labels the keys are the names. Reuse is ``reuse_score`` over the
+    cooked recipes; the seeded order breaks ties.
 
     ``meal_fit`` (recipe id -> meals it suits) limits a cooked slot to recipes that suit its
     meal; a missing id or no mapping means every meal. Leftover slots ignore it.
@@ -216,43 +278,26 @@ def plan_meals(
     A cooked recipe serving at least twice ``people`` gives its target slot leftovers.
     ``staples`` may be raw names or already normalised; both give the same outcome.
     """
-    staples = staple_set(staples)
     ordered = sorted(recipes, key=lambda recipe: recipe.id)
-    key_ids: dict[str, int] = {}
-    indexed = [
-        frozenset(
-            key_ids.setdefault(key, len(key_ids))
-            for key in sorted(recipe.ingredient_keys)
-            if key not in staples
-        )
-        for recipe in ordered
-    ]
+    library = _library(
+        ordered, staple_set(staples), labels or {}, last_cooked or {}, people, meal_fit or {}
+    )
     rng = random.Random(seed)  # noqa: S311 - seeded tie-breaking, not security
-    history = last_cooked or {}
-    last_cook = [history.get(recipe.id) for recipe in ordered]
-    slot_dates = [slot.date for slot in slots]
-    has_leftover = [leftover_portions(recipe.servings, people) >= people for recipe in ordered]
-    every_meal = frozenset(Meal)
-    fit_of = meal_fit or {}
-    fits = [fit_of.get(recipe.id, every_meal) for recipe in ordered]
     search = _Search(
-        indexed,
-        slot_dates,
-        last_cook,
+        library,
+        [slot.date for slot in slots],
+        [slot.meal for slot in slots],
+        _target_indices(slots, leftovers),
         no_repeat_days,
         rng,
         monotonic,
         max_nodes,
         max_seconds,
-        _target_indices(slots, leftovers),
-        has_leftover,
-        [slot.meal for slot in slots],
-        fits,
     )
     search.run(0, 0)
     planned = tuple(
         _planned(slots, ordered, search.best_assignment, search.best_source, i)
         for i in range(len(slots))
     )
-    empties, distinct = search.best if search.best is not None else (0, 0)
-    return PlanOutcome(planned, empties, distinct, not search.stopped, search.nodes)
+    empties, reuse = search.best if search.best is not None else (0, 0)
+    return PlanOutcome(planned, empties, reuse, not search.stopped, search.nodes)

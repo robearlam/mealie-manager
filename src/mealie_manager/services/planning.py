@@ -2,7 +2,7 @@
 
 import datetime as dt
 import secrets
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from sqlalchemy.orm import Session
@@ -15,7 +15,7 @@ from mealie_manager.db.repositories import (
     SuggestionRepository,
 )
 from mealie_manager.domain.edits import SlotState
-from mealie_manager.domain.ingredients import staple_set
+from mealie_manager.domain.ingredients import IngredientLabel, resolve, staple_set
 from mealie_manager.domain.insights import (
     PlanInsights,
     format_saving,
@@ -178,6 +178,7 @@ class PlanService:
             people=people,
             leftovers=leftovers,
             meal_fit=meal_fits(recipes, classification.meal_fit),
+            labels=classification.ingredients,
         )
 
     def regenerate(self, plan_id: int, seed: int | None = None) -> bool:
@@ -273,13 +274,19 @@ class PlanService:
             return None
         cached = self._library.cached()
         servings = {recipe.id: recipe.servings for recipe in cached}
-        recipe_keys = {recipe.id: recipe.ingredient_keys for recipe in cached}
+        staples = self._settings.get().staples
+        ignore = staple_set(staples)
+        labels = self._classification.labels().ingredients if self._classification else {}
+        # Resolved names (canonical when classified, staples dropped), the planner's own view (C5).
+        recipe_keys = {
+            recipe.id: frozenset(resolve(recipe.ingredient_keys, labels, ignore))
+            for recipe in cached
+        }
         rows = self._plans.slots(plan_id)
         states = [
             SlotState(row.date, row.meal, SlotKind(row.kind), row.mealie_recipe_id, row.recipe_name)
             for row in rows
         ]
-        staples = self._settings.get().staples
         insights = plan_insights(states, recipe_keys, staples)
         counts = dict(insights.shared_counts)
         targets = {row.id: (row.date, row.meal) for row in rows}
@@ -314,7 +321,9 @@ class PlanService:
             exhaustive=plan.exhaustive,
             classification_failed=plan.classification_failed,
             insights=insights,
-            suggestions=self._suggestion_views(plan_id, states, recipe_keys, staples, targets),
+            suggestions=self._suggestion_views(
+                plan_id, states, recipe_keys, staples, targets, labels
+            ),
         )
 
     def _suggestion_views(
@@ -324,18 +333,22 @@ class PlanService:
         recipe_keys: dict[str, frozenset[str]],
         staples: Sequence[str],
         targets: dict[int, tuple[dt.date, str]],
+        labels: Mapping[str, IngredientLabel],
     ) -> tuple[SuggestionView, ...]:
-        """Suggestion cards with the saving against the current plan (F06)."""
+        """Suggestion cards with the saving against the current plan (F06, C5).
+
+        ``recipe_keys`` and the suggestion's ingredients are compared as resolved names.
+        """
+        ignore = staple_set(staples)
         cooked = [state for state in states if state.kind is SlotKind.RECIPE]
-        plan_keys = union_keys(cooked, recipe_keys, staple_set(staples))
+        plan_keys = union_keys(cooked, recipe_keys, ignore)
         names = {state.key: state.recipe_name for state in states}
         views: list[SuggestionView] = []
         for row in self._suggestions.for_plan(plan_id):
             target = targets.get(row.target_slot_id) if row.target_slot_id is not None else None
             placement = Placement(row.placement)
-            delta = suggestion_saving(
-                states, recipe_keys, staples, row.ingredients, placement, target
-            )
+            names_in = frozenset(resolve(row.ingredients, labels, ignore))
+            delta = suggestion_saving(states, recipe_keys, staples, names_in, placement, target)
             label = f"{target[0].strftime('%a %d %b')} · {target[1]}" if target else ""
             replaced = (names.get(target) or "") if target and placement is Placement.SWAP else ""
             views.append(
@@ -350,7 +363,7 @@ class PlanService:
                     target,
                     row.servings,
                     format_saving(delta),
-                    frozenset(row.ingredients) & plan_keys,
+                    names_in & plan_keys,
                     label,
                     replaced,
                 )
