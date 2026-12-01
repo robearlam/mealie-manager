@@ -1146,6 +1146,7 @@ button.pill:disabled {
   .summary-actions,
   .confirm-actions {
     flex-direction: column;
+    flex-wrap: nowrap;
     align-items: stretch;
   }
 

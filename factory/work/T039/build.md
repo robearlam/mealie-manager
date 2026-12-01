@@ -2,7 +2,22 @@
 
 Task: T039
 Run: RUN-2026-12-02-T039-BUILD
-Status: BLOCKED. One browser test fails on a real production CSS bug; the plan forbids fixing it here.
+Status: DONE (fix pass). The 375 px layout bug found by the first pass is fixed, as allowed by
+factory/decisions.md. `factory/validate all` is green.
+
+## Fix pass
+
+Added `flex-wrap: nowrap` to the `.summary-card, .confirm-prompt, .summary-actions,
+.confirm-actions` rule in the phone media query of `src/mealie_manager/web/static/app.css`. No
+colours, sizes or radii were added. After it, `test_settings_card_states_fit_at_width[375]` passes
+with no further layout issues: no horizontal scroll and all controls at least 44 px for every state.
+
+Evidence: `uv run pytest tests/browser/test_settings_cards.py`: 5 passed.
+`factory/validate all`: lint PASS, typecheck PASS, test PASS (1453 passed, 18 skipped for contract
+without `MEALIE_TEST_URL`, 9 smoke deselected). RESULT: PASS (3/3).
+
+The "Blocking issue" and failing-validate sections below describe the first pass and are now
+resolved. `app.css` is also a changed file in this pass.
 
 ## Summary
 
