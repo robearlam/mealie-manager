@@ -36,8 +36,8 @@ def _planned_names(response: Any, names_by_id: dict[str, str]) -> set[str]:
 
 @pytest.mark.parametrize("seed", [1, 2, 3, 4, 5, 6])
 def test_f04_two_dinners_choose_overlapping_recipes(logged_in_client, fake_mealie, seed):
-    """PRD F04: 2 dinners, 2 people, no leftovers → A + D or A + B, never anything with C,
-    which shares nothing."""
+    """PRD F04: 2 dinners, 2 people, no leftovers → A + D or A + B (5 distinct ingredients),
+    never anything with C (8 distinct). The seed decides between the tie."""
     names_by_id = _example_library(fake_mealie)
 
     response = post_plan(logged_in_client, start="2026-12-01", days=2, people=2, seed=seed)
@@ -60,7 +60,8 @@ def test_f04_same_seed_gives_same_plan(logged_in_client, fake_mealie):
 
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_f04_three_dinners_choose_a_b_and_d(logged_in_client, fake_mealie, seed):
-    """PRD F04: 3 dinners from the same library → A, B and D, not any set that includes C."""
+    """PRD F04: 3 dinners from the same library → A, B and D (7 distinct), not any set that
+    includes C."""
     names_by_id = _example_library(fake_mealie)
 
     response = post_plan(logged_in_client, days=3, people=2, seed=seed)

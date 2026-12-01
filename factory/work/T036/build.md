@@ -30,7 +30,8 @@ compare by canonical name and perishables weigh 2.
 - src/mealie_manager/services/planning.py
 - factory/backlog/acceptance.toml (AT-024 enabled)
 - tests/acceptance/test_f23_reuse_planning.py (skip markers removed, nothing else)
-- tests/acceptance/test_f04_shared_ingredients.py (two docstrings reworded, no assertion changed)
+- tests/acceptance/test_f04_shared_ingredients.py is unchanged from the base commit (an earlier
+  docstring reword was reverted; earlier increments' acceptance files must not change)
 - tests/unit/test_planner.py, test_planner_leftovers.py, test_insights.py (updated for `reuse`)
 - tests/unit/test_ingredients_resolve.py, test_reuse.py, test_planner_reuse.py (new)
 - tests/integration/test_reuse_planning.py (new)
