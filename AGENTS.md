@@ -11,7 +11,8 @@ Standards: `factory/standards/` (coding, testing, design) — preloaded as skill
 
 ## Stack
 
-Python 3.12 · uv · FastAPI · Jinja2 + vendored HTMX 2 · SQLAlchemy 2 + Alembic (SQLite) ·
+Python 3.12 · uv · FastAPI · Jinja2 + vendored HTMX 2 · hand-written CSS from the design tokens
+(`factory/design/`, no CSS framework, self-hosted fonts) · SQLAlchemy 2 + Alembic (SQLite) ·
 httpx · `anthropic` / `openai` / `google-genai` · pytest + Playwright · ruff · mypy (strict).
 
 ## Layout
@@ -19,7 +20,7 @@ httpx · `anthropic` / `openai` / `google-genai` · pytest + Playwright · ruff 
 ```
 src/mealie_manager/
   main.py config.py clock.py security.py
-  domain/     pure logic: models, planner, variety, ingredients, domains, suggestions
+  domain/     pure logic: models, planner, variety, ingredients, domains, suggestions, insights
   clients/    mealie.py, llm/{base,anthropic,openai,gemini}.py
   db/         models, session, repositories, migrations/ (Alembic)
   services/   settings, auth, library, planning, suggestion, save
@@ -61,4 +62,7 @@ New migration: `uv run alembic revision --autogenerate -m "<what>"`.
 - Schema changes only through new Alembic revisions.
 - Tests read HTML via `data-testid` attributes listed in the design standard.
 - Add dependencies with `uv add`; commit `uv.lock`.
+- UI colours, sizes and radii come from `factory/design/tokens.css` (copied to
+  `web/static/tokens.css`); never hard-code them. Fonts are vendored with `factory-fetch`, never
+  loaded from a CDN. Plan figures (summary, chips, savings) come from `domain/insights.py`.
 - Edit files with the editor tools, not shell redirection.
