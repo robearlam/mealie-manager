@@ -5,24 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Mealie Manager{% endblock %}</title>
   <meta name="color-scheme" content="light dark">
-  <link rel="stylesheet" href="/static/pico.classless.min.css">
+  <link rel="stylesheet" href="/static/tokens.css">
+  <link rel="stylesheet" href="/static/fonts.css">
   <link rel="stylesheet" href="/static/app.css">
   <meta name="htmx-config" content='{"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"422","swap":true,"error":false},{"code":"[45]..","swap":false,"error":true},{"code":"...","swap":false}]}'>
   <script src="/static/htmx.min.js"></script>
 </head>
 <body>
   {% block nav %}
+  {% set path = request.url.path if request is defined else "" %}
   <header>
-    <nav data-testid="nav">
+    <nav data-testid="nav" aria-label="Main">
+      <span class="brand">Mealie Manager</span>
       <ul>
-        <li><strong>Mealie Manager</strong></li>
-      </ul>
-      <ul>
-        <li><a href="/" data-testid="nav-plan">Plan</a></li>
-        <li><a href="/settings" data-testid="nav-settings">Settings</a></li>
+        <li><a href="/" data-testid="nav-plan"{% if path == "/" or path.startswith("/plans") %} aria-current="page"{% endif %}>Plan</a></li>
+        <li><a href="/settings" data-testid="nav-settings"{% if path == "/settings" or path.startswith("/settings/") %} aria-current="page"{% endif %}>Settings</a></li>
         <li>
           <form method="post" action="/logout" data-testid="nav-logout-form">
-            <button type="submit" class="secondary" data-testid="nav-logout">Log out</button>
+            <button type="submit" class="btn btn-quiet" data-testid="nav-logout">Log out</button>
           </form>
         </li>
       </ul>

@@ -1,0 +1,37 @@
+{
+  "src/mealie_manager/web/static/fonts/bricolage-grotesque-latin-600-normal.woff2": {
+    "url": "https://cdn.jsdelivr.net/npm/@fontsource/bricolage-grotesque@5.2.8/files/bricolage-grotesque-latin-600-normal.woff2",
+    "sha256": "b34fc8c1ef0ac8798455ac2979eae4b4f90f0d327e3584d1032fa77a8a9a66ca",
+    "bytes": 22456,
+    "mirror_checked": true,
+    "fetched": "2026-12-01"
+  },
+  "src/mealie_manager/web/static/fonts/bricolage-grotesque-latin-700-normal.woff2": {
+    "url": "https://cdn.jsdelivr.net/npm/@fontsource/bricolage-grotesque@5.2.8/files/bricolage-grotesque-latin-700-normal.woff2",
+    "sha256": "4c373ce3c1cca41c864eb3e27c059a59fc6310547ab9c9b6cd780d387ba24206",
+    "bytes": 22384,
+    "mirror_checked": true,
+    "fetched": "2026-12-01"
+  },
+  "src/mealie_manager/web/static/fonts/ibm-plex-mono-latin-500-normal.woff2": {
+    "url": "https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5.0.8/files/ibm-plex-mono-latin-500-normal.woff2",
+    "sha256": "756026ff72eb76fd971ac4b7504cec55eef62109d2684c2cad8da32170b80b37",
+    "bytes": 14988,
+    "mirror_checked": true,
+    "fetched": "2026-12-01"
+  },
+  "src/mealie_manager/web/static/fonts/inter-latin-400-normal.woff2": {
+    "url": "https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.16/files/inter-latin-400-normal.woff2",
+    "sha256": "2301bb030a2bcaa9c763cc4771bd717aac16709c29eaba00673fcbe7cdf99a59",
+    "bytes": 21564,
+    "mirror_checked": true,
+    "fetched": "2026-12-01"
+  },
+  "src/mealie_manager/web/static/fonts/inter-latin-600-normal.woff2": {
+    "url": "https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.16/files/inter-latin-600-normal.woff2",
+    "sha256": "3022fadde78fd30c384797bcef8bebc18c96083527a850f62a58d8957a8b208f",
+    "bytes": 22820,
+    "mirror_checked": true,
+    "fetched": "2026-12-01"
+  }
+}

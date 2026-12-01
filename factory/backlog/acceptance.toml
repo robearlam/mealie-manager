@@ -112,7 +112,7 @@ task = "T026"
 path = "tests/acceptance/test_f13_designed_look.py"
 milestone = "M3"
 increment = 2
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-015"

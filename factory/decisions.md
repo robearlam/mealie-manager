@@ -244,6 +244,18 @@
 - T010 (RUN-2026-11-30-T010-QA): Plan criteria 1 (CI `docker` job), 6 (compose/CI tag-equality test) and 7 (CI Mealie service, `MEALIE_TEST_REQUIRED=1`) are not delivered because Build is blocked from `.github/`. Judged a spec/environment gap, not a Build defect: Build cannot fix it, so it is non-blocking and needs a human or factory follow-up. Until it lands, the Docker build, Mealie tag `v2.8.0` and the T009 save path against real Mealie remain unproven, and the plan decision that CI contract failures are fixed in this task moves to that follow-up.
 - T010 (RUN-2026-11-30-T010-QA): Correctness-pass nits (unpinned uv image, bind-mount ownership, `networkidle`, `live_server` error visibility) are Low and non-blocking. Rejected as defects: `depends_on` without a healthcheck and the browser collection hook.
 
+## T026 Plan (RUN-2026-12-01-T026-PLAN)
+
+- T026 (RUN-2026-12-01-T026-PLAN): Plan link is current on `/` and `/plans/...`, Settings on `/settings` and `/settings/...` — the task fixes only `/` and `/settings*`; the plan page belongs to Plan.
+- T026 (RUN-2026-12-01-T026-PLAN): `render()` passes `request` to every template and `base.html` derives the current page from `request.url.path` — one place covers every sub-page and re-render; an `is defined` guard keeps contextless renders working.
+- T026 (RUN-2026-12-01-T026-PLAN): Bare `<button>` elements are styled as primary as well as `.btn` — existing forms carry no classes until T028 to T030.
+- T026 (RUN-2026-12-01-T026-PLAN): `.warning` and plain info messages use `--surface-sunk`, not saffron — saffron only marks shared ingredients.
+- T026 (RUN-2026-12-01-T026-PLAN): Literal structural sizes (nav 56px, 44px touch targets, 560px and 1120px widths, 640px breakpoint, 1px and 2px lines) are allowed in `app.css`; colours, radii and spacing come from tokens — the tokens define no size variables and design.md gives these numbers.
+- T026 (RUN-2026-12-01-T026-PLAN): Headings use Bricolage weights 600 and 700 only — only those are vendored.
+- T026 (RUN-2026-12-01-T026-PLAN): The login and setup card is max 400px wide — no auth mockup exists.
+- T026 (RUN-2026-12-01-T026-PLAN): Font digests are learned from a first `factory-fetch` run and then pinned with `--sha256` — the PRD gives URLs, not hashes.
+- T026 (RUN-2026-12-01-T026-PLAN): The Pico integration test in `test_web_shell.py` is replaced, not kept — ADR-009 supersedes the Pico choice.
+
 ## T025 Plan (RUN-2026-11-30-T025-PLAN)
 
 - T025 (RUN-2026-11-30-T025-PLAN): The flag is stored as `plans.exhaustive` (default true) via Alembic revision 0002 — the search is time-budgeted, so a reload cannot recompute it.

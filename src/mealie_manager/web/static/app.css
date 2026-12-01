@@ -1,67 +1,358 @@
 /*
- * App styles on top of Pico.css (classless, v2.0.6, vendored as pico.classless.min.css).
- * Pico styles the semantic HTML: typography, forms, buttons, tables, nav, and light/dark
- * mode from the OS setting. Use Pico's --pico-* variables here, never fixed colours, so both
- * themes keep working.
+ * App styles (ADR-009). Colours, spacing and radii come from tokens.css; fonts from fonts.css.
+ * No fixed colours here: the token variables switch for dark mode.
  */
 
-/* Pico sets the page width per breakpoint; keep a gutter at every width. */
-body > header,
-body > main {
-  padding-left: var(--pico-spacing);
-  padding-right: var(--pico-spacing);
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* Typography */
+h1,
+h2,
+h3 {
+  margin: 0 0 var(--space-3);
+  color: var(--ink);
+}
+
+h1 {
+  font-family: var(--font-display);
+  font-size: 32px;
+  line-height: 38px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  font-family: var(--font-display);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+p {
+  margin: 0 0 var(--space-3);
+}
+
+small {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+a {
+  color: var(--basil);
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.data,
+time,
+code {
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+
+/* Focus: the one keyboard focus rule */
+:focus-visible {
+  outline: 2px solid var(--basil);
+  outline-offset: 2px;
+}
+
+/* Page frame */
 body > header {
-  border-bottom: 1px solid var(--pico-muted-border-color);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+body > header nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  max-width: 1120px;
+  min-height: 56px;
+  margin: 0 auto;
+  padding: 0 var(--space-8);
+}
+
+body > header nav ul {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 body > header nav form {
   margin: 0;
 }
 
-/* "Log out" is a POST form for safety, but reads as a nav link. */
-body > header nav button[type="submit"] {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--pico-primary);
-  font-size: inherit;
-  width: auto;
+.brand {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
 }
 
-body > header nav button[type="submit"]:hover {
-  text-decoration: underline;
+body > header nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 56px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
 }
 
-/* One field per line inside a group of checkboxes or radios. */
+body > header nav a:hover {
+  color: var(--basil);
+}
+
+body > header nav a[aria-current="page"] {
+  color: var(--basil);
+  box-shadow: inset 0 -2px 0 var(--basil);
+}
+
+body > main {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-8);
+}
+
+/* Buttons: bare buttons are primary until later tasks add classes. */
+button,
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--basil);
+  color: var(--on-basil);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:hover,
+.btn:hover {
+  background: var(--basil-deep);
+}
+
+.btn-secondary {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.btn-secondary:hover {
+  background: var(--surface-sunk);
+}
+
+.btn-quiet {
+  background: transparent;
+  color: var(--basil);
+}
+
+.btn-quiet:hover {
+  background: var(--surface-sunk);
+}
+
+button:disabled,
+.btn:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Fields */
+form {
+  margin: 0 0 var(--space-4);
+}
+
+label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+input[type="text"],
+input[type="number"],
+input[type="date"],
+input[type="password"],
+input[type="url"],
+input[type="search"],
+select,
+textarea {
+  display: block;
+  width: 100%;
+  max-width: 560px;
+  min-height: 40px;
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+}
+
+textarea {
+  min-height: 0;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--basil);
+}
+
+fieldset {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+legend {
+  padding: 0 var(--space-1);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 fieldset label {
   display: block;
+  margin-bottom: var(--space-2);
+  font-weight: 400;
+  font-size: 15px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+}
+
+.field label,
+.field input {
+  margin-bottom: 0;
+}
+
+/* Status messages */
+[role="status"] {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunk);
+  color: var(--ink);
+}
+
+[role="status"][data-status="success"],
+.success {
+  background: var(--success-tint);
+  color: var(--success);
+}
+
+[role="status"]:empty {
+  display: none;
 }
 
 [role="alert"] {
-  color: var(--pico-del-color);
+  margin: 0 0 var(--space-3);
+  color: var(--danger);
+  font-size: 13px;
+}
+
+div[role="alert"],
+p[role="alert"].block {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--danger-tint);
+}
+
+[role="alert"]:empty {
+  display: none;
 }
 
 .warning {
-  color: var(--pico-mark-color, #8a5a00);
-  background: var(--pico-mark-background-color, transparent);
-  padding: 0.25rem 0.5rem;
-  border-radius: var(--pico-border-radius);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunk);
+  color: var(--ink);
+}
+
+/* Lists */
+ul,
+ol {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-4);
+}
+
+.suggestions {
+  padding-left: 0;
+  list-style: none;
 }
 
 /* Web suggestions queued under the plan grid. */
 .suggestions li {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
+  gap: var(--space-1) var(--space-3);
   align-items: baseline;
+  margin-bottom: var(--space-2);
 }
 
-/* Plan grid: a table on desktop, stacked cards on phones. */
+/* Tables: the plan grid is a table on desktop, stacked cards on phones. */
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+}
+
+th {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .plan-grid {
   width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 var(--space-3);
 }
 
 .plan-grid th,
@@ -69,7 +360,106 @@ fieldset label {
   vertical-align: top;
 }
 
+.plan-grid td {
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.plan-grid td:first-child {
+  border-left: 1px solid var(--line);
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+
+.plan-grid td:last-child {
+  border-right: 1px solid var(--line);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.save-result {
+  font-size: 13px;
+  color: var(--success);
+}
+
+.save-result[data-status="failed"] {
+  color: var(--danger);
+}
+
+/* Swap / clear / candidate list under each slot: small and inline. */
+.slot-actions {
+  margin-top: var(--space-1);
+  font-size: 13px;
+}
+
+.slot-actions form {
+  display: inline;
+  margin: 0;
+}
+
+.slot-actions button {
+  min-height: 0;
+  margin: 0 0 0 var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  background: transparent;
+  border-color: var(--line);
+  color: var(--basil);
+}
+
+.slot-actions button:hover {
+  background: var(--surface-sunk);
+}
+
+.slot-actions ul {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-4);
+}
+
+.slot-actions li {
+  list-style: disc;
+}
+
+/* Login and setup */
+.auth-card {
+  max-width: 400px;
+  margin: var(--space-8) auto;
+  padding: var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.auth-card input[type="password"] {
+  max-width: none;
+}
+
+.auth-card button[type="submit"] {
+  width: 100%;
+}
+
 @media (max-width: 639px) {
+  body > header nav,
+  body > main {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+
+  button,
+  .btn,
+  input[type="text"],
+  input[type="number"],
+  input[type="date"],
+  input[type="password"],
+  input[type="url"],
+  input[type="search"],
+  select,
+  body > header nav a {
+    min-height: 44px;
+  }
+
+  .slot-actions button {
+    min-height: 44px;
+  }
+
   .plan-grid thead {
     display: none;
   }
@@ -82,51 +472,27 @@ fieldset label {
     display: block;
   }
 
+  .plan-grid {
+    border-spacing: 0;
+  }
+
   .plan-grid tr {
-    margin-bottom: 1rem;
-    border: 1px solid var(--pico-muted-border-color);
-    border-radius: var(--pico-border-radius);
-    padding: 0.5rem;
+    margin-bottom: var(--space-4);
+    padding: var(--space-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+  }
+
+  .plan-grid td,
+  .plan-grid td:first-child,
+  .plan-grid td:last-child {
+    border: 0;
+    border-radius: 0;
   }
 
   .plan-grid td::before {
     content: attr(data-label) ": ";
     font-weight: 600;
   }
-}
-
-.save-result {
-  font-size: 0.85rem;
-  color: var(--pico-ins-color);
-}
-
-.save-result[data-status="failed"] {
-  color: var(--pico-del-color);
-}
-
-/* Swap / clear / candidate list under each slot: small and inline. */
-.slot-actions {
-  margin-top: 0.25rem;
-  font-size: 0.85rem;
-}
-
-.slot-actions form {
-  display: inline;
-  margin: 0;
-}
-
-.slot-actions button {
-  width: auto;
-  margin: 0 0 0 0.5rem;
-  padding: 0.15rem 0.6rem;
-  font-size: 0.85rem;
-}
-
-.slot-actions ul {
-  margin: 0.25rem 0 0;
-  padding-left: 1rem;
-}
-
-.slot-actions li {
-  list-style: disc;
 }
