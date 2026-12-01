@@ -1,9 +1,11 @@
 # AGENTS.md — Mealie Manager
 
 Self-hosted companion web app for a Mealie v2 instance. It builds meal plans from the Mealie
-library (fewest distinct ingredients, leftovers, hard no-repeat window), optionally finds real
-web recipes through an LLM's web-search tool (Mealie validates and imports them after user
-approval), and saves the plan and a shopping list back to Mealie. It never invents recipes.
+library (meal fit, maximum ingredient reuse weighted to perishables, leftovers, hard no-repeat
+window), optionally finds real web recipes through an LLM's web-search tool (Mealie validates and
+imports them after user approval), and saves the plan and a shopping list back to Mealie. One
+optional AI provider also classifies recipes and ingredients (labels only). It never invents
+recipes.
 Single admin password, no user accounts, one Docker container, one SQLite file.
 
 Spec: `factory/prd.md`, `factory/intake.md`. Decisions: `factory/adr/` (binding).
@@ -20,13 +22,14 @@ httpx · `anthropic` / `openai` / `google-genai` · pytest + Playwright · ruff 
 ```
 src/mealie_manager/
   main.py config.py clock.py security.py
-  domain/     pure logic: models, planner, variety, ingredients, domains, suggestions, insights
+  domain/     pure logic: models, planner, variety, ingredients, domains, suggestions, insights,
+              mealfit, reuse
   clients/    mealie.py, llm/{base,anthropic,openai,gemini}.py
   db/         models, session, repositories, migrations/ (Alembic)
-  services/   settings, auth, library, planning, suggestion, save
+  services/   settings, auth, library, planning, suggestion, save, classification
   web/        deps.py, forms.py, routes/, templates/{pages,partials}/, static/
 tests/
-  fakes/      FakeMealie (httpx.MockTransport), FakeUrlFinder
+  fakes/      FakeMealie (httpx.MockTransport), FakeUrlFinder, FakeClassifier
   unit/ integration/ acceptance/ browser/ contract/ smoke/
 Dockerfile  docker-compose.yml  pyproject.toml  uv.lock  alembic.ini
 ```
@@ -53,10 +56,14 @@ New migration: `uv run alembic revision --autogenerate -m "<what>"`.
   ones carry `@pytest.mark.skip(reason="pending: FNN ...")`; the delivering task removes the
   marker and nothing else. Never use xfail for pending work.
 - No real network, clock or randomness in tests: use `FakeMealie`, `FakeUrlFinder`,
-  `FixedClock`, explicit `seed`.
+  `FakeClassifier`, `FixedClock`, explicit `seed`.
 - User-facing messages use the PRD's exact wording; tests assert them.
-- Mealie is reached only via `clients/mealie.py`; LLMs only via `RecipeUrlFinder`. The app
-  never fetches web pages itself and never stores LLM text other than URLs.
+- Mealie is reached only via `clients/mealie.py`; LLMs only via `RecipeUrlFinder` and
+  `RecipeClassifier`. The app never fetches web pages itself and never stores LLM text other than
+  URLs, classification labels (meal fit, canonical name, perishable) and the chosen model. The
+  model is picked by the app from `PREFERRED_MODELS`; there is no model field. One AI provider
+  at a time. Meal fit and reuse use the shared resolver in `domain/ingredients.py` and
+  `domain/reuse.py`; the planner, insights and suggestions must not re-implement them.
 - Secrets: encrypted with keys derived from `MEALIE_MANAGER_SECRET_KEY`; never log or render
   them (show `••••` + last 4).
 - Schema changes only through new Alembic revisions.

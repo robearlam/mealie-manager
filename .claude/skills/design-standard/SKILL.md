@@ -41,7 +41,8 @@ container's `uvicorn` command.
 - Secrets render masked (`••••abcd`); key inputs are `type="password"` and empty on render.
 
 **`data-testid` vocabulary** (tests depend on these; add, don't rename):
-`mealie-status`, `provider-<name>-status`, `active-provider`, `ai-disabled-notice`,
+`mealie-status`, `provider-<name>-status` (reads `Valid`; `active-provider` is removed),
+`ai-disabled-notice`,
 `error-<field>`, `slot-<YYYY-MM-DD>-<meal>` (with `data-kind="recipe|leftover|empty"` and
 `data-recipe-id`), `slot-note` (e.g. "serves 2, cooking for 4"), `suggestion-<id>` (with
 `data-status`, `data-placement`), `suggestion-title`, `suggestion-site`,
@@ -56,6 +57,11 @@ Restyle (increment 2): `summary-to-buy`, `summary-shared`, `summary-leftovers`,
 (`+N ingredient(s) to buy`, `−N ingredient(s) to buy` with U+2212, or
 `no change to the shopping list`). Existing ids `suggestion-url`, `suggestion-servings`,
 `suggestion-state`, `plan-heading` and `suggestions` stay.
+Fixes (increment 3, ADR-013): `mealie-card`, `mealie-url`, `mealie-key-mask`, `mealie-remove`,
+`mealie-remove-prompt`, `mealie-remove-confirm`, `mealie-remove-cancel`, `provider-picker`,
+`provider-card`, `provider-name`, `provider-key-mask`, `provider-model`, `provider-remove`,
+`provider-remove-prompt`, `provider-remove-confirm`, `provider-remove-cancel`, `classify-notice`.
+`shared-<ingredient>` carries the canonical name when a provider is linked.
 
 ## HTTP routes
 
@@ -70,15 +76,17 @@ Validation failure → 422 re-render. Guarded by `require_login` unless marked p
 | `GET /` | plan form |
 | `POST /plans` | create + generate (fields: `start`, `days`, `people`, `meals`, `leftovers`, optional `seed`) |
 | `GET /plans/{plan_id}` | plan review page |
-| `POST /plans/{plan_id}/regenerate` | new seed, regenerate |
+| `POST /plans/{plan_id}/regenerate` | new seed, plan again preferring recipes not in this plan (ADR-012) |
 | `POST /plans/{plan_id}/slots/{slot_id}/swap` (`recipe_id`), `/clear` | edit |
 | `GET /plans/{plan_id}/slots/{slot_id}/options` | swap candidates allowed by variety |
 | `POST /plans/{plan_id}/suggestions/find` | run discovery again |
 | `POST /suggestions/{id}/approve`, `/deny` | review queue |
 | `POST /plans/{plan_id}/save` | write to Mealie, show per-slot results |
 | `GET /settings` | all settings sections |
-| `POST /settings/mealie`, `/settings/mealie/test` | test-and-save / test only |
-| `POST /settings/providers/{provider}`, `/test`, `/delete`; `POST /settings/providers/active` | AI providers |
+| `POST /settings/mealie`, `/settings/mealie/test` | test-and-save / test only (the test route with no body tests the saved connection; the HTMX response is the status wrapper only) |
+| `GET /settings/mealie`, `GET /settings/mealie/remove`, `POST /settings/mealie/delete` | card, remove prompt (Cancel returns the card), confirmed delete |
+| `POST /settings/providers/{provider}`, `/test`, `/delete` | link (one provider only), test, confirmed unlink |
+| `GET /settings/providers`, `GET /settings/providers/{provider}/remove` | AI section, remove prompt |
 | `POST /settings/planning` | `no_repeat_days`, `suggestion_count`, `staples` (one per line) |
 | `POST /settings/sites` (`domain`, `rule`), `POST /settings/sites/{domain}/delete` | site lists |
 | `POST /settings/denied-urls/clear` | clear denied URLs |
@@ -106,7 +114,11 @@ only on success (feature 1).
   inside `clients/mealie.py`.
 - **Mealie writes** happen only in: save (`save_service`), approve / allow-list import
   (`suggestion_service`). Anything else writing to Mealie is a design change needing an ADR.
-- **LLM:** only through `RecipeUrlFinder` (ADR-007). Inputs: ingredient keys, count, excluded
-  domains. Output: URLs only. Adding a provider = adapter file + registry entry + default model
-  constant + respx test + smoke test.
+- **LLM:** only through `RecipeUrlFinder` (URLs) and `RecipeClassifier` (labels), ADR-007 and
+  ADR-011. Outputs are parsed strictly; only URLs, meal fits, canonical names, perishable flags and
+  the chosen model are ever stored. The model is chosen by the app from `PREFERRED_MODELS`
+  (never a UI field). Adding a provider = adapter file (both ports and `list_models`) + registry entry
+  + preferred-model list + respx test + smoke test. Classification failure never blocks planning.
+- **Data additions** (ADR-011): `recipe_classifications`, `ingredient_classifications`,
+  `recipe_cache.tags`, `plans.classification_failed`, `llm_providers.chosen_model`.
 - Timeouts: Mealie 10 s (scrape 30 s), LLM 60 s. One retry for idempotent Mealie GETs only.

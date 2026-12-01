@@ -34,15 +34,15 @@ Planning still works with no AI provider linked, as it does today.
 ### C2. A saved Mealie connection is shown as a summary card (F01 — AT-001)
 
 - **Today:** after saving, the settings page still shows the URL and API key form, with "Saved key: ••••wxyz" under it.
-- **New:** once a connection is saved, the form is replaced by a summary card: the Mealie URL, the key as `••••` + last 4, and a **Remove** button. (assumed: the card also has a "Test connection" button that checks the saved connection.) Remove deletes the saved URL and key and shows the empty add form again.
-- **Example:** save `https://mealie.example.com` with a key ending `wxyz` → the section shows `https://mealie.example.com`, `••••wxyz` and "Remove", with no input fields. Press Remove → the empty URL and key form returns, and the plan pages behave as they do today when Mealie isn't configured. (assumed)
+- **New:** once a connection is saved, the form is replaced by a summary card: the Mealie URL, the key as `••••` + last 4, and a **Remove** button. (assumed: the card also has a "Test connection" button that checks the saved connection.) Pressing Remove first asks "Remove this Mealie connection?" with **Remove** and **Cancel**; Cancel changes nothing. Confirming deletes the saved URL and key and shows the empty add form again.
+- **Example:** save `https://mealie.example.com` with a key ending `wxyz` → the section shows `https://mealie.example.com`, `••••wxyz` and "Remove", with no input fields. Press Remove → "Remove this Mealie connection?"; Cancel → the card is unchanged; Remove → the empty URL and key form returns, and the plan pages behave as they do today when Mealie isn't configured. (assumed)
 - AT-001's invalid-key example still holds: an invalid key shows the error, nothing is saved, and the form (not a card) stays.
 
 ### C3. One AI provider at a time, chosen from a list, with no model field (F02 — AT-009)
 
 - **Today:** Anthropic, OpenAI and Gemini each have their own form with an API key and an editable model field. Several can be linked, and one is made "Active".
-- **New:** the AI section shows one "Add AI provider" form: a provider picker (Anthropic, OpenAI, Google Gemini), an API key field, and Test and Save buttons. There is no model field; the app chooses the model (N1). Once saved, the form is replaced by a summary card showing the provider name, the key as `••••` + last 4, and **Remove**. No other provider can be added while one is linked. Remove unlinks it and shows the add form again. "Make active" and the idea of an active provider go away.
-- **Example:** pick Anthropic, enter a key ending `1234`, Save → card "Anthropic · ••••1234 · Remove", and there is no form to add OpenAI. Press Remove → the add form returns, and the plan page shows "Link an AI provider to find recipes on the web".
+- **New:** the AI section shows one "Add AI provider" form: a provider picker (Anthropic, OpenAI, Google Gemini), an API key field, and Test and Save buttons. There is no model field; the app chooses the model (N1). Once saved, the form is replaced by a summary card showing the provider name, the key as `••••` + last 4, and **Remove**. No other provider can be added while one is linked. Pressing Remove first asks "Remove <Provider>?" with **Remove** and **Cancel**; Cancel changes nothing. Confirming unlinks it and shows the add form again. "Make active" and the idea of an active provider go away.
+- **Example:** pick Anthropic, enter a key ending `1234`, Save → card "Anthropic · ••••1234 · Remove", and there is no form to add OpenAI. Press Remove, then Cancel → the card is unchanged. Press Remove, then confirm → the add form returns, and the plan page shows "Link an AI provider to find recipes on the web".
 - **Example:** with Gemini linked, web discovery and classification (N2) use Gemini.
 - **Removed AT-009 examples:**
   - "Changing the OpenAI model to `gpt-x` and saving → later web searches with OpenAI use `gpt-x`."

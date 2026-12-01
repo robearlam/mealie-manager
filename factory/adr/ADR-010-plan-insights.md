@@ -4,7 +4,7 @@ Date: 2026-12-01
 
 ## Status
 
-Accepted (RUN-2026-12-01-PROJECT-ARCHREV)
+Accepted (RUN-2026-12-01-PROJECT-ARCHREV); inputs amended by ADR-012: the functions receive resolved (canonical-name) ingredient sets.
 
 ## Context
 
