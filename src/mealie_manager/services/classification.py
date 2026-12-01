@@ -26,6 +26,14 @@ class ClassificationResult:
     failed: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class SuggestionLabels:
+    """A web suggestion's labels; ``meals`` None means it could not be classified (fits all)."""
+
+    meals: frozenset[Meal] | None
+    ingredients: Mapping[str, IngredientLabel]
+
+
 def _batches[T](items: Sequence[T], size: int) -> list[Sequence[T]]:
     return [items[start : start + size] for start in range(0, len(items), size)]
 
@@ -62,6 +70,48 @@ class ClassificationService:
         if self._providers.linked_name() is None:
             return ClassificationResult()
         return self._result(failed=False)
+
+    def classify_suggestion(self, name: str, keys: Sequence[str]) -> SuggestionLabels:
+        """Classify one web suggestion from its test-scrape name and keys (N2, C8).
+
+        Only ingredient labels are stored; the meal fit is returned, never kept. Without a
+        linked provider nothing is requested. A failure never raises: ``meals`` is None and the
+        labels already stored are returned.
+        """
+        if self._providers.linked_name() is None:
+            return SuggestionLabels(None, {})
+        wanted = sorted(set(keys))
+        try:
+            classifier = self._providers.classifier()
+        except LlmError:
+            classifier = None
+        if classifier is None:
+            return SuggestionLabels(None, self._known(wanted))
+        meals = self._suggestion_meals(classifier, name, wanted)
+        known = self._labels.ingredient_rows()
+        missing = [key for key in wanted if key not in known]
+        if missing:
+            try:
+                self._labels.upsert_ingredients(
+                    classifier.classify_ingredients(missing), self._clock.now()
+                )
+                self._session.commit()
+            except LlmError:
+                pass
+        return SuggestionLabels(meals, self._known(wanted))
+
+    def _suggestion_meals(
+        self, classifier: RecipeClassifier, name: str, keys: Sequence[str]
+    ) -> frozenset[Meal] | None:
+        try:
+            labels = classifier.classify_recipes([RecipeToClassify("web", name, tuple(keys))])
+        except LlmError:
+            return None
+        return labels.get("web")
+
+    def _known(self, keys: Sequence[str]) -> dict[str, IngredientLabel]:
+        stored = self._labels.ingredient_rows()
+        return {key: stored[key] for key in keys if key in stored}
 
     def _run(self, classifier: RecipeClassifier) -> bool:
         """Classify recipes, then keys, one transaction per batch; False after the first error."""

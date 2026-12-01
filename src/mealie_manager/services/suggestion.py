@@ -6,6 +6,7 @@ Mealie here, and nothing from the LLM reply is kept except URLs.
 """
 
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -23,9 +24,9 @@ from mealie_manager.db.repositories import (
 )
 from mealie_manager.domain.domains import normalise_url, url_host
 from mealie_manager.domain.edits import SlotKey, SlotState
-from mealie_manager.domain.ingredients import ingredient_keys, staple_set
-from mealie_manager.domain.models import Placement, ScrapePreview, SiteRuleKind, SlotKind
-from mealie_manager.domain.suggestions import place, placement_fits
+from mealie_manager.domain.ingredients import IngredientLabel, ingredient_keys, resolve, staple_set
+from mealie_manager.domain.models import Meal, Placement, ScrapePreview, SiteRuleKind, SlotKind
+from mealie_manager.domain.suggestions import SuggestionFit, place, placement_fits
 from mealie_manager.messages import (
     SUGGESTION_ALREADY_APPROVED,
     SUGGESTION_ALREADY_DENIED,
@@ -38,6 +39,7 @@ from mealie_manager.messages import (
     SUGGESTION_IMPORTED_SLOT_CHANGED,
     SUGGESTION_IMPORTED_UNPLACED,
 )
+from mealie_manager.services.classification import ClassificationService
 from mealie_manager.services.library import LibraryService
 from mealie_manager.services.plan_editing import PlanEditService, SwapResult
 from mealie_manager.services.providers import ProviderService
@@ -88,9 +90,9 @@ class _Run:
     plan_id: int
     states: dict[SlotKey, SlotState]
     slot_ids: dict[SlotKey, int]
-    recipe_keys: dict[str, frozenset[str]]
+    resolved: dict[str, Mapping[str, int]]
     plan_keys: frozenset[str]
-    staples: list[str]
+    labels: Mapping[str, IngredientLabel]
     staple_keys: frozenset[str]
     no_repeat_days: int
     library_urls: frozenset[str]
@@ -99,13 +101,13 @@ class _Run:
     stored: int = 0
     notes: list[str] = field(default_factory=list)
 
-    def extend(self, keys: frozenset[str], title: str, key: SlotKey | None) -> None:
+    def extend(self, names: Mapping[str, int], title: str, key: SlotKey | None) -> None:
         """Count an accepted suggestion as cooked in its target slot, if it has one."""
         if key is None:
             return
         self.claimed.add(key)
         fake_id = f"web:{self.stored}"
-        self.recipe_keys[fake_id] = keys
+        self.resolved[fake_id] = names
         old = self.states[key]
         self.states[key] = SlotState(old.date, old.meal, SlotKind.RECIPE, fake_id, title)
 
@@ -121,7 +123,10 @@ class SuggestionService:
         library: LibraryService,
         sites: SiteRulesService,
         clock: Clock,
+        *,
+        classification: ClassificationService | None = None,
     ) -> None:
+        self._classification = classification
         self._session = session
         self._client = client
         self._providers = providers
@@ -238,10 +243,13 @@ class SuggestionService:
         settings = self._settings.get()
         library = self._library.cached()
         staple_keys = staple_set(settings.staples)
-        recipe_keys = {recipe.id: recipe.ingredient_keys for recipe in library}
+        labels = {} if self._classification is None else self._classification.labels().ingredients
+        resolved: dict[str, Mapping[str, int]] = {
+            recipe.id: resolve(recipe.ingredient_keys, labels, staple_keys) for recipe in library
+        }
         states = {(row.date, row.meal): _state(row) for row in rows}
         cooked = {s.recipe_id for s in states.values() if s.kind is SlotKind.RECIPE}
-        plan_keys = frozenset().union(*(recipe_keys.get(i or "", frozenset()) for i in cooked))
+        plan_keys = frozenset().union(*(resolved.get(i or "", {}).keys() for i in cooked))
         known = {normalise_url(r.org_url) for r in library if r.org_url}
         existing = self._suggestions.for_plan(plan_id)
         stored = {normalise_url(row.url) for row in existing}
@@ -257,9 +265,9 @@ class SuggestionService:
             plan_id=plan_id,
             states=states,
             slot_ids={(row.date, row.meal): row.id for row in rows},
-            recipe_keys=recipe_keys,
-            plan_keys=plan_keys - staple_keys,
-            staples=list(settings.staples),
+            resolved=resolved,
+            plan_keys=plan_keys,
+            labels=labels,
             staple_keys=staple_keys,
             no_repeat_days=settings.no_repeat_days,
             library_urls=frozenset(url for url in known if url),
@@ -287,20 +295,21 @@ class SuggestionService:
         keys = ingredient_keys(preview.ingredients)
         if not preview.name.strip() or not keys:
             return
+        title = preview.name.strip()
+        fit = self._fit(run, title, keys)
+        if fit is None:
+            return
         choice = place(
-            keys,
+            fit,
             list(run.states.values()),
-            run.recipe_keys,
-            run.staples,
+            run.resolved,
             (),
             run.no_repeat_days,
             locked=run.claimed,
         )
-        if choice.kind is not Placement.FILL and not (keys - run.staple_keys) & run.plan_keys:
-            return
+        names = fit.names
         target = run.slot_ids[choice.slot] if choice.slot is not None else None
         host = url_host(url) or ""
-        title = preview.name.strip()
         suggestion_id = self._suggestions.add(
             plan_id=run.plan_id,
             url=url,
@@ -325,7 +334,30 @@ class SuggestionService:
                 run.notes.append(result.message)
         run.stored += 1
         if placed:
-            run.extend(keys, title, choice.slot)
+            run.extend(names, title, choice.slot)
+
+    def _fit(self, run: _Run, title: str, keys: frozenset[str]) -> SuggestionFit | None:
+        """The suggestion's names and meals, or None when it is dropped (N2, C8).
+
+        It is dropped when it is not a meal, fits none of the plan's meals, or has no
+        non-staple ingredient. Without a provider, or when classification fails, it fits every
+        meal.
+        """
+        meals: frozenset[Meal] | None = None
+        labels = run.labels
+        if self._classification is not None:
+            result = self._classification.classify_suggestion(title, sorted(keys))
+            meals = result.meals
+            labels = {**run.labels, **result.ingredients}
+        names = resolve(keys, labels, run.staple_keys)
+        if not names:
+            return None
+        if meals is None:
+            return SuggestionFit(names, frozenset(Meal))
+        planned = {Meal(state.meal) for state in run.states.values()}
+        if not meals & planned:
+            return None
+        return SuggestionFit(names, meals)
 
     def _acceptable(self, run: _Run, raw: str) -> str | None:
         """The normalised URL when no drop rule applies before fetching, else None."""

@@ -2,8 +2,6 @@
 
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import add_page, link_provider, page, post_plan, slots, suggestions
 
 URL = "https://www.bbcgoodfood.com/recipes/pepper-fried-rice"
@@ -24,7 +22,6 @@ def _slot_key(doc: Any, recipe_id: str) -> str:
     raise AssertionError(f"recipe {recipe_id} is not in the plan")
 
 
-@pytest.mark.skip(reason="pending: F24 reuse suggestions")
 def test_f24_suggestion_swaps_for_the_slot_where_reuse_rises(
     logged_in_client, fake_mealie, fake_finder
 ):
@@ -47,7 +44,6 @@ def test_f24_suggestion_swaps_for_the_slot_where_reuse_rises(
     assert doc.text("suggestion-saving") == f"{MINUS}3 ingredients to buy"
 
 
-@pytest.mark.skip(reason="pending: F24 reuse suggestions")
 def test_f24_no_reuse_gain_is_an_extra_option(logged_in_client, fake_mealie, fake_finder):
     """PRD C5b: a suggestion that neither fills an empty slot nor strictly raises the plan's
     reuse score stays an extra option (placement none) with `no change to the shopping list`."""
@@ -64,7 +60,6 @@ def test_f24_no_reuse_gain_is_an_extra_option(logged_in_client, fake_mealie, fak
     assert doc.text("suggestion-saving") == "no change to the shopping list"
 
 
-@pytest.mark.skip(reason="pending: F24 reuse suggestions")
 def test_f24_chips_use_canonical_names_with_a_provider(
     logged_in_client, fake_mealie, fake_classifier
 ):
@@ -82,7 +77,6 @@ def test_f24_chips_use_canonical_names_with_a_provider(
     assert f"{TIMES}2" in doc.text("shared-chicken breast")
 
 
-@pytest.mark.skip(reason="pending: F24 reuse suggestions")
 def test_f24_summary_counts_use_canonical_names_with_a_provider(
     logged_in_client, fake_mealie, fake_classifier
 ):
@@ -101,7 +95,6 @@ def test_f24_summary_counts_use_canonical_names_with_a_provider(
     assert doc.text("summary-shared") == "1"
 
 
-@pytest.mark.skip(reason="pending: F24 reuse suggestions")
 def test_f24_without_ai_chips_keep_their_current_meaning(logged_in_client, fake_mealie):
     """PRD C5b: with no AI provider the chips and summary compare by key, as AT-016 says; a
     different spelling of the same food is not shared."""

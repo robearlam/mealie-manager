@@ -22,6 +22,7 @@ from mealie_manager.domain.models import (
     PlanRequest,
     ScrapePreview,
 )
+from mealie_manager.services.classification import ClassificationService
 from mealie_manager.services.denied_urls import DeniedUrlsService
 from mealie_manager.services.library import LibraryService
 from mealie_manager.services.planning import PlanService
@@ -30,7 +31,7 @@ from mealie_manager.services.site_rules import SiteRulesService
 from mealie_manager.services.suggestion import SuggestionService
 from tests.acceptance.helpers import add_page
 from tests.conftest import TEST_PREFERRED_MODELS, TEST_SECRET_KEY
-from tests.fakes.fake_llm import FakeUrlFinder
+from tests.fakes.fake_llm import FakeClassifier, FakeUrlFinder
 from tests.fakes.fake_mealie import FakeMealie, FakeRecipe
 
 URL = "https://www.bbcgoodfood.com/recipes/chicken-rice-bowl"
@@ -127,6 +128,125 @@ def env(
     client.close()
 
 
+class ClassifiedEnv(Env):
+    """An ``Env`` whose providers also classify, and whose service uses classification."""
+
+    classifier: FakeClassifier
+
+    def attach(self, classifier: FakeClassifier) -> None:
+        self.classifier = classifier
+
+        def factory(provider: str, api_key: str, model: str | None) -> FakeClassifier:
+            classifier.provider, classifier.api_key, classifier.model = provider, api_key, model
+            return classifier
+
+        self.providers = ProviderService(
+            self.session, TEST_SECRET_KEY, self._factory, TEST_PREFERRED_MODELS, factory
+        )
+
+    def service(self, client: MealieClient | None = None) -> SuggestionService:
+        client = client or self.client
+        return SuggestionService(
+            self.session,
+            client,
+            self.providers,
+            LibraryService(self.session, client),
+            self.sites,
+            self.clock,
+            classification=ClassificationService(self.session, self.providers, self.clock),
+        )
+
+
+@pytest.fixture
+def cenv(
+    tmp_path: Path,
+    fake_mealie: FakeMealie,
+    fake_finder: FakeUrlFinder,
+    fake_classifier: FakeClassifier,
+    clock: FixedClock,
+) -> Iterator[ClassifiedEnv]:
+    path = tmp_path / "c.db"
+    run_migrations(path)
+    client = MealieClient(fake_mealie.base_url, fake_mealie.api_key, fake_mealie.transport)
+    with make_session_factory(make_engine(path))() as session:
+        found = ClassifiedEnv(session, fake_mealie, fake_finder, client, clock)
+        found.attach(fake_classifier)
+        found.link()
+        yield found
+    client.close()
+
+
+def _suggestion_requests(env: ClassifiedEnv) -> list[tuple[str, ...]]:
+    return [r.items for r in env.classifier.requests if r.kind == "recipes" and r.items == ("Web",)]
+
+
+def test_not_a_meal_suggestion_is_dropped(cenv: ClassifiedEnv) -> None:
+    cenv.mealie.add_recipe("Chicken", ["chicken", "rice"])
+    add_page(cenv.mealie, URL, "Web", ["chocolate", "flour"])
+    cenv.classifier.meal_fit("Web")
+    assert _run(cenv, [URL]) == 0
+    assert cenv.rows() == []
+
+
+def test_suggestion_fitting_no_plan_meal_is_dropped_and_a_fitting_one_kept(
+    cenv: ClassifiedEnv,
+) -> None:
+    cenv.mealie.add_recipe("Chicken", ["chicken", "rice"])
+    add_page(cenv.mealie, URL, "Web", ["flour", "milk"])
+    cenv.classifier.meal_fit("Web", "breakfast")
+    assert _run(cenv, [URL]) == 0
+    cenv.classifier.meal_fit("Web", "dinner")
+    assert _run(cenv, [URL]) == 1
+
+
+def test_one_classify_request_per_scraped_suggestion(cenv: ClassifiedEnv) -> None:
+    cenv.mealie.add_recipe("Chicken", ["chicken", "rice"])
+    add_page(cenv.mealie, URL, "Web", ["chicken", "milk"])
+    assert _run(cenv, [URL]) == 1
+    assert len(_suggestion_requests(cenv)) == 1
+
+
+def test_classification_failure_keeps_the_suggestion(cenv: ClassifiedEnv) -> None:
+    cenv.mealie.add_recipe("Chicken", ["chicken", "rice"])
+    add_page(cenv.mealie, URL, "Web", ["chicken", "milk"])
+    cenv.classifier.fail = True
+    assert _run(cenv, [URL]) == 1
+
+
+def test_canonical_names_drive_the_swap_target(cenv: ClassifiedEnv) -> None:
+    cenv.mealie.add_recipe("Stir-fry", ["2 chicken breasts, diced", "rice"])
+    beef = cenv.mealie.add_recipe("Beef stew", ["beef", "carrot"])
+    add_page(cenv.mealie, URL, "Web", ["chicken breast", "egg"])
+    cenv.classifier.label("chicken breast", "chicken breast", True)
+    cenv.finder.urls = [URL]
+    plan_id = cenv.plan(2)
+    ClassificationService(cenv.session, cenv.providers, cenv.clock).classify()
+    assert cenv.service().discover(plan_id).stored == 1
+    (row,) = cenv.rows()
+    target = cenv.session.get(PlanSlot, row.target_slot_id)
+    assert row.placement == "swap"
+    assert target is not None
+    assert target.mealie_recipe_id == beef.id
+
+
+def test_no_classify_request_without_a_provider(
+    tmp_path: Path, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder, clock: FixedClock
+) -> None:
+    path = tmp_path / "n.db"
+    run_migrations(path)
+    client = MealieClient(fake_mealie.base_url, fake_mealie.api_key, fake_mealie.transport)
+    with make_session_factory(make_engine(path))() as session:
+        bare = Env(session, fake_mealie, fake_finder, client, clock)
+        classifier = FakeClassifier()
+        bare.providers = ProviderService(
+            session, TEST_SECRET_KEY, bare._factory, TEST_PREFERRED_MODELS, lambda *_: classifier
+        )
+        service = ClassificationService(session, bare.providers, clock)
+        assert service.classify_suggestion("Web", ["rice"]).meals is None
+        assert classifier.requests == []
+    client.close()
+
+
 def _chicken(env: Env) -> None:
     env.mealie.add_recipe("Chicken stir-fry", ["chicken", "peppers", "rice", "soy sauce"])
 
@@ -213,16 +333,21 @@ def test_page_without_ingredients_is_dropped(env: Env) -> None:
     assert _run(env, [URL]) == 0
 
 
-def test_no_shared_key_and_no_empty_slot_is_dropped(env: Env) -> None:
+def test_no_shared_key_and_no_empty_slot_is_an_extra_option(env: Env) -> None:
     _chicken(env)
     add_page(env.mealie, URL, "Tofu", ["tofu"])
-    assert _run(env, [URL]) == 0
+    assert _run(env, [URL]) == 1
+    (row,) = env.rows()
+    assert (row.placement, row.target_slot_id) == ("none", None)
 
 
-def test_only_a_shared_staple_does_not_count(env: Env) -> None:
+def test_only_a_shared_staple_does_not_raise_reuse(env: Env) -> None:
     env.mealie.add_recipe("Chicken", ["chicken", "salt"])
+    env.mealie.add_recipe("Beef", ["beef", "salt"])
     add_page(env.mealie, URL, "Tofu", ["tofu", "salt"])
-    assert _run(env, [URL]) == 0
+    assert _run(env, [URL], days=2) == 1
+    (row,) = env.rows()
+    assert row.placement == "none"
 
 
 def test_empty_slots_are_filled_in_order(env: Env) -> None:
@@ -244,17 +369,16 @@ def test_empty_slots_are_filled_in_order(env: Env) -> None:
 
 def test_second_suggestion_never_takes_the_slot_of_the_first(env: Env) -> None:
     _chicken(env)
+    env.mealie.add_recipe("Beef stew", ["beef", "carrot"])
     add_page(env.mealie, URL, "One", ["chicken", "rice"])
     add_page(env.mealie, URL2, "Two", ["chicken", "peppers"])
     add_page(env.mealie, URL3, "Three", ["rice", "peppers"])
-    assert _run(env, [URL, URL2, URL3]) == 3
+    assert _run(env, [URL, URL2, URL3], days=2) == 3
     rows = env.rows()
-    slot_id = env.session.scalars(select(PlanSlot.id)).one()
-    assert [(r.placement, r.target_slot_id) for r in rows] == [
-        ("swap", slot_id),
-        ("none", None),
-        ("none", None),
-    ]
+    beef = env.session.scalars(select(PlanSlot).where(PlanSlot.recipe_name == "Beef stew")).one()
+    assert (rows[0].placement, rows[0].target_slot_id) == ("swap", beef.id)
+    targets = [r.target_slot_id for r in rows if r.target_slot_id is not None]
+    assert len(targets) == len(set(targets))
 
 
 def test_finder_is_called_once_with_count_and_keys(env: Env) -> None:
@@ -511,7 +635,8 @@ def test_approve_fills_the_empty_slot_and_caches_the_recipe(env: Env) -> None:
 
 
 def test_approve_swaps_a_cooked_slot(env: Env) -> None:
-    _, row = _proposed(env, days=1)
+    env.mealie.add_recipe("Beef stew", ["beef", "carrot"])
+    _, row = _proposed(env, days=2)
     target = row.target_slot_id
     assert row.placement == "swap"
     old = _slot(env, target).mealie_recipe_id

@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from datetime import date
 
 from mealie_manager.domain.edits import SlotKey, SlotState
-from mealie_manager.domain.ingredients import staple_set
-from mealie_manager.domain.models import MEAL_ORDER, Placement, SlotKind
+from mealie_manager.domain.models import MEAL_ORDER, Meal, Placement, SlotKind
+from mealie_manager.domain.reuse import name_weights, reuse_score
 from mealie_manager.domain.variety import swap_allowed
 
 _MEAL_RANK = {meal.value: rank for rank, meal in enumerate(MEAL_ORDER)}
@@ -51,43 +51,61 @@ def union_keys(
     return frozenset(keys) - staples
 
 
+@dataclass(frozen=True, slots=True)
+class SuggestionFit:
+    """What placement needs to know about a suggestion (C5b, N2)."""
+
+    names: Mapping[str, int]  # resolved name -> weight, staples already dropped
+    meals: frozenset[Meal]  # meals it suits; empty means not a meal
+
+
 def place(
-    suggestion_keys: Collection[str],
+    suggestion: SuggestionFit,
     slots: Sequence[SlotState],
-    recipe_keys: Mapping[str, Collection[str]],
-    staples: Collection[str],
+    resolved: Mapping[str, Mapping[str, int]],
     cooks: Collection[date],
     no_repeat_days: int,
     *,
     locked: Collection[SlotKey] = (),
 ) -> PlacementChoice:
-    """Fill the first allowed empty slot, else swap the best allowed cooked slot (F06).
+    """Fill the first allowed empty slot, else swap where reuse rises most (F06, C5b).
 
-    ``locked`` slots are never a target (an earlier suggestion took them) but still count
-    toward the distinct-ingredient union.
+    Only slots whose meal the suggestion fits are targets. ``resolved`` maps recipe ids to their
+    resolved names and weights. ``locked`` slots are never a target (an earlier suggestion took
+    them) but still count toward the plan's reuse. A swap needs a strictly higher score than the
+    plan has now; ties go to the earlier slot.
     """
-    ignore = staple_set(staples)
+    fits = {meal.value for meal in suggestion.meals}
     ordered = _ordered(slots)
     taken = set(locked)
     allowed = [
         slot
         for slot in ordered
-        if slot.key not in taken and swap_allowed(cooks, slot.date, no_repeat_days)
+        if slot.key not in taken
+        and slot.meal in fits
+        and swap_allowed(cooks, slot.date, no_repeat_days)
     ]
     for slot in allowed:
         if slot.kind is SlotKind.EMPTY:
             return PlacementChoice(Placement.FILL, slot.key)
     cooked = [slot for slot in ordered if slot.kind is SlotKind.RECIPE]
-    current = len(union_keys(cooked, recipe_keys, ignore))
-    extra = frozenset(suggestion_keys) - ignore
+    weights = name_weights([*resolved.values(), suggestion.names])
+
+    def score(replaced: SlotKey | None) -> int:
+        names = [
+            suggestion.names if slot.key == replaced else resolved.get(slot.recipe_id or "", {})
+            for slot in cooked
+        ]
+        return reuse_score(names, weights)
+
+    current = score(None)
     best: tuple[int, SlotKey] | None = None
     for slot in allowed:
         if slot.kind is not SlotKind.RECIPE:
             continue
-        others = [other for other in cooked if other.key != slot.key]
-        count = len(union_keys(others, recipe_keys, ignore) | extra)
-        if best is None or count < best[0]:
-            best = (count, slot.key)
-    if best is not None and best[0] < current:
+        candidate = score(slot.key)
+        if best is None or candidate > best[0]:
+            best = (candidate, slot.key)
+    if best is not None and best[0] > current:
         return PlacementChoice(Placement.SWAP, best[1])
     return _NOWHERE

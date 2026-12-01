@@ -13,6 +13,7 @@ from tests.acceptance.helpers import (
     plan_id,
     post_plan,
     set_password,
+    slots,
     suggestion_id,
     suggestions,
 )
@@ -77,11 +78,17 @@ def test_pending_suggestion_row_shows_its_contract_and_review_buttons(
     logged_in_client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
 ) -> None:
     _setup(fake_mealie, fake_finder)
+    beef = fake_mealie.add_recipe("Beef stew", ["beef", "carrot"])
     link_provider(logged_in_client)
-    doc = page(post_plan(logged_in_client))
+    doc = page(post_plan(logged_in_client, days=2))
     (row,) = suggestions(doc)
+    beef_slot = next(
+        f"{day.isoformat()}-{meal}"
+        for (day, meal), element in slots(doc).items()
+        if element.get("data-recipe-id") == beef.id
+    )
     assert row.get("data-status") == "pending"
-    assert row.get("data-placement") == "2026-12-01-dinner"
+    assert row.get("data-placement") == beef_slot
     assert row.get("data-placement-kind") == "swap"
     assert doc.text("suggestion-title") == "Web chicken"
     assert doc.text("suggestion-site") == "www.bbcgoodfood.com"

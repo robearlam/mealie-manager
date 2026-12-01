@@ -214,7 +214,7 @@ task = "T038"
 path = "tests/acceptance/test_f24_reuse_suggestions.py"
 milestone = "M4"
 increment = 3
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-026"
@@ -241,4 +241,4 @@ task = "T038"
 path = "tests/acceptance/test_f27_classification.py"
 milestone = "M4"
 increment = 3
-enabled = false
+enabled = true
