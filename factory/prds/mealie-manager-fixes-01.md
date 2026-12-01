@@ -1,0 +1,9 @@
+- When testing the API key, it clears the API key fields meaning it's lost.
+- When the connection is saved, remove the add panel, just show details about the saved connection, URL & blanked out key, with a button to remove and return to add dialog
+- It also looks like some of the recipies didn't share any ingredients, thats one of the main purposes here?
+- Same issue when testing the AI provider, it clears the API key field.
+- Once a provide is entered and saved, hide the ability to add another, just show details with a remove button to return to the "add provider" state.
+- First initial set of suggestions wasn't great, The recipies suggested having a dessert for dinner one day, and then sauces/sides for the others. It needs to be smarter with choosing the recipes?
+- It never searched the web using anthropic it says "Anthropic returned an error (404)" at the bottom of the page.
+- The regenerate buttons doesn't seem to do anthing, I just get the same suggestions every time.
+- When linking an AI provider, lets not make the user manually type the model to choose. Lets choose the model ourselves and just let the user select the provider. We can automatically choose a very light model for this right?
