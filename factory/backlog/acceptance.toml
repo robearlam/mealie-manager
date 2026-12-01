@@ -160,7 +160,7 @@ task = "T034"
 path = "tests/acceptance/test_f18_input_retention.py"
 milestone = "M4"
 increment = 3
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-020"
@@ -169,7 +169,7 @@ task = "T034"
 path = "tests/acceptance/test_f19_mealie_card.py"
 milestone = "M4"
 increment = 3
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-021"
@@ -178,7 +178,7 @@ task = "T034"
 path = "tests/acceptance/test_f20_single_provider.py"
 milestone = "M4"
 increment = 3
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-022"

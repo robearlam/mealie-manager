@@ -75,15 +75,20 @@ def test_active_provider_route_is_gone(logged_in_client: TestClient) -> None:
     assert response.status_code in (404, 405)
 
 
-def test_settings_page_lists_every_provider_unlinked_without_model_or_active_fields(
+def test_settings_page_offers_one_picker_without_model_or_active_fields(
     logged_in_client: TestClient,
 ) -> None:
     doc = page(logged_in_client.get("/settings"))
     assert not doc.has("active-provider")
     assert not doc.has("provider-model")
-    for name in PROVIDERS:
-        assert doc.text(f"provider-{name}-status") == "Not linked"
-        assert not doc.has(f"provider-{name}-key-masked")
+    assert not doc.has("provider-card")
+    assert len(doc.all("provider-picker")) == 1
+    assert len(doc.named("select", "provider")) == 1
+    assert len(doc.named("input", "api_key")) == 1  # the Mealie form is a card here
+    options = [
+        e.text for e in doc.elements if e.tag == "option" and e.attrs.get("value") in PROVIDERS
+    ]
+    assert options == [spec.display_name for spec in PROVIDERS.values()]
     for field in ("model", "chosen_model", "active"):
         assert doc.named("input", field) == []
         assert doc.named("select", field) == []
@@ -198,11 +203,7 @@ def test_blank_key_keeps_stored_key_and_picks_again(
     response = logged_in_client.post("/settings/providers/openai", data={"api_key": ""})
     assert response.status_code == 200
     assert _rows(app) == {"openai": "o2"}
-    assert (
-        page(logged_in_client.get("/settings"))
-        .text("provider-openai-key-masked")
-        .endswith("••••1234")
-    )
+    assert page(logged_in_client.get("/settings")).text("provider-key-mask") == "••••1234"
 
 
 def test_blank_key_with_nothing_stored_is_422(logged_in_client: TestClient, app: FastAPI) -> None:
@@ -221,12 +222,14 @@ def test_second_provider_is_refused_with_422(logged_in_client: TestClient, app: 
     assert _rows(app) == {"anthropic": "m1"}
 
 
-def test_only_the_linked_provider_section_is_shown(logged_in_client: TestClient) -> None:
+def test_only_the_linked_provider_card_is_shown(logged_in_client: TestClient) -> None:
     link_provider(logged_in_client, "gemini", "k1")
     doc = page(logged_in_client.get("/settings"))
-    assert doc.has("provider-gemini")
-    assert not doc.has("provider-anthropic")
-    assert not doc.has("provider-openai")
+    assert doc.text("provider-name") == "Gemini"
+    assert doc.has("provider-gemini-status")
+    assert not doc.has("provider-picker")
+    assert not doc.has("provider-anthropic-form")
+    assert not doc.has("provider-openai-status")
 
 
 def test_row_without_a_model_shows_a_plain_hint(logged_in_client: TestClient, app: FastAPI) -> None:
@@ -267,9 +270,12 @@ def test_key_inputs_render_empty_and_short_keys_show_bullets_only(
         for e in doc.named("input", "api_key")
         if (e.attrs.get("id") or "").startswith("provider-")
     ]
-    assert len(keys) == 1
-    assert all(e.attrs.get("value") == "" for e in keys)
-    assert doc.text("provider-openai-key-masked") == "Saved key: ••••"
+    assert keys == []  # the card has no inputs
+    assert doc.text("provider-key-mask") == "••••"
+    unlinked = page(logged_in_client.post("/settings/providers/openai/delete"))
+    form_keys = [e for e in unlinked.named("input", "api_key")]
+    assert form_keys
+    assert all(e.attrs.get("value") == "" for e in form_keys)
 
 
 def test_stored_key_is_encrypted(logged_in_client: TestClient, app: FastAPI) -> None:
@@ -279,7 +285,7 @@ def test_stored_key_is_encrypted(logged_in_client: TestClient, app: FastAPI) -> 
     assert SECRET not in stored
 
 
-def test_delete_unlinks_and_shows_every_provider_again(
+def test_delete_unlinks_and_shows_the_add_form_again(
     logged_in_client: TestClient, app: FastAPI
 ) -> None:
     link_provider(logged_in_client, "anthropic", "k1")
@@ -287,7 +293,8 @@ def test_delete_unlinks_and_shows_every_provider_again(
     assert response.status_code == 200
     doc = page(response)
     assert doc.text("providers-status") == PROVIDER_REMOVED
-    assert all(doc.has(f"provider-{name}") for name in PROVIDERS)
+    assert doc.has("provider-picker")
+    assert not doc.has("provider-card")
     assert _row_count(app) == 0
 
 
@@ -300,7 +307,7 @@ def test_htmx_gets_the_partial_and_others_the_full_page(logged_in_client: TestCl
         "/settings/providers/openai", data={"api_key": "k"}, headers={"HX-Request": "true"}
     )
     assert "<html" not in partial.text
-    assert page(partial).has("provider-openai")
+    assert page(partial).has("provider-card")
     full = logged_in_client.post("/settings/providers/openai", data={"api_key": "k"})
     assert "<html" in full.text
 
@@ -311,7 +318,86 @@ def test_provider_sections_do_not_break_other_forms(logged_in_client: TestClient
         data={"no_repeat_days": "x", "suggestion_count": "3", "staples": ""},
     )
     assert response.status_code == 422
-    assert page(response).has("provider-anthropic")
+    assert page(response).has("provider-picker")
+
+
+def test_htmx_test_returns_only_the_result_wrapper(
+    logged_in_client: TestClient, fake_finder: FakeUrlFinder
+) -> None:
+    response = logged_in_client.post(
+        "/settings/providers/anthropic/test",
+        data={"api_key": "sk-good-1234"},
+        headers={"HX-Request": "true"},
+    )
+    assert response.status_code == 200
+    assert response.text.lstrip().startswith('<div id="provider-test-result">')
+    for forbidden in ("<input", "<form", "<html", "sk-good-1234"):
+        assert forbidden not in response.text
+    doc = page(response)
+    assert doc.text("provider-anthropic-status") == PROVIDER_VALID
+    assert doc.text("provider-model") == "m1"
+    full = logged_in_client.post("/settings/providers/anthropic/test", data={"api_key": "k"})
+    assert "<html" in full.text
+
+
+def test_htmx_test_without_a_key_is_a_422_wrapper(logged_in_client: TestClient) -> None:
+    response = logged_in_client.post(
+        "/settings/providers/openai/test", data={"api_key": ""}, headers={"HX-Request": "true"}
+    )
+    assert response.status_code == 422
+    assert "<form" not in response.text
+    assert page(response).text("provider-openai-status") == ENTER_API_KEY
+
+
+def test_get_providers_preselects_the_requested_provider(logged_in_client: TestClient) -> None:
+    def selected(url: str) -> list[str | None]:
+        doc = page(logged_in_client.get(url, headers={"HX-Request": "true"}))
+        return [
+            e.attrs.get("value")
+            for e in doc.elements
+            if e.tag == "option" and "selected" in e.attrs
+        ]
+
+    assert selected("/settings/providers?provider=gemini") == ["gemini"]
+    assert selected("/settings/providers?provider=nope") == ["anthropic"]
+    gemini = page(logged_in_client.get("/settings/providers?provider=gemini"))
+    assert gemini.has("provider-gemini-form")
+    action = gemini.one("provider-gemini-form").attrs["action"]
+    assert action == "/settings/providers/gemini"
+
+
+def test_get_providers_shows_the_card_when_linked(logged_in_client: TestClient) -> None:
+    link_provider(logged_in_client, "openai", "sk-test-1234")
+    response = logged_in_client.get(
+        "/settings/providers?provider=gemini", headers={"HX-Request": "true"}
+    )
+    assert response.text.lstrip().startswith('<section id="ai-providers" class="sec"')
+    assert page(response).text("provider-name") == "OpenAI"
+
+
+def test_remove_prompt_routes(logged_in_client: TestClient, app: FastAPI) -> None:
+    link_provider(logged_in_client, "anthropic", "k1")
+    before = _rows(app)
+    prompt = logged_in_client.get("/settings/providers/anthropic/remove")
+    assert page(prompt).text("provider-remove-prompt") == "Remove Anthropic?"
+    other = logged_in_client.get("/settings/providers/openai/remove")
+    assert other.status_code == 200
+    assert not page(other).has("provider-remove-prompt")
+    assert logged_in_client.get("/settings/providers/nope/remove").status_code == 404
+    assert _rows(app) == before
+
+
+def test_remove_prompt_with_nothing_linked_is_the_add_form(logged_in_client: TestClient) -> None:
+    doc = page(logged_in_client.get("/settings/providers/anthropic/remove"))
+    assert doc.has("provider-picker")
+    assert not doc.has("provider-remove-prompt")
+
+
+def test_guest_is_redirected_from_provider_get_routes(client: TestClient) -> None:
+    for path in ("/settings/providers", "/settings/providers/anthropic/remove"):
+        response = client.get(path, follow_redirects=False)
+        assert response.status_code == 303
+        assert response.headers["location"] in ("/login", "/setup")
 
 
 def test_app_uses_create_finder_and_preferred_models_without_an_override(tmp_path: Path) -> None:

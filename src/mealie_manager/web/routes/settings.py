@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import ValidationError
 
-from mealie_manager.clients.llm.registry import UnknownProviderError
+from mealie_manager.clients.llm.registry import PROVIDERS, UnknownProviderError, provider_spec
 from mealie_manager.domain.ingredients import parse_staples
 from mealie_manager.domain.models import SiteRuleKind
 from mealie_manager.messages import (
@@ -19,14 +19,17 @@ from mealie_manager.messages import (
     DENIED_URLS_CLEARED,
     DENIED_URLS_COUNT,
     DENIED_URLS_NONE,
+    ENTER_MEALIE_URL,
     INVALID_DOMAIN,
     INVALID_SITE_RULE,
+    MEALIE_REMOVED,
     MODEL_PICKED_LATER,
     NO_CONNECTION_SAVED,
     PLANNING_SAVED,
     PROVIDER_KEY_SAVED,
-    PROVIDER_NOT_LINKED,
     PROVIDER_REMOVED,
+    REMOVE_MEALIE_PROMPT,
+    REMOVE_PROVIDER_PROMPT,
     SITE_SAVED,
     STORED_KEY_UNREADABLE,
 )
@@ -54,6 +57,8 @@ router = APIRouter(dependencies=[Depends(set_denied_count)])
 PAGE = "pages/settings.html"
 DENIED_PARTIAL = "partials/denied_urls.html"
 MEALIE_PARTIAL = "partials/mealie_settings.html"
+MEALIE_STATUS_PARTIAL = "partials/mealie_status.html"
+PROVIDER_STATUS_PARTIAL = "partials/provider_status.html"
 PLANNING_PARTIAL = "partials/planning_settings.html"
 SITES_PARTIAL = "partials/site_settings.html"
 PROVIDERS_PARTIAL = "partials/ai_providers.html"
@@ -78,7 +83,7 @@ def _provider_entry(
     if view.key_unreadable:
         initial = STORED_KEY_UNREADABLE
     else:
-        initial = PROVIDER_KEY_SAVED if view.linked else PROVIDER_NOT_LINKED
+        initial = PROVIDER_KEY_SAVED if view.linked else ""
     mine = acted == view.name
     entry = asdict(view)
     entry["status"] = status if mine and status is not None else initial
@@ -99,22 +104,39 @@ def _providers_context(
     errors: dict[str, str] | None,
     general_errors: dict[str, str] | None,
     status_state: str = "",
+    selected: str | None = None,
+    confirm_remove: bool = False,
 ) -> dict[str, Any]:
+    """The AI section: the card of the linked provider, or the add form (one provider at a time)."""
     views = providers.views()
-    shown = [view for view in views if view.linked] or views  # one provider at a time
+    by_name = {view.name: view for view in views}
+    linked = next((view for view in views if view.linked), None)
+    card = linked if linked is not None and not linked.key_unreadable else None
+    if acted in by_name:
+        chosen = str(acted)
+    elif selected in by_name:
+        chosen = str(selected)
+    else:
+        chosen = linked.name if linked is not None else views[0].name
+    shown = card if card is not None else by_name[chosen]
+    entry = _provider_entry(
+        shown,
+        acted=acted,
+        status=provider_status,
+        model=model,
+        errors=errors,
+        status_state=status_state,
+    )
     return {
         "status": status,
         "errors": general_errors or {},
-        "entries": [
-            _provider_entry(
-                view,
-                acted=acted,
-                status=provider_status,
-                model=model,
-                errors=errors,
-                status_state=status_state,
-            )
-            for view in shown
+        "card": card is not None,
+        "confirm_remove": confirm_remove and card is not None,
+        "remove_prompt": REMOVE_PROVIDER_PROMPT.format(name=shown.display_name),
+        "entry": entry,
+        "selected": chosen,
+        "options": [
+            {"name": spec.name, "display_name": spec.display_name} for spec in PROVIDERS.values()
         ],
     }
 
@@ -141,6 +163,9 @@ def _settings_context(
     provider_model: str | None = None,
     provider_errors: dict[str, str] | None = None,
     status_state: str = "",
+    confirm_mealie_remove: bool = False,
+    confirm_provider_remove: bool = False,
+    selected_provider: str | None = None,
 ) -> dict[str, Any]:
     """Context for the settings page; later tasks add their sections here."""
     view = service.view()
@@ -157,6 +182,9 @@ def _settings_context(
             "status": status if status is not None else _initial_status(view),
             "status_state": status_state if status is not None else "",
             "errors": errors or {},
+            "saved": bool(view.base_url and view.masked_key),
+            "confirm_remove": confirm_mealie_remove,
+            "remove_prompt": REMOVE_MEALIE_PROMPT,
         },
         "planning": {
             "fields": values,
@@ -178,6 +206,8 @@ def _settings_context(
             errors=provider_errors,
             general_errors=providers_errors,
             status_state=status_state,
+            selected=selected_provider,
+            confirm_remove=confirm_provider_remove,
         ),
     }
 
@@ -205,6 +235,16 @@ def _render_section(
     template = partial if request.headers.get("hx-request") == "true" else PAGE
     context.setdefault("denied", _denied_context(request))
     return render(request, template, status_code=status_code, **context)
+
+
+def _is_htmx(request: Request) -> bool:
+    return request.headers.get("hx-request") == "true"
+
+
+def _mealie_status(request: Request, message: str, state: str, status_code: int) -> HTMLResponse:
+    """Only the Mealie status line, so an HTMX Test leaves the typed fields alone (C1)."""
+    mealie = {"status": message, "status_state": state}
+    return render(request, MEALIE_STATUS_PARTIAL, status_code=status_code, mealie=mealie)
 
 
 @router.get("/settings")
@@ -252,9 +292,13 @@ def _handle(
     *,
     save: bool,
 ) -> HTMLResponse:
+    wrapper_only = not save and _is_htmx(request)
     try:
         form = MealieForm(base_url=base_url, api_key=api_key)
     except ValidationError as exc:
+        if wrapper_only:
+            message = next(iter(field_errors(exc).values()), ENTER_MEALIE_URL)
+            return _mealie_status(request, message, "error", 422)
         context = _settings_context(
             service,
             planning,
@@ -270,11 +314,15 @@ def _handle(
         else service.test(form.base_url, form.api_key)
     )
     if result.key_missing:
+        if wrapper_only:
+            return _mealie_status(request, result.message, "error", 422)
         errors = {"api_key": result.message}
         context = _settings_context(
             service, planning, sites, providers=providers, base_url=form.base_url, errors=errors
         )
         return _render_section(request, 422, MEALIE_PARTIAL, **context)
+    if wrapper_only:
+        return _mealie_status(request, result.message, "success" if result.ok else "error", 200)
     shown_url = None if result.saved else form.base_url
     context = _settings_context(
         service,
@@ -298,7 +346,59 @@ def check_mealie_connection(
     base_url: Annotated[str, Form()] = "",
     api_key: Annotated[str, Form()] = "",
 ) -> HTMLResponse:
+    """Test the typed connection, or the saved one when nothing was typed (F01, C2)."""
+    if not base_url.strip() and not api_key.strip():
+        base_url = service.view().base_url or base_url
     return _handle(request, service, planning, sites, providers, base_url, api_key, save=False)
+
+
+@router.get("/settings/mealie")
+def show_mealie(
+    request: Request,
+    service: MealieSettingsDep,
+    planning: PlanningSettingsDep,
+    sites: SiteRulesDep,
+    providers: ProviderServiceDep,
+) -> HTMLResponse:
+    """The Mealie section: the card, or the form when nothing is saved (C2)."""
+    context = _settings_context(service, planning, sites, providers=providers)
+    return _render_section(request, 200, MEALIE_PARTIAL, **context)
+
+
+@router.get("/settings/mealie/remove")
+def ask_remove_mealie(
+    request: Request,
+    service: MealieSettingsDep,
+    planning: PlanningSettingsDep,
+    sites: SiteRulesDep,
+    providers: ProviderServiceDep,
+) -> HTMLResponse:
+    """Ask before removing the connection; writes nothing (C2)."""
+    context = _settings_context(
+        service, planning, sites, providers=providers, confirm_mealie_remove=True
+    )
+    return _render_section(request, 200, MEALIE_PARTIAL, **context)
+
+
+@router.post("/settings/mealie/delete")
+def delete_mealie(
+    request: Request,
+    service: MealieSettingsDep,
+    planning: PlanningSettingsDep,
+    sites: SiteRulesDep,
+    providers: ProviderServiceDep,
+) -> HTMLResponse:
+    """Forget the saved URL and key; plans and suggestions stay (C2)."""
+    service.delete()
+    context = _settings_context(
+        service,
+        planning,
+        sites,
+        providers=providers,
+        status=MEALIE_REMOVED,
+        status_state="success",
+    )
+    return _render_section(request, 200, MEALIE_PARTIAL, **context)
 
 
 @router.post("/settings/mealie")
@@ -408,8 +508,25 @@ def _provider_response(
     *,
     provider: str,
     result: ProviderResult,
+    wrapper_only: bool = False,
 ) -> HTMLResponse:
-    """Render the providers section after a save or test of one provider."""
+    """Render the providers section after a save or test of one provider.
+
+    ``wrapper_only`` answers an HTMX Test with just the result wrapper, so typed values stay (C1).
+    """
+    if wrapper_only:
+        view = next(view for view in providers.views() if view.name == provider)
+        entry = _provider_entry(
+            view,
+            acted=provider,
+            status=result.message,
+            model=result.model,
+            errors=None,
+            status_state="success" if result.ok else "error",
+        )
+        entry["model"] = result.model
+        status_code = 422 if result.key_missing else 200
+        return render(request, PROVIDER_STATUS_PARTIAL, status_code=status_code, entry=entry)
     if result.refused:
         context = _settings_context(
             service,
@@ -458,8 +575,57 @@ def check_provider_key(
     except UnknownProviderError:
         raise HTTPException(status_code=404) from None
     return _provider_response(
-        request, service, planning, sites, providers, provider=provider, result=result
+        request,
+        service,
+        planning,
+        sites,
+        providers,
+        provider=provider,
+        result=result,
+        wrapper_only=_is_htmx(request),
     )
+
+
+@router.get("/settings/providers")
+def show_providers(
+    request: Request,
+    service: MealieSettingsDep,
+    planning: PlanningSettingsDep,
+    sites: SiteRulesDep,
+    providers: ProviderServiceDep,
+    provider: str | None = None,
+) -> HTMLResponse:
+    """The AI section: the card, or the add form with ``?provider=`` preselected (C3)."""
+    context = _settings_context(
+        service, planning, sites, providers=providers, selected_provider=provider
+    )
+    return _render_section(request, 200, PROVIDERS_PARTIAL, **context)
+
+
+@router.get("/settings/providers/{provider}/remove")
+def ask_remove_provider(
+    request: Request,
+    provider: str,
+    service: MealieSettingsDep,
+    planning: PlanningSettingsDep,
+    sites: SiteRulesDep,
+    providers: ProviderServiceDep,
+) -> HTMLResponse:
+    """Ask before unlinking the provider; writes nothing (C3)."""
+    try:
+        provider_spec(provider)
+    except UnknownProviderError:
+        raise HTTPException(status_code=404) from None
+    linked = providers.linked_name() == provider
+    context = _settings_context(
+        service,
+        planning,
+        sites,
+        providers=providers,
+        confirm_provider_remove=linked,
+        selected_provider=provider,
+    )
+    return _render_section(request, 200, PROVIDERS_PARTIAL, **context)
 
 
 @router.post("/settings/providers/{provider}/delete")

@@ -442,6 +442,14 @@ class SettingsRepository:
             .values(mealie_base_url=base_url, mealie_api_key_enc=api_key_enc)
         )
 
+    def clear_mealie_connection(self) -> None:
+        """Forget the Mealie base URL and the encrypted API key; nothing else changes."""
+        self._session.execute(
+            update(AppSettings)
+            .where(AppSettings.id == SETTINGS_ID)
+            .values(mealie_base_url=None, mealie_api_key_enc=None)
+        )
+
     def set_planning(
         self, no_repeat_days: int, suggestion_count: int, staples: Sequence[str]
     ) -> None:

@@ -1,0 +1,9 @@
+<div class="confirm-prompt" role="group" aria-label="Remove the AI provider">
+  <p data-testid="provider-remove-prompt">{{ providers.remove_prompt }}</p>
+  <div class="confirm-actions">
+    <form method="post" action="/settings/providers/{{ entry.name }}/delete" hx-post="/settings/providers/{{ entry.name }}/delete" hx-target="#ai-providers" hx-swap="outerHTML" data-testid="provider-remove-confirm">
+      <button type="submit">Remove</button>
+    </form>
+    <a class="btn btn-secondary" href="/settings" hx-get="/settings/providers" hx-target="#ai-providers" hx-swap="outerHTML" data-testid="provider-remove-cancel">Cancel</a>
+  </div>
+</div>

@@ -37,6 +37,23 @@ def test_save_stores_url_and_encrypted_key(
         assert decrypt(secret_key, row.mealie_api_key_enc) == fake_mealie.api_key
 
 
+def test_delete_clears_url_and_key_only_and_is_idempotent(
+    app: FastAPI, fake_mealie: FakeMealie, secret_key: str
+) -> None:
+    with _session(app) as session:
+        service = _service(app, session, secret_key)
+        service.save(fake_mealie.base_url, fake_mealie.api_key)
+        repo = SettingsRepository(session)
+        planning = (repo.get().no_repeat_days, repo.get().suggestion_count)
+        service.delete()
+        service.delete()
+        row = repo.get()
+        assert (row.mealie_base_url, row.mealie_api_key_enc) == (None, None)
+        assert (row.no_repeat_days, row.suggestion_count) == planning
+        assert service.connection() is None
+        assert service.view().masked_key is None
+
+
 def test_failed_save_leaves_fresh_database_null(
     app: FastAPI, fake_mealie: FakeMealie, secret_key: str
 ) -> None:

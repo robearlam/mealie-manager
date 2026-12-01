@@ -3,12 +3,16 @@
     <h2 id="providers-heading">AI providers</h2>
     <p>Optional. Used only to find real recipes on the web. Planning from your library works without one.</p>
   </div>
-  {# Until the add form with a picker (T034), the list of provider forms stands in for it. #}
-  <div class="panel"{% if not (providers.entries | selectattr("linked") | list) %} data-testid="provider-picker"{% endif %}>
+  <div class="panel">
     <p role="status" data-testid="providers-status"{% if providers.status %} data-status="success"{% endif %}>{{ providers.status }}</p>
     {% if providers.errors.provider %}<p role="alert" data-testid="error-provider">{{ providers.errors.provider }}</p>{% endif %}
-    {% for provider in providers.entries %}
-    {% include "partials/provider_section.html" %}
-    {% endfor %}
+    {% set entry = providers.entry %}
+    {% if providers.card and providers.confirm_remove %}
+    {% include "partials/provider_remove_prompt.html" %}
+    {% elif providers.card %}
+    {% include "partials/provider_card.html" %}
+    {% else %}
+    {% include "partials/provider_add_form.html" %}
+    {% endif %}
   </div>
 </section>

@@ -2,8 +2,6 @@
 
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import NO_RECIPE, page, post_plan, slots
 
 KEY = "secret-wxyz"
@@ -14,7 +12,6 @@ def _save(client: Any, fake_mealie: Any) -> Any:
     return client.post("/settings/mealie", data={"base_url": fake_mealie.base_url, "api_key": KEY})
 
 
-@pytest.mark.skip(reason="pending: F19 Mealie summary card")
 def test_f19_saved_connection_is_a_card_without_inputs(authed_client, fake_mealie):
     """PRD C2: save `https://mealie.example.com` with a key ending `wxyz` → the section shows
     the URL, `••••wxyz` and "Remove", with no input fields."""
@@ -29,7 +26,6 @@ def test_f19_saved_connection_is_a_card_without_inputs(authed_client, fake_meali
     assert KEY not in authed_client.get("/settings").text
 
 
-@pytest.mark.skip(reason="pending: F19 Mealie summary card")
 def test_f19_remove_asks_first_and_cancel_changes_nothing(authed_client, fake_mealie):
     """PRD C2: press Remove → "Remove this Mealie connection?"; Cancel → the card is
     unchanged."""
@@ -45,7 +41,6 @@ def test_f19_remove_asks_first_and_cancel_changes_nothing(authed_client, fake_me
     assert cancelled.text("mealie-key-mask") == "••••wxyz"
 
 
-@pytest.mark.skip(reason="pending: F19 Mealie summary card")
 def test_f19_confirmed_remove_returns_the_empty_form(authed_client, fake_mealie):
     """PRD C2: Remove, then confirm → the empty URL and key form returns, and the saved URL
     and key are deleted."""
@@ -62,7 +57,6 @@ def test_f19_confirmed_remove_returns_the_empty_form(authed_client, fake_mealie)
     assert settings.named("input", "api_key")
 
 
-@pytest.mark.skip(reason="pending: F19 Mealie summary card")
 def test_f19_after_remove_plan_pages_behave_as_when_not_configured(authed_client, fake_mealie):
     """PRD C2: after Remove, the plan pages behave as they do today when Mealie isn't
     configured ("Connect Mealie in Settings first"), and no plan is created."""
@@ -77,7 +71,6 @@ def test_f19_after_remove_plan_pages_behave_as_when_not_configured(authed_client
     assert NO_RECIPE not in response.text
 
 
-@pytest.mark.skip(reason="pending: F19 Mealie summary card")
 def test_f19_invalid_key_keeps_the_form_and_saves_nothing(authed_client, fake_mealie):
     """PRD C2 / AT-001: an invalid key shows the error, nothing is saved, and the form (not a
     card) stays."""
