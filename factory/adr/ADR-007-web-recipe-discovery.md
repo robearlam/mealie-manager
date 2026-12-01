@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (RUN-2026-11-29-PROJECT-ARCH)
+Accepted (RUN-2026-11-29-PROJECT-ARCH); amended by ADR-011 (one provider, no "active", app-chosen model replacing the default models, `RecipeClassifier`, stored labels) and ADR-012 (pipeline steps 6 and 7 use meal fit and reuse) (RUN-2026-12-01-PROJECT-ARCHREV).
 
 ## Context
 

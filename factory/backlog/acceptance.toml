@@ -19,7 +19,7 @@ enabled = true
 
 [[test]]
 id = "AT-003"
-title = "F04 Shared ingredients: plans minimise distinct ingredients, staples ignored, seeded ties"
+title = "F04 Shared ingredients: plans maximise ingredient reuse, staples ignored, seeded ties"
 task = "T005"
 path = "tests/acceptance/test_f04_shared_ingredients.py"
 milestone = "M1"
@@ -72,6 +72,9 @@ task = "T017"
 path = "tests/acceptance/test_f02_llm_providers.py"
 milestone = "M2"
 enabled = true
+status = "superseded"
+superseded_by = "AT-021"
+reason = "Change PRD 003 C3: the edited-model and active-provider examples are removed (\"'Make active' and the idea of an active provider go away\", \"There is no model field\"); the Gemini example replaces the active-provider one. The unchanged examples (valid key, rejected key, masked key, AI-disabled notice) stay in this file."
 
 [[test]]
 id = "AT-010"
@@ -149,3 +152,93 @@ path = "tests/acceptance/test_f17_suggestion_saving.py"
 milestone = "M3"
 increment = 2
 enabled = true
+
+[[test]]
+id = "AT-019"
+title = "Fixes C1 Input retention: testing a Mealie connection or AI provider keeps what was typed, the key is never echoed"
+task = "T034"
+path = "tests/acceptance/test_f18_input_retention.py"
+milestone = "M4"
+increment = 3
+enabled = false
+
+[[test]]
+id = "AT-020"
+title = "Fixes C2 Mealie summary card: URL and masked key, confirmed Remove, Cancel changes nothing"
+task = "T034"
+path = "tests/acceptance/test_f19_mealie_card.py"
+milestone = "M4"
+increment = 3
+enabled = false
+
+[[test]]
+id = "AT-021"
+title = "Fixes C3 One AI provider: picker with no model field, provider card, confirmed Remove, linked provider is the one used"
+task = "T034"
+path = "tests/acceptance/test_f20_single_provider.py"
+milestone = "M4"
+increment = 3
+enabled = false
+
+[[test]]
+id = "AT-022"
+title = "Fixes N1 Model choice: first preferred available model is stored and used, none available is an error, no model field"
+task = "T033"
+path = "tests/acceptance/test_f21_model_choice.py"
+milestone = "M4"
+increment = 3
+enabled = false
+
+[[test]]
+id = "AT-023"
+title = "Fixes C4 Meal fit: Mealie tags beat AI classification beat fits-everything, not-a-meal never planned or offered"
+task = "T035"
+path = "tests/acceptance/test_f22_meal_fit.py"
+milestone = "M4"
+increment = 3
+enabled = false
+
+[[test]]
+id = "AT-024"
+title = "Fixes C5 Reuse planning: maximise reuse weighted to perishables, canonical-name matching, staples ignored"
+task = "T036"
+path = "tests/acceptance/test_f23_reuse_planning.py"
+milestone = "M4"
+increment = 3
+enabled = false
+
+[[test]]
+id = "AT-025"
+title = "Fixes C5b Reuse suggestions: swaps follow reuse, extra options stay, chips and summary use canonical names"
+task = "T038"
+path = "tests/acceptance/test_f24_reuse_suggestions.py"
+milestone = "M4"
+increment = 3
+enabled = false
+
+[[test]]
+id = "AT-026"
+title = "Fixes C6 Regenerate: a different plan, recipes of the old plan only where nothing else fits"
+task = "T037"
+path = "tests/acceptance/test_f25_regenerate.py"
+milestone = "M4"
+increment = 3
+enabled = false
+
+[[test]]
+id = "AT-027"
+title = "Fixes C7 Model errors: web search uses the chosen model, a 404 shows a clear message and the plan still shows"
+task = "T032"
+path = "tests/acceptance/test_f26_model_errors.py"
+milestone = "M4"
+increment = 3
+enabled = false
+
+[[test]]
+id = "AT-028"
+title = "Fixes N2 and C8 Classification: batched and cached, edited recipe reclassified alone, failure notice, labels only stored"
+task = "T038"
+path = "tests/acceptance/test_f27_classification.py"
+milestone = "M4"
+increment = 3
+enabled = false

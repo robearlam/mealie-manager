@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (RUN-2026-11-29-PROJECT-ARCH)
+Accepted (RUN-2026-11-29-PROJECT-ARCH); amended by ADR-011 (RUN-2026-12-01-PROJECT-ARCHREV): the client and `FakeMealie` carry recipe tags and categories.
 
 ## Context
 

@@ -47,3 +47,24 @@ the restyle browser checks (focus outline, phone width, dark mode, no external r
 each screen compared with its mockup at desktop and phone width.
 
 Size: M (6 tasks, T026 to T031).
+
+## M4 — Fixes from first real use (increment 3)
+
+Goal: the app works against the owner's real Mealie library. Settings keep what was typed on Test,
+and a saved Mealie connection or AI provider is a summary card with a confirmed Remove. One AI
+provider at a time, picked from a list, with a light model the app chooses. The linked provider
+classifies recipes by meal and ingredients by perishability, so plans are made of real meals that
+reuse ingredients (perishables weighted), Regenerate gives a different plan, and Anthropic web
+search works with clear model errors. Planning with no AI provider still works as before. Follows
+the change PRD's single milestone unchanged (no change to its Delivery Milestones).
+
+PRD features (change PRD 003): C1 (input retention), C2 (Mealie card), C3 (one provider), C4
+(meal fit), C5 (reuse planner), C5b (suggestion swaps and canonical figures), C6 (Regenerate),
+C7 (model errors), C8 (stored classifications), N1 (model choice), N2 (classification).
+
+Exit criteria: AT-019 to AT-028 enabled and passing, the unchanged examples of AT-001 to AT-018
+still passing (AT-009 minus its two removed examples), the migration upgrade test, the 500-recipe
+planner performance test, the settings browser flow, and the live smoke tests written (a human
+runs them with real keys before release).
+
+Size: L (8 tasks, T032 to T039).

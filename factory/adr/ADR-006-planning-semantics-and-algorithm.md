@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (RUN-2026-11-29-PROJECT-ARCH)
+Accepted (RUN-2026-11-29-PROJECT-ARCH); the Objective, Algorithm, Seed and manual-swap paragraphs are superseded by ADR-012 (RUN-2026-12-01-PROJECT-ARCHREV). Slots, Leftovers, Variety and Edits stand.
 
 ## Context
 
