@@ -2,18 +2,20 @@
 {% block title %}Set admin password{% endblock %}
 {% block nav %}{% endblock %}
 {% block content %}
-<h1>Set admin password</h1>
-<form method="post" action="/setup" data-testid="setup-form">
-  <div>
-    <label for="password">Password</label>
-    <input type="password" id="password" name="password" value="" autocomplete="new-password">
-    {% if errors.get("password") %}<p role="alert" data-testid="error-password">{{ errors["password"] }}</p>{% endif %}
-  </div>
-  <div>
-    <label for="password_confirm">Confirm password</label>
-    <input type="password" id="password_confirm" name="password_confirm" value="" autocomplete="new-password">
-    {% if errors.get("password_confirm") %}<p role="alert" data-testid="error-password_confirm">{{ errors["password_confirm"] }}</p>{% endif %}
-  </div>
-  <button type="submit">Set password</button>
-</form>
+<div class="auth-card">
+  <h1>Set admin password</h1>
+  <form method="post" action="/setup" data-testid="setup-form">
+    <div class="field">
+      <label for="password">Password</label>
+      <input type="password" id="password" name="password" value="" autocomplete="new-password">
+      {% if errors.get("password") %}<p role="alert" data-testid="error-password">{{ errors["password"] }}</p>{% endif %}
+    </div>
+    <div class="field">
+      <label for="password_confirm">Confirm password</label>
+      <input type="password" id="password_confirm" name="password_confirm" value="" autocomplete="new-password">
+      {% if errors.get("password_confirm") %}<p role="alert" data-testid="error-password_confirm">{{ errors["password_confirm"] }}</p>{% endif %}
+    </div>
+    <button type="submit">Set password</button>
+  </form>
+</div>
 {% endblock %}
