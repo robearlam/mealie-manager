@@ -23,6 +23,10 @@ T020 and T021.
 
 Task order M3 (increment 2): T026, T027, then T028 and T029, then T030, then T031.
 
+Task order M4 (increment 3): T032 (provider and model foundation, schema), T033 (classification),
+then T034 (settings cards) and T035 (meal fit), then T036 (reuse planner), then T037 (Regenerate)
+and T038 (suggestion swaps), then T039 (smoke and browser checks). E9 to E12 are the M4 epics.
+
 Acceptance tests are written as pending files under `tests/acceptance/`, one file per PRD feature.
 `tests/acceptance/helpers.py` documents the fixtures and test-visible contracts that T001 and the
 feature tasks must provide.
@@ -49,6 +53,16 @@ feature tasks must provide.
 | AT-016 | M3 | Restyle F3: shared chips with `×N`, no staples, none when nothing is shared | `test_f15_shared_chips.py` | T027 |
 | AT-017 | M3 | Restyle F4: `serves S · cooking for P` on every recipe slot | `test_f16_servings_line.py` | T027 |
 | AT-018 | M3 | Restyle F5: `suggestion-saving` plus, minus and no-change text | `test_f17_suggestion_saving.py` | T030 |
+| AT-019 | M4 | C1: Test keeps typed values, key never echoed (status-line-only HTMX response) | `test_f18_input_retention.py` | T034 |
+| AT-020 | M4 | C2: Mealie card, confirmed Remove, Cancel, plan pages as not configured | `test_f19_mealie_card.py` | T034 |
+| AT-021 | M4 | C3: one provider, picker with no model field, card, confirmed Remove, Gemini used (supersedes two AT-009 examples) | `test_f20_single_provider.py` | T034 |
+| AT-022 | M4 | N1: first preferred available model stored and used, none available is an error, no model field | `test_f21_model_choice.py` | T033 |
+| AT-023 | M4 | C4: tags beat AI beat fits-all, not-a-meal never planned or offered, empty slot message | `test_f22_meal_fit.py` | T035 |
+| AT-024 | M4 | C5: reuse objective, perishable weight, canonical names, staples, X + Y over P + Q | `test_f23_reuse_planning.py` | T036 |
+| AT-025 | M4 | C5b: swap by reuse (`−3`), extra option stays, canonical chips and summary | `test_f24_reuse_suggestions.py` | T038 |
+| AT-026 | M4 | C6: Regenerate gives the other recipes, falls back to old ones only when needed | `test_f25_regenerate.py` | T037 |
+| AT-027 | M4 | C7: web search uses the chosen model, 404 gives a clear message, plan still shows | `test_f26_model_errors.py` | T032 |
+| AT-028 | M4 | N2, C8: batched and cached classification, edited recipe reclassified alone, failure notice, labels only | `test_f27_classification.py` | T038 (T033 builds the service) |
 
 ## E1 — Foundation and access
 
@@ -111,6 +125,36 @@ chips, servings line and suggestion savings (ADR-009, ADR-010), with no change i
 Tasks: T026 Design tokens, fonts and page frame; T027 Plan insights, summary bar, chips and
 servings line; T028 Plan page restyle; T029 New-plan form and settings restyle; T030 Suggestion
 cards and saving; T031 Restyle browser checks.
+
+## E9 — Provider and classification
+
+Goal: one linked AI provider with a model the app chooses, and the classification layer (recipe meal
+fit, ingredient canonical name and perishable flag) that planning, insights and suggestions use
+(ADR-011).
+
+Tasks: T032 Single provider and app-chosen model; T033 AI classification.
+
+## E10 — Settings cards
+
+Goal: a saved Mealie connection and AI provider are summary cards with a confirmed Remove, and
+Test keeps what the user typed (ADR-013).
+
+Tasks: T034 Settings cards and input retention.
+
+## E11 — Meal-aware reuse planning
+
+Goal: slots are filled only by recipes that suit the meal, the planner maximises reuse weighted to
+perishables, Regenerate gives a different plan, and suggestion swaps and plan figures follow the
+same reuse and canonical names (ADR-012).
+
+Tasks: T035 Meal fit; T036 Reuse planner; T037 Regenerate; T038 Suggestion swaps and canonical
+figures.
+
+## E12 — Fixes verification
+
+Goal: prove the real providers and the settings browser flow that unit and acceptance tests cannot.
+
+Tasks: T039 Smoke tests and settings browser flow.
 
 ## E7 — Web suggestions verification
 
