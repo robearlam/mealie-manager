@@ -130,7 +130,13 @@ def get_suggestion_service(
     if client is None:
         return None
     return SuggestionService(
-        db, client, providers, LibraryService(db, client), SiteRulesService(db), clock
+        db,
+        client,
+        providers,
+        LibraryService(db, client),
+        SiteRulesService(db),
+        clock,
+        classification=ClassificationService(db, providers, clock),
     )
 
 

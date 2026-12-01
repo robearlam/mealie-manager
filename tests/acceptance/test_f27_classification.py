@@ -10,8 +10,6 @@ reply also carries recipe text and extra fields that must never be stored; the t
 
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import (
     add_page,
     kind,
@@ -39,7 +37,6 @@ def _ten_recipes(fake_mealie: Any) -> None:
         fake_mealie.add_recipe(f"Recipe {index}", [f"ingredient {index}", "rice"])
 
 
-@pytest.mark.skip(reason="pending: F27 classification")
 def test_f27_ten_recipes_one_request_then_cached(logged_in_client, fake_mealie, fake_classifier):
     """PRD N2: a library of 10 recipes, none classified, provider linked → one classification
     request covers all 10, and a second Generate makes no classification request."""
@@ -57,7 +54,6 @@ def test_f27_ten_recipes_one_request_then_cached(logged_in_client, fake_mealie, 
     assert len(fake_classifier.requests) == requests_after_first
 
 
-@pytest.mark.skip(reason="pending: F27 classification")
 def test_f27_ingredient_keys_are_classified_once(logged_in_client, fake_mealie, fake_classifier):
     """PRD N2: ingredient keys not seen before are classified in one batch, and keys already
     classified are not requested again."""
@@ -75,7 +71,6 @@ def test_f27_ingredient_keys_are_classified_once(logged_in_client, fake_mealie, 
     assert [item for request in later for item in request.items] == ["new ingredient"]
 
 
-@pytest.mark.skip(reason="pending: F27 classification")
 def test_f27_an_edited_recipe_is_reclassified_alone(logged_in_client, fake_mealie, fake_classifier):
     """PRD N2: "Chicken stir-fry" is edited in Mealie (its updated time changes) → the next
     Generate re-classifies only that recipe."""
@@ -92,7 +87,6 @@ def test_f27_an_edited_recipe_is_reclassified_alone(logged_in_client, fake_meali
     assert [request.items for request in later] == [("Chicken stir-fry",)]
 
 
-@pytest.mark.skip(reason="pending: F27 classification")
 def test_f27_a_failed_classification_still_gives_a_plan(
     logged_in_client, fake_mealie, fake_classifier
 ):
@@ -112,7 +106,6 @@ def test_f27_a_failed_classification_still_gives_a_plan(
     assert all(kind(element) == "recipe" for element in slots(doc).values())
 
 
-@pytest.mark.skip(reason="pending: F27 classification")
 def test_f27_no_failure_shows_no_notice_and_no_provider_makes_no_requests(
     logged_in_client, fake_mealie, fake_classifier
 ):
@@ -130,7 +123,6 @@ def test_f27_no_failure_shows_no_notice_and_no_provider_makes_no_requests(
     assert not page(linked).has("classify-notice")
 
 
-@pytest.mark.skip(reason="pending: F27 classification")
 def test_f27_a_not_a_meal_recipe_is_never_planned(logged_in_client, fake_mealie, fake_classifier):
     """PRD N2: the mocked classifier says "Brownies" is not a meal → Brownies is never planned
     (and is not offered as a manual swap, see AT-023)."""
@@ -147,7 +139,6 @@ def test_f27_a_not_a_meal_recipe_is_never_planned(logged_in_client, fake_mealie,
     assert len(planned) == 2
 
 
-@pytest.mark.skip(reason="pending: F27 classification")
 def test_f27_a_web_suggestion_that_is_not_a_meal_is_dropped(
     logged_in_client, fake_mealie, fake_finder, fake_classifier
 ):
@@ -164,7 +155,6 @@ def test_f27_a_web_suggestion_that_is_not_a_meal_is_dropped(
     assert suggestions(page(response)) == []
 
 
-@pytest.mark.skip(reason="pending: F27 classification")
 def test_f27_a_web_suggestion_that_fits_no_planned_meal_is_dropped(
     logged_in_client, fake_mealie, fake_finder, fake_classifier
 ):
@@ -183,7 +173,6 @@ def test_f27_a_web_suggestion_that_fits_no_planned_meal_is_dropped(
     assert len(suggestions(page(breakfasts))) == 1
 
 
-@pytest.mark.skip(reason="pending: F27 classification")
 def test_f27_reply_text_besides_labels_is_never_stored(
     app, logged_in_client, fake_mealie, fake_classifier
 ):
@@ -217,7 +206,6 @@ def test_f27_reply_text_besides_labels_is_never_stored(
     assert "ingredient_classifications" in tables
 
 
-@pytest.mark.skip(reason="pending: F27 classification")
 def test_f27_cache_survives_removing_the_provider_but_is_unused(
     logged_in_client, fake_mealie, fake_classifier
 ):

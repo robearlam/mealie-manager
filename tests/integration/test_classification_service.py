@@ -307,3 +307,48 @@ def test_classification_uses_the_chosen_model(
     harness.run()
     assert {request.model for request in fake_classifier.requests} == {"m1"}
     assert {request.provider for request in fake_classifier.requests} == {"anthropic"}
+
+
+def test_classify_suggestion_without_a_provider_makes_no_request(
+    harness: Harness, fake_classifier: FakeClassifier
+) -> None:
+    result = harness.service.classify_suggestion("Soup", ["leek"])
+    assert (result.meals, dict(result.ingredients)) == (None, {})
+    assert fake_classifier.requests == []
+
+
+def test_classify_suggestion_returns_meals_and_stores_only_ingredient_labels(
+    app: FastAPI, harness: Harness, fake_classifier: FakeClassifier
+) -> None:
+    harness.link()
+    fake_classifier.meal_fit("Pancakes", "breakfast")
+    fake_classifier.label("milk", "milk", True)
+    fake_classifier.hostile = True
+    result = harness.service.classify_suggestion("Pancakes", ["milk", "flour"])
+    assert result.meals == frozenset({Meal.BREAKFAST})
+    assert result.ingredients["milk"] == IngredientLabel("milk", True)
+    assert set(result.ingredients) == {"milk", "flour"}
+    assert [r.kind for r in fake_classifier.requests] == ["recipes", "ingredients"]
+    stored = _table_text(app)
+    assert "Pancakes" not in stored
+    assert fake_classifier.hostile_text not in stored
+
+
+def test_classify_suggestion_does_not_request_labelled_keys_again(
+    harness: Harness, fake_classifier: FakeClassifier
+) -> None:
+    harness.link()
+    harness.service.classify_suggestion("Soup", ["leek"])
+    harness.service.classify_suggestion("Stew", ["leek", "beef"])
+    assert _requests(fake_classifier, "ingredients") == [("leek",), ("beef",)]
+
+
+def test_classify_suggestion_failure_never_raises(
+    harness: Harness, fake_classifier: FakeClassifier
+) -> None:
+    harness.link()
+    harness.service.classify_suggestion("Soup", ["leek"])
+    fake_classifier.fail = True
+    result = harness.service.classify_suggestion("Stew", ["leek", "beef"])
+    assert result.meals is None
+    assert set(result.ingredients) == {"leek"}

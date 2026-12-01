@@ -586,3 +586,17 @@
 - T037 (RUN-2026-12-01-T037-PLAN): The candidate loop's `break` becomes `continue` — the sort is now by (avoided, -gain), so a later candidate can still beat the best.
 - T037 (RUN-2026-12-01-T037-PLAN): No migration; the avoid set is derived from the old plan's stored slots at regenerate time, so pre-upgrade plans work unchanged.
 - T037 (RUN-2026-12-01-T037-PLAN): AT-026 is enabled in `acceptance.toml` with the marker removal, as T035 and T036 did.
+
+## T038 Plan (RUN-2026-12-02-T038-PLAN)
+
+- T038 (RUN-2026-12-02-T038-PLAN): A suggestion's meal fit comes from the AI label only, and an unclassifiable one fits every meal — `ScrapePreview` has no tags and classification failure must never block.
+- T038 (RUN-2026-12-02-T038-PLAN): The meal-fit check applies to fill targets as well as swap targets — the task says a suggestion's slot must fit its meal.
+- T038 (RUN-2026-12-02-T038-PLAN): The old "shares no key and no empty slot, then drop" rule is removed — AT-025 requires a no-gain suggestion to stay as an extra option (`none`).
+- T038 (RUN-2026-12-02-T038-PLAN): Swap scoring uses library-wide `name_weights` plus the suggestion's names — the ADR fixes one weight per name per planning call, so planner, insights and swaps must agree.
+- T038 (RUN-2026-12-02-T038-PLAN): One classification request per scraped suggestion, storing only its ingredient labels — recipe-level labels need a Mealie id the suggestion does not have yet.
+- T038 (RUN-2026-12-02-T038-PLAN): `ClassificationService.classify_suggestion` never raises and does not touch `plans.classification_failed` — that flag describes library classification at generation time.
+- T038 (RUN-2026-12-02-T038-PLAN): Approving an imported suggestion is not newly refused on meal fit (the new recipe has no label until the next Generate); the distinct refusal message from T035 QA stays out of scope.
+- T038 (RUN-2026-12-02-T038-PLAN): `SuggestionService` takes `classification` as an optional keyword, as `PlanEditService` did in T035 — existing constructions keep working.
+- T038 (RUN-2026-12-02-T038-PLAN): `acceptance.toml` flips AT-025 and AT-028 to `enabled = true` with the marker removal, as T035 to T037 did.
+- T038 (RUN-2026-12-02-T038-QA): Correctness-pass findings that a zero-overlap suggestion is stored as an unplaced card (suggestion.py:311, :359) contradict AT-025 example 2 and C5b, so they are spec questions, non-blocking; the plan's removal of the overlap drop rule stands.
+- T038 (RUN-2026-12-02-T038-QA): A classifier reply that omits the suggestion's id is treated like a classification failure (fits every meal), per the plan's "classification never blocks" decision; revisit in a hardening follow-up.
