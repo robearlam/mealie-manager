@@ -460,3 +460,11 @@
 - T029 (RUN-2026-12-01-T029-PLAN): Status success and error styling uses a `data-status` attribute derived from existing state, never from message text — messages are exact PRD wording.
 - T029 (RUN-2026-12-01-T029-PLAN): Control heights follow design.md (40px, 44px on phones), not the new-plan mockup's 44px — one rule for both pages.
 - T029 (RUN-2026-12-01-T029-PLAN): Structural literals the tokens lack (section and panel padding, layout gap, pill type) are allowed in `app.css` — same rule as T026; colours, radii and the 4px scale use tokens.
+- T027 (RUN-2026-12-01-T027-PLAN): `plan_insights` takes a `recipe_keys` mapping besides slots and staples — `SlotState` carries no ingredient keys, and this matches `place()` in `domain/suggestions.py`.
+- T027 (RUN-2026-12-01-T027-PLAN): `suggestion_saving` takes suggestion keys, placement and target instead of a suggestion object — the domain has no suggestion model and must stay free of service types.
+- T027 (RUN-2026-12-01-T027-PLAN): Promote `_union` to public `union_keys` in `domain/suggestions.py` and reuse it — one definition of distinct non-staple keys, as ADR-010 asks for reuse of the placement logic.
+- T027 (RUN-2026-12-01-T027-PLAN): Compute insights in `PlanService.get` — every render path (create, reload, edit, regenerate, approve) already uses it.
+- T027 (RUN-2026-12-01-T027-PLAN): `shared_counts` is a sorted tuple of pairs on the frozen result — keeps it immutable and deterministic.
+- T027 (RUN-2026-12-01-T027-PLAN): The servings line shows `serves S` only when servings is truthy — 0 and None both mean unknown, as in `serving_note`.
+- T027 (RUN-2026-12-01-T027-PLAN): Summary labels follow the design mockup while tests assert only the numbers — the task fixes test ids and number-only elements, not label wording.
+- T027 (RUN-2026-12-01-T027-QA): Chip test ids keep the raw normalised key (`shared-soy sauce`) per ADR-010 and AT-016. The Intake Review's kebab-case slug is unresolved. Changing it means amending ADR-010 and AT-016 together, so it is left for the human and did not block T027.
