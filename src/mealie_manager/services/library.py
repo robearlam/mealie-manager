@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from sqlalchemy.orm import Session
 
 from mealie_manager.clients.mealie import MealieApiError, MealieClient, MealieError
-from mealie_manager.db.repositories import RecipeCacheRepository
+from mealie_manager.db.repositories import ClassificationRepository, RecipeCacheRepository
 from mealie_manager.domain.ingredients import ingredient_keys
 from mealie_manager.domain.models import Recipe, RecipeDetail, RecipeSummary
 from mealie_manager.messages import MEALIE_NOT_CONNECTED
@@ -27,6 +27,7 @@ class LibraryService:
         self._session = session
         self._client = client
         self._cache = RecipeCacheRepository(session)
+        self._classifications = ClassificationRepository(session)
         self.problems: tuple[str, ...] = ()
 
     def refresh(self) -> tuple[Recipe, ...]:
@@ -67,7 +68,9 @@ class LibraryService:
                 date_updated=item.date_updated,
                 ingredient_keys=ingredient_keys(detail.ingredients),
             )
-        self._cache.delete_missing({item.id for item in summaries})
+        present = {item.id for item in summaries}
+        self._cache.delete_missing(present)
+        self._classifications.delete_missing_recipes(present)
         self._session.commit()
         for problem in problems:
             logger.warning("Library refresh: %s", problem)

@@ -15,7 +15,7 @@ from mealie_manager.clock import FixedClock
 from mealie_manager.config import Settings
 from mealie_manager.main import Overrides, create_app
 from tests.acceptance.helpers import set_password
-from tests.fakes.fake_llm import FakeUrlFinder
+from tests.fakes.fake_llm import FakeClassifier, FakeUrlFinder
 from tests.fakes.fake_mealie import FakeMealie
 
 TEST_SECRET_KEY = "test-secret-key-0123456789-abcdefghijklmnop"
@@ -43,6 +43,11 @@ def fake_finder() -> FakeUrlFinder:
 
 
 @pytest.fixture
+def fake_classifier(fake_finder: FakeUrlFinder) -> FakeClassifier:
+    return FakeClassifier(finder=fake_finder)
+
+
+@pytest.fixture
 def clock() -> FixedClock:
     return FixedClock(date(2026, 11, 30))
 
@@ -54,6 +59,7 @@ def app(
     clock: FixedClock,
     fake_mealie: FakeMealie,
     fake_finder: FakeUrlFinder,
+    fake_classifier: FakeClassifier,
 ) -> FastAPI:
     settings = Settings(secret_key=secret_key, data_dir=tmp_path / "data")
 
@@ -63,10 +69,17 @@ def app(
         fake_finder.model = model
         return fake_finder
 
+    def classifier_factory(provider: str, api_key: str, model: str | None) -> FakeClassifier:
+        fake_classifier.provider = provider
+        fake_classifier.api_key = api_key
+        fake_classifier.model = model
+        return fake_classifier
+
     overrides = Overrides(
         clock=clock,
         mealie_transport=fake_mealie.transport,
         finder_factory=finder_factory,
+        classifier_factory=classifier_factory,
         preferred_models=TEST_PREFERRED_MODELS,
     )
     return create_app(settings, overrides)

@@ -7,8 +7,6 @@ of models the key can use; ``None`` means the provider's whole preferred list.
 
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import add_page, link_provider, page, post_plan
 
 NONE_AVAILABLE = "None of the models Mealie Manager uses are available to this Anthropic key"
@@ -22,7 +20,6 @@ def _web_library(fake_mealie: Any, fake_finder: Any) -> None:
     fake_finder.urls = [url]
 
 
-@pytest.mark.skip(reason="pending: F21 model choice")
 def test_f21_first_preferred_model_is_chosen_and_used(
     logged_in_client, fake_mealie, fake_finder, fake_classifier
 ):
@@ -44,7 +41,6 @@ def test_f21_first_preferred_model_is_chosen_and_used(
     assert {request.model for request in fake_classifier.requests} == {"m1"}
 
 
-@pytest.mark.skip(reason="pending: F21 model choice")
 def test_f21_second_preferred_model_is_used_when_only_it_is_available(
     logged_in_client, fake_mealie, fake_finder
 ):
@@ -59,7 +55,6 @@ def test_f21_second_preferred_model_is_used_when_only_it_is_available(
     assert fake_finder.calls[-1].model == "m2"
 
 
-@pytest.mark.skip(reason="pending: F21 model choice")
 def test_f21_no_preferred_model_available_is_an_error_and_saves_nothing(
     logged_in_client, fake_finder
 ):
@@ -79,7 +74,6 @@ def test_f21_no_preferred_model_available_is_an_error_and_saves_nothing(
     assert settings.has("provider-picker")
 
 
-@pytest.mark.skip(reason="pending: F21 model choice")
 def test_f21_settings_never_show_a_model_field(logged_in_client, fake_finder):
     """PRD N1: settings never show a model field, before or after linking."""
     before = page(logged_in_client.get("/settings"))

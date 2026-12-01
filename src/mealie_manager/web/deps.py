@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from mealie_manager.clients.mealie import MealieClient
 from mealie_manager.clock import Clock
 from mealie_manager.services.auth import AuthService
+from mealie_manager.services.classification import ClassificationService
 from mealie_manager.services.denied_urls import DeniedUrlsService
 from mealie_manager.services.library import LibraryService
 from mealie_manager.services.plan_editing import PlanEditService
@@ -80,6 +81,7 @@ def get_provider_service(
         request.app.state.settings.secret_key,
         request.app.state.finder_factory,
         request.app.state.preferred_models,
+        request.app.state.classifier_factory,
     )
 
 
@@ -104,8 +106,15 @@ def get_plan_service(
     db: Annotated[Session, Depends(get_db)],
     client: Annotated[MealieClient | None, Depends(get_mealie_client)],
     clock: Annotated[Clock, Depends(get_clock)],
+    providers: Annotated[ProviderService, Depends(get_provider_service)],
 ) -> PlanService:
-    return PlanService(db, LibraryService(db, client), clock, client)
+    return PlanService(
+        db,
+        LibraryService(db, client),
+        clock,
+        client,
+        classification=ClassificationService(db, providers, clock),
+    )
 
 
 PlanServiceDep = Annotated[PlanService, Depends(get_plan_service)]
@@ -132,7 +141,9 @@ def set_ai_enabled(
     request: Request, providers: Annotated[ProviderService, Depends(get_provider_service)]
 ) -> None:
     """Record on the request whether an AI provider is linked, for the plan templates."""
-    request.state.ai_enabled = providers.linked_name() is not None
+    name = providers.linked_display_name()
+    request.state.ai_enabled = name is not None
+    request.state.ai_provider_name = name
 
 
 def get_denied_urls_service(db: Annotated[Session, Depends(get_db)]) -> DeniedUrlsService:

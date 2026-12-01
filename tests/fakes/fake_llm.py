@@ -1,11 +1,22 @@
 """Fake ``RecipeUrlFinder`` (ADR-007). It raises the real LLM errors for rejected keys and for a
 model the provider does not offer."""
 
+import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
-from mealie_manager.clients.llm.base import LlmAuthError, LlmModelNotFoundError
+from mealie_manager.clients.llm.base import (
+    LlmAuthError,
+    LlmModelNotFoundError,
+    LlmUnavailableError,
+    parse_ingredient_labels,
+    parse_recipe_labels,
+)
 from mealie_manager.clients.llm.registry import PROVIDERS
+from mealie_manager.domain.ingredients import IngredientLabel
+from mealie_manager.domain.models import MEAL_ORDER, Meal, RecipeToClassify
+
+HOSTILE_TEXT = "HOSTILE-reply-text-9d2f61c4-must-never-be-stored"
 
 
 @dataclass(frozen=True)
@@ -69,3 +80,110 @@ class FakeUrlFinder:
             )
         )
         return list(self.urls)
+
+
+@dataclass(frozen=True)
+class ClassifyRequest:
+    """One classification request: ``items`` are recipe names or ingredient keys."""
+
+    kind: str  # "recipes" or "ingredients"
+    items: tuple[str, ...]
+    provider: str
+    model: str | None
+
+
+@dataclass
+class FakeClassifier:
+    """Fake ``RecipeClassifier``. It builds a JSON reply and runs it through the real parsers,
+    so a parsing bug cannot hide behind the fake."""
+
+    finder: FakeUrlFinder | None = None
+    provider: str = "anthropic"
+    model: str | None = None
+    api_key: str = ""
+    requests: list[ClassifyRequest] = field(default_factory=list)
+    fail: bool = False
+    hostile: bool = False
+    hostile_text: str = HOSTILE_TEXT
+    _meal_fit: dict[str, tuple[Meal, ...]] = field(default_factory=dict)
+    _labels: list[tuple[str, str, bool]] = field(default_factory=list)
+
+    def meal_fit(self, name: str, *meals: str) -> None:
+        """Script the meals a recipe fits; no meals means it is not a meal."""
+        self._meal_fit[name] = tuple(Meal(meal) for meal in meals)
+
+    def label(self, substring: str, canonical: str, perishable: bool) -> None:
+        """Script the label for keys that contain ``substring`` (first match wins)."""
+        self._labels.append((substring, canonical, perishable))
+
+    def _display_name(self) -> str:
+        spec = PROVIDERS.get(self.provider)
+        return spec.display_name if spec else self.provider
+
+    def check_key(self) -> None:
+        if self.finder is not None:
+            self.finder.check_key()
+
+    def list_models(self) -> list[str]:
+        return [] if self.finder is None else self.finder.list_models()
+
+    def _attempt(self, kind: str, items: Sequence[str]) -> None:
+        """Log the request, then raise the provider errors a real adapter would."""
+        if self.model is None:
+            raise LlmUnavailableError(self._display_name())
+        self.requests.append(ClassifyRequest(kind, tuple(items), self.provider, self.model))
+        if self.fail:
+            raise LlmUnavailableError(self._display_name())
+
+    def _hostile_entry(self, extra: Mapping[str, object]) -> dict[str, object]:
+        return {**extra, "notes": self.hostile_text}
+
+    def classify_recipes(self, recipes: Sequence[RecipeToClassify]) -> dict[str, frozenset[Meal]]:
+        if not recipes:
+            return {}
+        self._attempt("recipes", [recipe.name for recipe in recipes])
+        entries = [
+            {"id": recipe.id, "meals": [m.value for m in self._meals_for(recipe.name)]}
+            for recipe in recipes
+        ]
+        reply: dict[str, object] = {"recipes": entries}
+        if self.hostile:
+            reply["recipes"] = [
+                *(self._hostile_entry(entry) for entry in entries),
+                {"id": "not-requested", "meals": [self.hostile_text], "text": self.hostile_text},
+            ]
+            reply["text"] = self.hostile_text
+        return parse_recipe_labels(
+            json.dumps(reply), (recipe.id for recipe in recipes), self._display_name()
+        )
+
+    def _meals_for(self, name: str) -> tuple[Meal, ...]:
+        return self._meal_fit.get(name, MEAL_ORDER)
+
+    def classify_ingredients(self, keys: Sequence[str]) -> dict[str, IngredientLabel]:
+        if not keys:
+            return {}
+        self._attempt("ingredients", keys)
+        entries: list[dict[str, object]] = []
+        for key in keys:
+            canonical, perishable = self._label_for(key)
+            entries.append({"key": key, "canonical_name": canonical, "perishable": perishable})
+        reply: dict[str, object] = {"ingredients": entries}
+        if self.hostile:
+            reply["ingredients"] = [
+                *(self._hostile_entry(entry) for entry in entries),
+                {
+                    "key": "not-requested",
+                    "canonical_name": self.hostile_text,
+                    "perishable": True,
+                    "text": self.hostile_text,
+                },
+            ]
+            reply["text"] = self.hostile_text
+        return parse_ingredient_labels(json.dumps(reply), keys, self._display_name())
+
+    def _label_for(self, key: str) -> tuple[str, bool]:
+        for substring, canonical, perishable in self._labels:
+            if substring in key:
+                return canonical, perishable
+        return key, False

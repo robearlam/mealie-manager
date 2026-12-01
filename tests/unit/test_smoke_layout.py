@@ -10,6 +10,7 @@ ALLOWED_IMPORTS = {
     "mealie_manager.clients.llm.base",
     "mealie_manager.clients.llm.registry",
     "mealie_manager.config",
+    "mealie_manager.domain.models",
 }
 
 

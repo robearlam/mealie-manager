@@ -5,7 +5,12 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
-from mealie_manager.clients.llm.base import LlmError, RecipeUrlFinder, pick_model
+from mealie_manager.clients.llm.base import (
+    LlmError,
+    RecipeClassifier,
+    RecipeUrlFinder,
+    pick_model,
+)
 from mealie_manager.clients.llm.registry import PROVIDERS, provider_spec
 from mealie_manager.db.models import LlmProvider
 from mealie_manager.db.repositories import LlmProviderRepository
@@ -20,6 +25,7 @@ from mealie_manager.messages import (
 from mealie_manager.security import SecretUnreadableError, decrypt, encrypt, mask
 
 type FinderFactory = Callable[[str, str, str | None], RecipeUrlFinder]  # (provider, key, model)
+type ClassifierFactory = Callable[[str, str, str | None], RecipeClassifier]
 
 
 class NoModelAvailableError(LlmError):
@@ -63,10 +69,12 @@ class ProviderService:
         secret_key: str,
         finder_factory: FinderFactory,
         preferred_models: Mapping[str, tuple[str, ...]],
+        classifier_factory: ClassifierFactory | None = None,
     ) -> None:
         self._session = session
         self._secret_key = secret_key
         self._finder_factory = finder_factory
+        self._classifier_factory = classifier_factory
         self._preferred = preferred_models
         self._providers = LlmProviderRepository(session)
 
@@ -78,6 +86,11 @@ class ProviderService:
         """The linked provider, or None when none is linked (F20)."""
         row = self._linked_row()
         return None if row is None else row.provider
+
+    def linked_display_name(self) -> str | None:
+        """The linked provider's display name, or None when none is linked (N2)."""
+        name = self.linked_name()
+        return None if name is None else provider_spec(name).display_name
 
     def views(self) -> list[ProviderView]:
         """One view per registered provider, in registry order (no network call)."""
@@ -163,8 +176,8 @@ class ProviderService:
         self._providers.delete(provider)
         self._session.commit()
 
-    def finder(self) -> RecipeUrlFinder | None:
-        """A finder for the linked provider, or None when there is none to use (F02).
+    def _resolve(self) -> tuple[str, str, str] | None:
+        """(provider, key, model) of the linked provider, or None when there is none to use.
 
         A row without a chosen model picks and stores one first; that may raise ``LlmError``.
         """
@@ -180,4 +193,22 @@ class ProviderService:
             model = self._pick(row.provider, key)
             self._providers.upsert(row.provider, row.api_key_enc, model)
             self._session.commit()
-        return self._finder_factory(row.provider, key, model)
+        return row.provider, key, model
+
+    def finder(self) -> RecipeUrlFinder | None:
+        """A finder for the linked provider, or None when there is none to use (F02).
+
+        A row without a chosen model picks and stores one first; that may raise ``LlmError``.
+        """
+        resolved = self._resolve()
+        return None if resolved is None else self._finder_factory(*resolved)
+
+    def classifier(self) -> RecipeClassifier | None:
+        """A classifier for the linked provider, or None when there is none to use (N2).
+
+        Like ``finder``, this may pick the model first and raise ``LlmError``.
+        """
+        if self._classifier_factory is None:
+            return None
+        resolved = self._resolve()
+        return None if resolved is None else self._classifier_factory(*resolved)

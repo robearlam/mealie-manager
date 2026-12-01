@@ -12,6 +12,7 @@ from mealie_manager.domain.models import MEAL_ORDER, LeftoverMode, Meal, PlanSta
 from mealie_manager.messages import (
     AI_DISABLED_NOTICE,
     ALREADY_SAVED_WARNING,
+    CLASSIFY_FAILED,
     DISCOVERY_NOTHING_NEW,
     MEALIE_NOT_CONNECTED,
     NO_RECIPE_SLOT,
@@ -224,6 +225,12 @@ def _render_plan(
     suggestion_status: str | None = None,
 ) -> HTMLResponse:
     template = "partials/plan_grid.html" if request.headers.get("hx-request") == "true" else None
+    provider_name = getattr(request.state, "ai_provider_name", None)
+    classify_text = (
+        CLASSIFY_FAILED.format(name=provider_name)
+        if plan.classification_failed and provider_name
+        else None
+    )
     return render(
         request,
         template or "pages/plan.html",
@@ -231,6 +238,7 @@ def _render_plan(
         plan=plan,
         ai_enabled=getattr(request.state, "ai_enabled", True),
         ai_disabled_text=AI_DISABLED_NOTICE,
+        classify_text=classify_text,
         discovery_status=discovery_status,
         suggestion_status=suggestion_status,
         no_recipe_text=NO_RECIPE_SLOT,

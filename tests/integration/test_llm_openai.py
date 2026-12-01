@@ -16,6 +16,8 @@ from mealie_manager.clients.llm.base import (
     LlmUnavailableError,
 )
 from mealie_manager.clients.llm.openai import OpenAiUrlFinder
+from mealie_manager.domain.ingredients import IngredientLabel
+from mealie_manager.domain.models import Meal, RecipeToClassify
 
 KEY = "sk-openai-secret-key-1234"
 BODY_MARKER = "provider-body-secret"
@@ -240,3 +242,69 @@ def test_key_never_appears_in_repr_or_errors(api: FakeOpenAiApi) -> None:
     assert KEY not in repr(info.value)
     assert KEY not in str(info.value)
     assert KEY not in repr(finder)
+
+
+RECIPES_REPLY = '{"recipes": [{"id": "r1", "meals": ["dinner"]}]}'
+INGREDIENTS_REPLY = (
+    '{"ingredients": [{"key": "leek", "canonical_name": "Leek", "perishable": true}]}'
+)
+TO_CLASSIFY = [RecipeToClassify("r1", "Leek soup", ("leek",))]
+
+
+def test_classify_recipes_sends_one_request_with_the_model_and_no_tools(
+    api: FakeOpenAiApi,
+) -> None:
+    reply(api, message(RECIPES_REPLY))
+    found = api.finder().classify_recipes(TO_CLASSIFY)
+    assert found == {"r1": frozenset({Meal.DINNER})}
+    assert len(api.requests) == 1
+    body = api.body()
+    assert body["model"] == "model-x"
+    assert "tools" not in body
+    assert "Leek soup" in body["input"]
+
+
+def test_classify_ingredients_sends_one_request_and_parses_labels(api: FakeOpenAiApi) -> None:
+    reply(api, message(INGREDIENTS_REPLY))
+    found = api.finder().classify_ingredients(["leek"])
+    assert found == {"leek": IngredientLabel("leek", True)}
+    assert len(api.requests) == 1
+    assert "tools" not in api.body()
+
+
+def test_classification_404_is_a_missing_model(api: FakeOpenAiApi) -> None:
+    api.respond("POST", "/v1/responses", 404, ERROR_BODY)
+    with pytest.raises(LlmModelNotFoundError):
+        api.finder("model-x").classify_recipes(TO_CLASSIFY)
+
+
+def test_classification_500_and_unparseable_reply_are_unavailable(api: FakeOpenAiApi) -> None:
+    api.respond("POST", "/v1/responses", 500, ERROR_BODY)
+    with pytest.raises(LlmUnavailableError) as failed:
+        api.finder().classify_ingredients(["leek"])
+    assert str(failed.value) == "OpenAI returned an error (500)"
+    reply(api, message(RECIPE_TEXT))
+    with pytest.raises(LlmUnavailableError) as unparseable:
+        api.finder().classify_recipes(TO_CLASSIFY)
+    assert RECIPE_TEXT not in str(unparseable.value)
+
+
+def test_classification_without_a_model_or_items_makes_no_request(api: FakeOpenAiApi) -> None:
+    with pytest.raises(LlmUnavailableError):
+        api.finder(None).classify_recipes(TO_CLASSIFY)
+    with pytest.raises(LlmUnavailableError):
+        api.finder(None).classify_ingredients(["leek"])
+    assert api.finder().classify_recipes([]) == {}
+    assert api.finder().classify_ingredients([]) == {}
+    assert api.requests == []
+
+
+def test_hostile_classification_reply_keeps_labels_only(api: FakeOpenAiApi) -> None:
+    hostile = (
+        '{"text": "HOSTILE", "recipes": [{"id": "r1", "meals": ["dinner"], "notes": "HOSTILE"},'
+        ' {"id": "x", "meals": ["HOSTILE"]}]}'
+    )
+    reply(api, message(hostile))
+    found = api.finder().classify_recipes(TO_CLASSIFY)
+    assert found == {"r1": frozenset({Meal.DINNER})}
+    assert "HOSTILE" not in repr(found)

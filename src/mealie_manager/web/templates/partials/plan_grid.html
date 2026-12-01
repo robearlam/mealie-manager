@@ -72,6 +72,7 @@
     </tbody>
   </table>
   {% if not ai_enabled %}<p role="status" data-testid="ai-disabled-notice">{{ ai_disabled_text }}</p>{% endif %}
+  {% if classify_text %}<p role="status" data-testid="classify-notice">{{ classify_text }}</p>{% endif %}
   {% if discovery_status %}<p role="status" data-testid="discovery-status">{{ discovery_status }}</p>{% endif %}
   {% if not plan.exhaustive %}<p role="status" data-testid="plan-approximate">{{ approximate_text }}</p>{% endif %}
   {% if plan.suggestions %}

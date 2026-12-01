@@ -187,7 +187,7 @@ task = "T033"
 path = "tests/acceptance/test_f21_model_choice.py"
 milestone = "M4"
 increment = 3
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-023"

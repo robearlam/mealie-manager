@@ -132,6 +132,18 @@ class Recipe:
 
 
 @dataclass(frozen=True, slots=True)
+class RecipeToClassify:
+    """What a classification request carries per recipe: id, name and sorted ingredient keys.
+
+    Recipe text beyond this is never sent or kept (N2).
+    """
+
+    id: str
+    name: str
+    ingredient_keys: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class MealplanEntry:
     """One entry of Mealie's meal plan; ``recipe_id`` is None for notes."""
 

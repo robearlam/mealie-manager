@@ -8,6 +8,7 @@ from google import genai
 from google.genai import errors, types
 
 from mealie_manager.clients.llm.base import (
+    ClassifierMixin,
     LlmAuthError,
     LlmModelNotFoundError,
     LlmUnavailableError,
@@ -25,8 +26,11 @@ _BAD_KEY_REASON = "API_KEY_INVALID"
 _TRANSPORT_ERRORS = (httpx.TransportError, httpx2.TransportError)
 
 
-class GeminiUrlFinder:
-    """Finds recipe URLs through Gemini's Google Search tool. Implements ``RecipeUrlFinder``."""
+class GeminiUrlFinder(ClassifierMixin):
+    """Finds recipe URLs through Gemini's Google Search tool and classifies. Implements
+    ``RecipeUrlFinder`` and ``RecipeClassifier``."""
+
+    provider_name = PROVIDER_NAME
 
     def __init__(
         self,
@@ -73,6 +77,15 @@ class GeminiUrlFinder:
         except (errors.APIError, *_TRANSPORT_ERRORS) as exc:
             raise _translate(exc, model) from exc
         return parse_recipe_urls(response.text or "")
+
+    def _complete_text(self, prompt: str) -> str:
+        """One request with the chosen model and no tools; the reply's text."""
+        model = require_model(PROVIDER_NAME, self.model)
+        try:
+            response = self._client.models.generate_content(model=model, contents=prompt)
+        except (errors.APIError, *_TRANSPORT_ERRORS) as exc:
+            raise _translate(exc, model) from exc
+        return response.text or ""
 
 
 def _is_bad_key(exc: errors.APIError) -> bool:

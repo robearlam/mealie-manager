@@ -56,6 +56,9 @@ NO_SWAP_OPTIONS = "No other recipe is allowed here"
 # Web discovery (F02, F06).
 AI_DISABLED_NOTICE = "Link an AI provider to find recipes on the web"
 
+# AI classification (N2). The PRD gives the wording.
+CLASSIFY_FAILED = "Couldn't classify some recipes with {name}; they can fill any meal for now."
+
 # Approving and denying suggestions (F07). The PRD names no wording; these follow its style.
 SUGGESTION_IMPORTED_PLACED = "Imported {title} and added it to {slot}"
 SUGGESTION_IMPORTED_SLOT_CHANGED = (

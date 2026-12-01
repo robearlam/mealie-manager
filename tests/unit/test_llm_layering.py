@@ -1,7 +1,9 @@
 from pathlib import Path
 
 from mealie_manager.clients.llm.anthropic import AnthropicUrlFinder
-from mealie_manager.clients.llm.base import RecipeUrlFinder
+from mealie_manager.clients.llm.base import LlmAdapter, RecipeClassifier, RecipeUrlFinder
+from mealie_manager.clients.llm.gemini import GeminiUrlFinder
+from mealie_manager.clients.llm.openai import OpenAiUrlFinder
 from tests.unit.test_import_direction import PACKAGE, SRC, imported_modules
 
 LLM_DIR = SRC / "clients" / "llm"
@@ -33,3 +35,13 @@ def test_llm_clients_do_not_import_services_or_web() -> None:
 def test_anthropic_finder_satisfies_protocol() -> None:
     finder: RecipeUrlFinder = AnthropicUrlFinder("sk-ant-test", "m")  # checked by mypy
     assert finder is not None
+
+
+def test_adapters_satisfy_the_classifier_port_and_the_registry_type() -> None:
+    adapters: list[LlmAdapter] = [
+        AnthropicUrlFinder("sk-ant-test", "m"),
+        OpenAiUrlFinder("sk-test", "m"),
+        GeminiUrlFinder("key-test", "m"),
+    ]  # checked by mypy
+    classifiers: list[RecipeClassifier] = list(adapters)
+    assert len(classifiers) == 3

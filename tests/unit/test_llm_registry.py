@@ -6,6 +6,7 @@ from mealie_manager.clients.llm.openai import OpenAiUrlFinder
 from mealie_manager.clients.llm.registry import (
     PROVIDERS,
     UnknownProviderError,
+    create_classifier,
     create_finder,
     provider_spec,
 )
@@ -48,6 +49,23 @@ def test_create_finder_builds_each_provider_with_the_model_as_given(
     finder = create_finder(name, "test-key", model)
     assert isinstance(finder, cls)
     assert finder.model == model
+
+
+@pytest.mark.parametrize(
+    ("name", "cls"),
+    [("anthropic", AnthropicUrlFinder), ("openai", OpenAiUrlFinder), ("gemini", GeminiUrlFinder)],
+)
+def test_create_classifier_builds_the_same_adapter_with_the_model(
+    name: str, cls: type[AnthropicUrlFinder | OpenAiUrlFinder | GeminiUrlFinder]
+) -> None:
+    classifier = create_classifier(name, "test-key", "custom-model")
+    assert isinstance(classifier, cls)
+    assert classifier.model == "custom-model"
+
+
+def test_create_classifier_rejects_an_unknown_provider() -> None:
+    with pytest.raises(UnknownProviderError):
+        create_classifier("nope", "key")
 
 
 def test_create_finder_without_a_model_has_none() -> None:

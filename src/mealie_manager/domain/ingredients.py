@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Iterable
+from dataclasses import dataclass
 
 from mealie_manager.domain.models import IngredientLine
 
@@ -16,6 +17,14 @@ _UNITS = (
 _UNIT = re.compile(rf"^\s*(?:{_UNITS})(?:es|s)?\.?(?=\s|$)\s*")
 _OF = re.compile(r"^of\s+")
 _PARENTHETICAL = re.compile(r"\([^)]*\)")
+
+
+@dataclass(frozen=True, slots=True)
+class IngredientLabel:
+    """AI labels for one ingredient key: its canonical name and whether it is perishable (N2)."""
+
+    canonical_name: str
+    perishable: bool
 
 
 def ingredient_key(line: IngredientLine) -> str:

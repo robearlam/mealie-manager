@@ -6,6 +6,7 @@ import httpx2
 import openai
 
 from mealie_manager.clients.llm.base import (
+    ClassifierMixin,
     LlmAuthError,
     LlmModelNotFoundError,
     LlmUnavailableError,
@@ -18,8 +19,11 @@ PROVIDER_NAME = "OpenAI"
 TIMEOUT_SECONDS = 60.0
 
 
-class OpenAiUrlFinder:
-    """Finds recipe URLs through OpenAI web search. Implements ``RecipeUrlFinder``."""
+class OpenAiUrlFinder(ClassifierMixin):
+    """Finds recipe URLs through OpenAI web search and classifies. Implements
+    ``RecipeUrlFinder`` and ``RecipeClassifier``."""
+
+    provider_name = PROVIDER_NAME
 
     def __init__(
         self, api_key: str, model: str | None, *, http_client: httpx2.Client | None = None
@@ -59,6 +63,15 @@ class OpenAiUrlFinder:
         except openai.APIError as exc:
             raise _translate(exc, model) from exc
         return parse_recipe_urls(response.output_text)
+
+    def _complete_text(self, prompt: str) -> str:
+        """One request with the chosen model and no tools; the reply's output text."""
+        model = require_model(PROVIDER_NAME, self.model)
+        try:
+            response = self._client.responses.create(model=model, input=prompt)
+        except openai.APIError as exc:
+            raise _translate(exc, model) from exc
+        return response.output_text
 
 
 def _translate(

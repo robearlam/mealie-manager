@@ -1,7 +1,7 @@
 """Repositories: the only place that builds SQLAlchemy queries."""
 
 import datetime as dt
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
@@ -9,15 +9,18 @@ from sqlalchemy.orm import Session
 from mealie_manager.db.models import (
     AppSettings,
     DeniedUrl,
+    IngredientClassification,
     LlmProvider,
     Plan,
     PlanSlot,
     RecipeCache,
+    RecipeClassification,
     SiteRule,
     Suggestion,
 )
 from mealie_manager.domain.edits import SlotState
-from mealie_manager.domain.models import MEAL_ORDER, PlanStatus, SaveStatus, SlotKind
+from mealie_manager.domain.ingredients import IngredientLabel
+from mealie_manager.domain.models import MEAL_ORDER, Meal, PlanStatus, SaveStatus, SlotKind
 from mealie_manager.domain.planner import PlannedSlot
 
 SETTINGS_ID = 1
@@ -64,6 +67,59 @@ class RecipeCacheRepository:
             self._session.execute(delete(RecipeCache).where(RecipeCache.mealie_id.in_(stale)))
 
 
+class ClassificationRepository:
+    """Access to ``recipe_classifications`` and ``ingredient_classifications`` (N2)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def recipe_rows(self) -> dict[str, tuple[frozenset[Meal], str | None]]:
+        """Meal fit and the source updated time per recipe id."""
+        rows = self._session.scalars(select(RecipeClassification)).all()
+        return {
+            row.mealie_id: (frozenset(Meal(meal) for meal in row.meal_fit), row.source_updated)
+            for row in rows
+        }
+
+    def ingredient_rows(self) -> dict[str, IngredientLabel]:
+        """The label per ingredient key."""
+        rows = self._session.scalars(select(IngredientClassification)).all()
+        return {row.key: IngredientLabel(row.canonical_name, row.perishable) for row in rows}
+
+    def upsert_recipes(
+        self, rows: Mapping[str, tuple[frozenset[Meal], str | None]], now: dt.datetime
+    ) -> None:
+        """Store labels (meal fit as a list in meal order) and the time they were made."""
+        for mealie_id, (meals, source_updated) in rows.items():
+            self._session.merge(
+                RecipeClassification(
+                    mealie_id=mealie_id,
+                    meal_fit=[meal.value for meal in MEAL_ORDER if meal in meals],
+                    source_updated=source_updated,
+                    classified_at=now,
+                )
+            )
+
+    def upsert_ingredients(self, rows: Mapping[str, IngredientLabel], now: dt.datetime) -> None:
+        """Store ingredient labels and the time they were made."""
+        for key, label in rows.items():
+            self._session.merge(
+                IngredientClassification(
+                    key=key,
+                    canonical_name=label.canonical_name,
+                    perishable=label.perishable,
+                    classified_at=now,
+                )
+            )
+
+    def delete_missing_recipes(self, keep_ids: Collection[str]) -> None:
+        """Remove recipe labels whose recipe is not in ``keep_ids``."""
+        # A single DELETE: it must not read the table, so a library with no provider never does.
+        self._session.execute(
+            delete(RecipeClassification).where(RecipeClassification.mealie_id.not_in(set(keep_ids)))
+        )
+
+
 class PlanRepository:
     """Access to ``plans`` and ``plan_slots``."""
 
@@ -82,6 +138,7 @@ class PlanRepository:
         seed: int,
         slots: Sequence[PlannedSlot],
         exhaustive: bool = True,
+        classification_failed: bool = False,
     ) -> int:
         """Store a draft plan with one slot per entry of ``slots``; return its id."""
         plan = Plan(
@@ -94,6 +151,7 @@ class PlanRepository:
             seed=seed,
             status=PlanStatus.DRAFT.value,
             exhaustive=exhaustive,
+            classification_failed=classification_failed,
         )
         self._session.add(plan)
         self._session.flush()
@@ -172,6 +230,11 @@ class PlanRepository:
 
     def set_exhaustive(self, plan_id: int, exhaustive: bool) -> None:
         self._session.execute(update(Plan).where(Plan.id == plan_id).values(exhaustive=exhaustive))
+
+    def set_classification_failed(self, plan_id: int, failed: bool) -> None:
+        self._session.execute(
+            update(Plan).where(Plan.id == plan_id).values(classification_failed=failed)
+        )
 
     def apply_states(self, plan_id: int, states: Sequence[SlotState]) -> None:
         """Write edited slot states; each changed row goes back to pending (F10)."""

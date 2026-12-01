@@ -9,8 +9,9 @@ import os
 import pytest
 
 from mealie_manager.clients.llm.base import pick_model
-from mealie_manager.clients.llm.registry import create_finder
+from mealie_manager.clients.llm.registry import create_classifier, create_finder
 from mealie_manager.config import PREFERRED_MODELS
+from mealie_manager.domain.models import Meal, RecipeToClassify
 
 pytestmark = pytest.mark.smoke
 
@@ -35,6 +36,12 @@ def _smoke(provider: str, env_var: str) -> None:
     for url in urls:
         assert isinstance(url, str), label
         assert url.startswith(("http://", "https://")), f"{label}: {url!r}"
+    recipe = RecipeToClassify("smoke-1", "Chicken and rice bake", ("chicken", "rice"))
+    fit = create_classifier(provider, key, model).classify_recipes([recipe])
+    assert set(fit) <= {"smoke-1"}, label
+    assert all(meals <= set(Meal) for meals in fit.values()), label
+    labels = create_classifier(provider, key, model).classify_ingredients(["chicken", "rice"])
+    assert set(labels) <= {"chicken", "rice"}, label
 
 
 def test_anthropic_returns_recipe_urls() -> None:
