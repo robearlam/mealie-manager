@@ -256,6 +256,11 @@
 - T026 (RUN-2026-12-01-T026-PLAN): Font digests are learned from a first `factory-fetch` run and then pinned with `--sha256` — the PRD gives URLs, not hashes.
 - T026 (RUN-2026-12-01-T026-PLAN): The Pico integration test in `test_web_shell.py` is replaced, not kept — ADR-009 supersedes the Pico choice.
 
+## T026 QA (RUN-2026-12-01-T026-QA-REV2)
+
+- T026 (RUN-2026-12-01-T026-QA-REV2): The plan decision on literal structural sizes stands; AGENTS.md's "sizes ... from tokens" is read as colours, spacing and radii, since tokens.css defines no size variables.
+- T026 (RUN-2026-12-01-T026-QA-REV2): The neutral `.warning` styling stands — saffron is reserved for shared ingredients (design.md, design standard).
+
 ## T025 Plan (RUN-2026-11-30-T025-PLAN)
 
 - T025 (RUN-2026-11-30-T025-PLAN): The flag is stored as `plans.exhaustive` (default true) via Alembic revision 0002 — the search is time-budgeted, so a reload cannot recompute it.
