@@ -2,8 +2,6 @@
 
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import (
     add_page,
     link_provider,
@@ -31,7 +29,6 @@ def _counts(doc: Any) -> tuple[str, str, str]:
     )
 
 
-@pytest.mark.skip(reason="pending: F14 plan summary bar")
 def test_f14_summary_counts_for_the_shared_ingredients_library(logged_in_client, fake_mealie):
     """PRD change F2: A + D, 2 dinners, leftovers=none → 5 to buy, 3 shared (peppers, rice,
     soy sauce) and 0 from leftovers. Each count element holds only its number."""
@@ -42,7 +39,6 @@ def test_f14_summary_counts_for_the_shared_ingredients_library(logged_in_client,
     assert _counts(page(response)) == ("5", "3", "0")
 
 
-@pytest.mark.skip(reason="pending: F14 plan summary bar")
 def test_f14_summary_ignores_staples(logged_in_client, fake_mealie):
     """PRD change F2: to buy excludes staples; `salt` in both recipes changes no count."""
     _shared_library(fake_mealie, extra=["salt"])
@@ -52,7 +48,6 @@ def test_f14_summary_ignores_staples(logged_in_client, fake_mealie):
     assert _counts(page(response)) == ("5", "3", "0")
 
 
-@pytest.mark.skip(reason="pending: F14 plan summary bar")
 def test_f14_summary_counts_leftover_slots(logged_in_client, fake_mealie):
     """PRD change F2: people=2, leftovers=same_meal, a dinner with servings=4 → the
     leftovers count is 1."""
@@ -76,7 +71,6 @@ def test_f14_summary_counts_leftover_slots(logged_in_client, fake_mealie):
     assert doc.text("summary-to-buy") == "4"
 
 
-@pytest.mark.skip(reason="pending: F14 plan summary bar")
 def test_f14_summary_is_shown_when_the_plan_page_is_reloaded(logged_in_client, fake_mealie):
     """ADR-010: the figures are derived, so GET /plans/<id> shows the same counts."""
     _shared_library(fake_mealie)
@@ -87,7 +81,6 @@ def test_f14_summary_is_shown_when_the_plan_page_is_reloaded(logged_in_client, f
     assert _counts(page(reloaded)) == ("5", "3", "0")
 
 
-@pytest.mark.skip(reason="pending: F14 plan summary bar")
 def test_f14_review_link_points_at_the_suggestions_section(
     logged_in_client, fake_mealie, fake_finder
 ):

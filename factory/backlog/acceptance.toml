@@ -121,7 +121,7 @@ task = "T027"
 path = "tests/acceptance/test_f14_plan_summary.py"
 milestone = "M3"
 increment = 2
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-016"
@@ -130,7 +130,7 @@ task = "T027"
 path = "tests/acceptance/test_f15_shared_chips.py"
 milestone = "M3"
 increment = 2
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-017"
@@ -139,7 +139,7 @@ task = "T027"
 path = "tests/acceptance/test_f16_servings_line.py"
 milestone = "M3"
 increment = 2
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-018"

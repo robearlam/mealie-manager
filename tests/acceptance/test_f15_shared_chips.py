@@ -3,8 +3,6 @@
 import re
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import page, post_plan
 
 _CHIP = re.compile(r"^shared-")
@@ -21,7 +19,6 @@ def _library(fake_mealie: Any, extra: list[str] | None = None) -> None:
     )
 
 
-@pytest.mark.skip(reason="pending: F15 shared-ingredient chips")
 def test_f15_shared_ingredients_get_chips_with_counts(logged_in_client, fake_mealie):
     """PRD change F3: slot A shows peppers x2, rice x2 and soy sauce x2 (the times sign is
     U+00D7) and no chip for chicken. Both cooked meals use the three shared ingredients, so each
@@ -39,7 +36,6 @@ def test_f15_shared_ingredients_get_chips_with_counts(logged_in_client, fake_mea
     assert doc.all("shared-egg") == []
 
 
-@pytest.mark.skip(reason="pending: F15 shared-ingredient chips")
 def test_f15_a_recipe_that_shares_nothing_shows_no_chips(logged_in_client, fake_mealie):
     """PRD change F3: a recipe that shares nothing shows no chips."""
     fake_mealie.add_recipe("Beef lasagne", ["beef mince", "pasta sheets", "tomato", "cheese"])
@@ -50,7 +46,6 @@ def test_f15_a_recipe_that_shares_nothing_shows_no_chips(logged_in_client, fake_
     assert page(response).matching(_CHIP) == []
 
 
-@pytest.mark.skip(reason="pending: F15 shared-ingredient chips")
 def test_f15_staples_never_get_a_chip(logged_in_client, fake_mealie):
     """PRD change F3: staples (salt, olive oil...) never get a chip, even when every cooked
     meal uses them."""
@@ -64,7 +59,6 @@ def test_f15_staples_never_get_a_chip(logged_in_client, fake_mealie):
     assert doc.all("shared-peppers") != []
 
 
-@pytest.mark.skip(reason="pending: F15 shared-ingredient chips")
 def test_f15_a_leftover_slot_is_not_a_second_cooked_meal(logged_in_client, fake_mealie):
     """Intake assumption: cooked meals are recipe slots only, so a leftover of a recipe does
     not make its ingredients shared."""

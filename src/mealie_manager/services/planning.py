@@ -3,7 +3,7 @@
 import datetime as dt
 import secrets
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from sqlalchemy.orm import Session
 
@@ -14,6 +14,8 @@ from mealie_manager.db.repositories import (
     SettingsRepository,
     SuggestionRepository,
 )
+from mealie_manager.domain.edits import SlotState
+from mealie_manager.domain.insights import PlanInsights, plan_insights
 from mealie_manager.domain.models import (
     MEAL_ORDER,
     LeftoverMode,
@@ -49,6 +51,8 @@ class SlotView:
     save_status: str = "pending"
     save_error: str | None = None
     id: int = 0
+    servings: int | None = None
+    shared: tuple[tuple[str, int], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,6 +89,7 @@ class PlanView:
     slots: tuple[SlotView, ...]
     exhaustive: bool = True
     suggestions: tuple[SuggestionView, ...] = ()
+    insights: PlanInsights = field(default_factory=PlanInsights)
 
     @property
     def end(self) -> dt.date:
@@ -212,13 +217,39 @@ class PlanService:
             return None
         return serving_note(servings[recipe_id], people)
 
+    @staticmethod
+    def _shared(
+        kind: str,
+        recipe_id: str | None,
+        recipe_keys: dict[str, frozenset[str]],
+        counts: dict[str, int],
+    ) -> tuple[tuple[str, int], ...]:
+        """The slot's recipe keys that two or more cooked meals use, sorted (F15)."""
+        if kind != SlotKind.RECIPE.value or recipe_id is None:
+            return ()
+        keys = recipe_keys.get(recipe_id, ())
+        return tuple(sorted((key, counts[key]) for key in keys if key in counts))
+
     def get(self, plan_id: int) -> PlanView | None:
         """The plan and its slots, or None when it does not exist."""
         plan = self._plans.get(plan_id)
         if plan is None:
             return None
-        servings = {recipe.id: recipe.servings for recipe in self._library.cached()}
+        cached = self._library.cached()
+        servings = {recipe.id: recipe.servings for recipe in cached}
+        recipe_keys = {recipe.id: recipe.ingredient_keys for recipe in cached}
         rows = self._plans.slots(plan_id)
+        insights = plan_insights(
+            [
+                SlotState(
+                    row.date, row.meal, SlotKind(row.kind), row.mealie_recipe_id, row.recipe_name
+                )
+                for row in rows
+            ],
+            recipe_keys,
+            self._settings.get().staples,
+        )
+        counts = dict(insights.shared_counts)
         slots = tuple(
             SlotView(
                 row.date,
@@ -230,6 +261,8 @@ class PlanService:
                 row.save_status,
                 row.save_error,
                 row.id,
+                servings.get(row.mealie_recipe_id) if row.mealie_recipe_id else None,
+                self._shared(row.kind, row.mealie_recipe_id, recipe_keys, counts),
             )
             for row in rows
         )
@@ -244,6 +277,7 @@ class PlanService:
             status=plan.status,
             slots=slots,
             exhaustive=plan.exhaustive,
+            insights=insights,
             suggestions=tuple(
                 SuggestionView(
                     row.id,
