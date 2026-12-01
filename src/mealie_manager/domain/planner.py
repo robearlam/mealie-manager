@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from mealie_manager.domain.ingredients import staple_set
-from mealie_manager.domain.models import LeftoverMode, Recipe, SlotKind
+from mealie_manager.domain.models import LeftoverMode, Meal, Recipe, SlotKind
 from mealie_manager.domain.slots import Slot, leftover_target
 from mealie_manager.domain.variety import is_allowed
 
@@ -70,7 +70,11 @@ class _Search:
         max_seconds: float,
         target_of: list[int],
         has_leftover: list[bool],
+        slot_meals: list[Meal],
+        fits: list[frozenset[Meal]],
     ) -> None:
+        self.slot_meals = slot_meals
+        self.fits = fits
         self.target_of = target_of
         self.has_leftover = has_leftover
         self.source = [-1] * len(slot_dates)
@@ -129,7 +133,12 @@ class _Search:
             return
         day = self.slot_dates[depth]
         n = self.no_repeat_days
-        free = [i for i in range(len(self.keys)) if is_allowed(self.last_cook[i], day, n)]
+        meal = self.slot_meals[depth]
+        free = [
+            i
+            for i in range(len(self.keys))
+            if meal in self.fits[i] and is_allowed(self.last_cook[i], day, n)
+        ]
         if not free:
             self._step(depth, empties + 1, -1)
             return
@@ -195,8 +204,12 @@ def plan_meals(
     max_seconds: float = MAX_SECONDS,
     people: int = 1,
     leftovers: LeftoverMode = LeftoverMode.NONE,
+    meal_fit: Mapping[str, frozenset[Meal]] | None = None,
 ) -> PlanOutcome:
-    """Fill ``slots`` minimising (empty slots, distinct ingredient keys) (F04, F05, F12).
+    """Fill ``slots`` minimising (empty slots, distinct ingredient keys) (F04, F05, F12, C4).
+
+    ``meal_fit`` (recipe id -> meals it suits) limits a cooked slot to recipes that suit its
+    meal; a missing id or no mapping means every meal. Leftover slots ignore it.
 
     A recipe may fill a slot only when the no-repeat window allows it, counting
     ``last_cooked`` (recipe id -> last date from Mealie) and earlier slots of this plan.
@@ -219,6 +232,9 @@ def plan_meals(
     last_cook = [history.get(recipe.id) for recipe in ordered]
     slot_dates = [slot.date for slot in slots]
     has_leftover = [leftover_portions(recipe.servings, people) >= people for recipe in ordered]
+    every_meal = frozenset(Meal)
+    fit_of = meal_fit or {}
+    fits = [fit_of.get(recipe.id, every_meal) for recipe in ordered]
     search = _Search(
         indexed,
         slot_dates,
@@ -230,6 +246,8 @@ def plan_meals(
         max_seconds,
         _target_indices(slots, leftovers),
         has_leftover,
+        [slot.meal for slot in slots],
+        fits,
     )
     search.run(0, 0)
     planned = tuple(

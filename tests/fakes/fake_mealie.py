@@ -36,6 +36,8 @@ class FakeRecipe:
     org_url: str | None = None
     date_updated: str = "2026-01-01T00:00:00Z"
     foods: dict[str, str] = field(default_factory=dict)
+    tags: list[str] = field(default_factory=list)
+    categories: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -121,6 +123,8 @@ class FakeMealie:
         servings: int | None = None,
         org_url: str | None = None,
         foods: dict[str, str] | None = None,
+        tags: list[str] | None = None,
+        categories: list[str] | None = None,
     ) -> FakeRecipe:
         recipe = FakeRecipe(
             id=self._next_id("rcp"),
@@ -130,6 +134,8 @@ class FakeMealie:
             servings=servings,
             org_url=org_url,
             foods=dict(foods or {}),
+            tags=list(tags or []),
+            categories=list(categories or []),
         )
         self.recipes.append(recipe)
         return recipe
@@ -142,8 +148,14 @@ class FakeMealie:
         servings: int | None = None,
         org_url: str | None = None,
         foods: dict[str, str] | None = None,
+        tags: list[str] | None = None,
+        categories: list[str] | None = None,
     ) -> None:
         """Change a recipe and bump its ``date_updated`` the way Mealie does."""
+        if tags is not None:
+            recipe.tags = list(tags)
+        if categories is not None:
+            recipe.categories = list(categories)
         if ingredients is not None:
             recipe.ingredients = list(ingredients)
         if servings is not None:
@@ -380,6 +392,10 @@ class FakeMealie:
         found.recipe_ids.append(recipe_id)
         return httpx.Response(200, json={"id": found.id, "name": found.name})
 
+    @staticmethod
+    def _named(names: list[str]) -> list[dict[str, str]]:
+        return [{"name": name, "slug": slugify(name)} for name in names]
+
     def _about(self, request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, content=json.dumps({"version": self.version}))
 
@@ -395,6 +411,8 @@ class FakeMealie:
                 "dateUpdated": r.date_updated,
                 "recipeServings": float(r.servings) if r.servings is not None else 0.0,
                 "orgURL": r.org_url or "",
+                "tags": self._named(r.tags),
+                "categories": self._named(r.categories),
             }
             for r in self.recipes[start : start + per_page]
         ]
@@ -455,6 +473,8 @@ class FakeMealie:
             "dateUpdated": recipe.date_updated,
             "recipeServings": float(recipe.servings) if recipe.servings is not None else 0.0,
             "orgURL": recipe.org_url or "",
+            "tags": self._named(recipe.tags),
+            "categories": self._named(recipe.categories),
             "recipeIngredient": [
                 {
                     "food": {"name": recipe.foods[text]} if text in recipe.foods else None,

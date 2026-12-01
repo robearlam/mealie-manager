@@ -15,8 +15,10 @@ from mealie_manager.domain.edits import (
     apply_swap,
     recompute_leftovers,
 )
-from mealie_manager.domain.models import LeftoverMode, Recipe, SlotKind
+from mealie_manager.domain.mealfit import meal_fits
+from mealie_manager.domain.models import LeftoverMode, Meal, Recipe, SlotKind
 from mealie_manager.domain.variety import swap_options
+from mealie_manager.services.classification import ClassificationResult, ClassificationService
 from mealie_manager.services.library import LibraryService
 from mealie_manager.services.planning import history_for
 
@@ -39,11 +41,17 @@ class PlanEditService:
     """Swap or clear one slot, then recompute leftovers in one forward pass (F10)."""
 
     def __init__(
-        self, session: Session, library: LibraryService, client: MealieClient | None
+        self,
+        session: Session,
+        library: LibraryService,
+        client: MealieClient | None,
+        *,
+        classification: ClassificationService | None = None,
     ) -> None:
         self._session = session
         self._library = library
         self._client = client
+        self._classification = classification
         self._plans = PlanRepository(session)
         self._settings = SettingsRepository(session)
 
@@ -71,13 +79,21 @@ class PlanEditService:
         for row in self._plans.slots(plan.id):
             if row.id != slot.id and row.kind == SlotKind.RECIPE.value and row.mealie_recipe_id:
                 plan_cooks.setdefault(row.mealie_recipe_id, []).append(row.date)
+        cached = self._library.cached()
+        labels = (
+            self._classification.labels()
+            if self._classification is not None
+            else ClassificationResult()
+        )
         return swap_options(
-            self._library.cached(),
+            cached,
             slot.date,
             no_repeat_days,
             history,
             plan_cooks,
             slot.mealie_recipe_id,
+            meal=Meal(slot.meal),
+            meal_fit=meal_fits(cached, labels.meal_fit),
         )
 
     def options(self, plan_id: int, slot_id: int) -> SlotOptions | None:

@@ -36,7 +36,6 @@ def _names(fake_mealie: Any, response: Any) -> set[str]:
     }
 
 
-@pytest.mark.skip(reason="pending: F22 meal fit")
 @pytest.mark.parametrize("seed", [1, 2, 3, 4])
 def test_f22_ai_not_a_meal_is_never_planned(
     logged_in_client, fake_mealie, fake_classifier, fake_finder, seed
@@ -57,7 +56,6 @@ def test_f22_ai_not_a_meal_is_never_planned(
     assert _names(fake_mealie, response) == {"Chicken stir-fry", "Beef stew", "Fish pie"}
 
 
-@pytest.mark.skip(reason="pending: F22 meal fit")
 @pytest.mark.parametrize("tag", ["Not a meal", "not a meal", "NOT A MEAL"])
 def test_f22_not_a_meal_tag_works_without_ai(logged_in_client, fake_mealie, tag):
     """PRD C4: "Garlic sauce" tagged `Not a meal` in Mealie, no AI provider → it never appears
@@ -72,7 +70,6 @@ def test_f22_not_a_meal_tag_works_without_ai(logged_in_client, fake_mealie, tag)
     assert any(kind(element) == "empty" for element in slots(page(response)).values())
 
 
-@pytest.mark.skip(reason="pending: F22 meal fit")
 def test_f22_mealie_category_counts_like_a_tag(logged_in_client, fake_mealie):
     """PRD C4 (assumed): a Mealie category named `Not a meal` counts the same as the tag."""
     fake_mealie.add_recipe("Garlic sauce", ["garlic"], categories=["Not a meal"])
@@ -83,7 +80,6 @@ def test_f22_mealie_category_counts_like_a_tag(logged_in_client, fake_mealie):
     assert _names(fake_mealie, response) == {"Chicken stir-fry"}
 
 
-@pytest.mark.skip(reason="pending: F22 meal fit")
 def test_f22_mealie_tag_beats_the_ai_classification(logged_in_client, fake_mealie, fake_classifier):
     """PRD C4: "Pancakes" is classified by the AI as dinner but tagged `Breakfast` in Mealie →
     it is only planned for breakfast."""
@@ -104,7 +100,6 @@ def test_f22_mealie_tag_beats_the_ai_classification(logged_in_client, fake_meali
     assert "Beef stew" in dinner.text
 
 
-@pytest.mark.skip(reason="pending: F22 meal fit")
 def test_f22_no_eligible_recipe_leaves_the_slot_empty(logged_in_client, fake_mealie):
     """PRD C4: a dinner-only plan where no eligible recipe fits dinner → the slots show "No
     recipe — find more or leave empty"."""
@@ -118,7 +113,6 @@ def test_f22_no_eligible_recipe_leaves_the_slot_empty(logged_in_client, fake_mea
     assert all(NO_RECIPE in element.text for element in slots(doc).values())
 
 
-@pytest.mark.skip(reason="pending: F22 meal fit")
 def test_f22_untagged_library_without_ai_is_unchanged(logged_in_client, fake_mealie):
     """PRD C4: with no AI provider and no such tags, every recipe fits every meal, as today."""
     fake_mealie.add_recipe("Chicken stir-fry", ["chicken", "rice"])
@@ -129,7 +123,6 @@ def test_f22_untagged_library_without_ai_is_unchanged(logged_in_client, fake_mea
     assert all(kind(element) == "recipe" for element in slots(page(response)).values())
 
 
-@pytest.mark.skip(reason="pending: F22 meal fit")
 def test_f22_swap_options_follow_meal_fit(logged_in_client, fake_mealie, fake_classifier):
     """PRD N2 / C4: a recipe that is not a meal is not offered as a manual swap."""
     fake_mealie.add_recipe("Chicken stir-fry", ["chicken", "rice"])

@@ -3,7 +3,7 @@
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, timedelta
 
-from mealie_manager.domain.models import MealplanEntry, Recipe
+from mealie_manager.domain.models import Meal, MealplanEntry, Recipe
 
 
 def history_window(start: date, no_repeat_days: int) -> tuple[date, date] | None:
@@ -49,12 +49,22 @@ def swap_options(
     history: Mapping[str, date],
     plan_cooks: Mapping[str, Sequence[date]],
     current_id: str | None,
+    *,
+    meal: Meal | None = None,
+    meal_fit: Mapping[str, frozenset[Meal]] | None = None,
 ) -> tuple[Recipe, ...]:
-    """Recipes the variety rule allows on ``day``, by name, without the current one (F10)."""
+    """Recipes the variety rule allows on ``day``, by name, without the current one (F10).
+
+    With ``meal`` and ``meal_fit`` given, a recipe that does not suit ``meal`` is left out (C4).
+    """
     allowed: list[Recipe] = []
     for recipe in recipes:
         if recipe.id == current_id:
             continue
+        if meal is not None and meal_fit is not None:
+            fit = meal_fit.get(recipe.id)
+            if fit is not None and meal not in fit:
+                continue
         cooks = list(plan_cooks.get(recipe.id, ()))
         if recipe.id in history:
             cooks.append(history[recipe.id])
