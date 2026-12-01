@@ -25,7 +25,6 @@ def _library(fake_mealie: Any, extra: list[str]) -> None:
         fake_mealie.add_recipe(name, [f"{name.lower()} main", f"{name.lower()} side"])
 
 
-@pytest.mark.skip(reason="pending: F25 regenerate")
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_f25_six_recipes_regenerate_to_the_other_three(logged_in_client, fake_mealie, seed):
     """PRD C6: library of 6 dinner recipes, 3-dinner plan of A, B and D → Regenerate gives a
@@ -40,7 +39,6 @@ def test_f25_six_recipes_regenerate_to_the_other_three(logged_in_client, fake_me
     assert _planned(fake_mealie, second) == {"Dinner 4", "Dinner 5", "Dinner 6"}
 
 
-@pytest.mark.skip(reason="pending: F25 regenerate")
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_f25_four_recipes_regenerate_to_the_fourth_plus_two_old(
     logged_in_client, fake_mealie, seed
@@ -61,7 +59,6 @@ def test_f25_four_recipes_regenerate_to_the_fourth_plus_two_old(
     assert all(kind(e) == "recipe" for e in slots(page(second)).values())
 
 
-@pytest.mark.skip(reason="pending: F25 regenerate")
 def test_f25_three_recipes_may_repeat_in_any_order(logged_in_client, fake_mealie):
     """PRD C6: library of 3 recipes → Regenerate may return the same recipes, possibly in a
     different order."""
@@ -74,7 +71,6 @@ def test_f25_three_recipes_may_repeat_in_any_order(logged_in_client, fake_mealie
     assert all(kind(e) == "recipe" for e in slots(page(second)).values())
 
 
-@pytest.mark.skip(reason="pending: F25 regenerate")
 def test_f25_regenerate_keeps_the_variety_rule(logged_in_client, fake_mealie):
     """PRD C6: the variety rule and meal fit apply as usual. A recipe cooked yesterday in
     Mealie is not used, even by Regenerate, and a `Not a meal` recipe is not planned."""

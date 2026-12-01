@@ -237,3 +237,97 @@ def test_history_for_unknown_recipes_is_ignored() -> None:
     last = {"gone": dt.date(2026, 11, 30)}
     outcome = plan_meals([A], _slots(1), set(), 0, no_repeat_days=14, last_cooked=last)
     assert _names(outcome) == ["A"]
+
+
+# -- avoid set (F25, C6) ------------------------------------------------------------------
+
+E = _recipe("E", ["lamb", "mint"])
+F = _recipe("F", ["salmon", "dill"])
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_avoid_list_yields_to_fewer_empties(seed: int) -> None:
+    outcome = plan_meals(LIBRARY, _slots(3), set(), seed, avoid_recipe_ids={"a", "b", "d"})
+    names = {n for n in _names(outcome) if n}
+    assert "C" in names
+    assert len(names & {"A", "B", "D"}) == 2
+    assert outcome.empties == 0
+    assert outcome.avoided == 2
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_avoid_list_picks_the_other_recipes_when_enough(seed: int) -> None:
+    outcome = plan_meals([*LIBRARY, E, F], _slots(3), set(), seed, avoid_recipe_ids={"a", "b", "d"})
+    assert set(_names(outcome)) == {"C", "E", "F"}
+    assert outcome.avoided == 0
+
+
+def test_avoid_list_may_repeat_when_nothing_else() -> None:
+    outcome = plan_meals([A, B, D], _slots(3), set(), 1, avoid_recipe_ids={"a", "b", "d"})
+    assert set(_names(outcome)) == {"A", "B", "D"}
+    assert (outcome.empties, outcome.avoided) == (0, 3)
+
+
+def test_avoidance_outranks_reuse() -> None:
+    outcome = plan_meals([A, D, F], _slots(2), set(), 1, avoid_recipe_ids={"a"})
+    assert set(_names(outcome)) == {"D", "F"}
+    assert (outcome.avoided, outcome.reuse) == (0, 0)
+
+
+def test_reuse_decides_among_equal_avoidance() -> None:
+    outcome = plan_meals(LIBRARY, _slots(2), set(), 1, avoid_recipe_ids={"c"})
+    assert set(_names(outcome)) == {"A", "D"}
+    assert (outcome.avoided, outcome.reuse) == (0, 3)
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_empty_avoid_set_changes_nothing(seed: int) -> None:
+    plain = plan_meals(LIBRARY, _slots(3), set(), seed)
+    with_empty = plan_meals(LIBRARY, _slots(3), set(), seed, avoid_recipe_ids=())
+    assert plain == with_empty
+    assert plain.avoided == 0
+
+
+def test_avoid_respects_variety_and_meal_fit() -> None:
+    last = {"b": dt.date(2026, 11, 30)}
+    lunch_only = {"c": frozenset({Meal.LUNCH})}
+    outcome = plan_meals(
+        LIBRARY,
+        _slots(3),
+        set(),
+        2,
+        no_repeat_days=14,
+        last_cooked=last,
+        meal_fit=lunch_only,
+        avoid_recipe_ids={"a"},
+    )
+    # B is blocked by history and C does not suit dinner, so only A and D remain.
+    assert sorted(n for n in _names(outcome) if n) == ["A", "D"]
+    assert outcome.empties == 1
+
+
+def test_avoid_objective_is_lexicographic_optimum() -> None:
+    lib = [
+        _recipe(n, ks)
+        for n, ks in [
+            ("A", ["a", "b"]),
+            ("B", ["a", "c"]),
+            ("C", ["b", "c"]),
+            ("D", ["a", "d"]),
+            ("E", ["e"]),
+        ]
+    ]
+    avoid = {"a", "d"}
+    slots = _slots(3)
+
+    def objective(trio: tuple[Recipe, ...]) -> tuple[int, int]:
+        avoided = sum(r.id in avoid for r in trio)
+        return (avoided, -reuse_score([r.ingredient_keys for r in trio], {}))
+
+    trios = list(itertools.permutations(lib, 3))
+    best = min(objective(t) for t in trios)
+    optima = {tuple(r.name for r in t) for t in trios if objective(t) == best}
+    for seed in range(12):
+        outcome = plan_meals(lib, slots, set(), seed, avoid_recipe_ids=avoid)
+        assert tuple(n for n in _names(outcome) if n) in optima
+        assert (outcome.avoided, -outcome.reuse) == best

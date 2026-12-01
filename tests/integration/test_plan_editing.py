@@ -260,6 +260,25 @@ def test_regenerate_stores_an_explicit_seed_and_ignores_a_bad_one(
     assert _plan(app, pid).seed != 424242
 
 
+def test_regenerate_uses_the_other_recipes_when_there_are_enough(
+    logged_in_client: TestClient, app: FastAPI, fake_mealie: FakeMealie
+) -> None:
+    pid, _ = _three_day_plan(logged_in_client, fake_mealie)
+
+    def cooked() -> set[str | None]:
+        return {r.mealie_recipe_id for r in _rows(app, pid) if r.kind == "recipe"}
+
+    first = cooked()
+    assert len(first) == 2
+    # The stored plan has no avoid list; it is read from its slots each time (F25).
+    logged_in_client.post(f"/plans/{pid}/regenerate")
+    second = cooked()
+    assert len(second) == 2
+    assert not first & second
+    logged_in_client.post(f"/plans/{pid}/regenerate")
+    assert not second & cooked()
+
+
 def test_regenerate_without_a_connection_shows_the_message_and_keeps_the_plan(
     logged_in_client: TestClient, app: FastAPI, fake_mealie: FakeMealie
 ) -> None:
