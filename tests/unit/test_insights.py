@@ -143,7 +143,7 @@ def test_module_imports_only_the_domain_and_stdlib() -> None:
     assert not [m for m in modules if any(f".{b}" in m for b in banned)]
 
 
-def test_to_buy_equals_the_planners_distinct() -> None:
+def test_to_buy_counts_the_distinct_ingredients_of_the_planned_recipes() -> None:
     recipes = [
         Recipe(name, name, name, 2, None, frozenset(keys))
         for name, keys in {**KEYS, "X": {"kale", "rice"}, "Y": {"kale", "egg", "salt"}}.items()
@@ -163,4 +163,7 @@ def test_to_buy_equals_the_planners_distinct() -> None:
     ]
     keys = {r.id: r.ingredient_keys for r in recipes}
 
-    assert plan_insights(states, keys, ["salt"]).to_buy == outcome.distinct
+    cooked = [keys[p.recipe.id] for p in outcome.slots if p.recipe and p.kind is SlotKind.RECIPE]
+    distinct = frozenset().union(*cooked) - {"salt"}
+
+    assert plan_insights(states, keys, ["salt"]).to_buy == len(distinct)

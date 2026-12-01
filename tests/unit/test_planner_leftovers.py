@@ -59,13 +59,8 @@ def test_portions_and_note_helpers() -> None:
 @pytest.mark.parametrize("seed", range(5))
 def test_same_meal_leftover_follows_the_cook_then_a_different_recipe(seed: int) -> None:
     big = _recipe("Big", 4)
-    outcome = _plan(
-        [big, _recipe("S1", 2), _recipe("S2", 2)],
-        3,
-        [Meal.DINNER],
-        LeftoverMode.SAME_MEAL,
-        seed=seed,
-    )
+    # Two recipes for three slots: only a leftover avoids an empty slot.
+    outcome = _plan([big, _recipe("S1", 2)], 3, [Meal.DINNER], LeftoverMode.SAME_MEAL, seed=seed)
     left = _leftovers(outcome)
     assert len(left) == 1
     i = left[0]
@@ -97,7 +92,7 @@ def test_next_day_lunch_feeds_tuesday_lunch() -> None:
 
 def test_surplus_portions_give_one_leftover_slot() -> None:
     outcome = _plan(
-        [_recipe("Big", 6), _recipe("S1", 2), _recipe("S2", 2)],
+        [_recipe("Big", 6), _recipe("S1", 2)],
         3,
         [Meal.DINNER],
         LeftoverMode.SAME_MEAL,
@@ -168,15 +163,12 @@ def test_empties_do_not_count_leftover_slots() -> None:
 
 
 @pytest.mark.parametrize("seed", range(5))
-def test_zero_empties_beats_fewer_ingredients_with_leftovers(seed: int) -> None:
+def test_zero_empties_beats_reuse_with_leftovers(seed: int) -> None:
     big = _recipe("Big", 4, ["p", "q", "r", "s"])
     library = [big, _recipe("Small1", 2, ["x"]), _recipe("Small2", 2, ["y"])]
     outcome = _plan(library, 3, [Meal.DINNER], LeftoverMode.SAME_MEAL, seed=seed)
-    assert (outcome.empties, outcome.distinct) == (0, 5)
-    assert _kinds(outcome) in (
-        [SlotKind.RECIPE, SlotKind.LEFTOVER, SlotKind.RECIPE],
-        [SlotKind.RECIPE, SlotKind.RECIPE, SlotKind.LEFTOVER],
-    )
+    assert (outcome.empties, outcome.reuse) == (0, 0)
+    assert SlotKind.EMPTY not in _kinds(outcome)
     assert big in {p.recipe for p in outcome.slots if p.kind is SlotKind.RECIPE}
 
 

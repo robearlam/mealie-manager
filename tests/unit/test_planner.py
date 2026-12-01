@@ -5,6 +5,7 @@ import pytest
 
 from mealie_manager.domain.models import Meal, Recipe
 from mealie_manager.domain.planner import PlanOutcome, plan_meals
+from mealie_manager.domain.reuse import reuse_score
 from mealie_manager.domain.slots import Slot, build_slots
 
 
@@ -28,45 +29,45 @@ def _names(outcome: PlanOutcome) -> list[str | None]:
 
 
 @pytest.mark.parametrize("seed", range(6))
-def test_two_slots_choose_a_with_b_or_d(seed: int) -> None:
+def test_two_slots_choose_a_with_d(seed: int) -> None:
     outcome = plan_meals(LIBRARY, _slots(2), set(), seed)
-    assert set(_names(outcome)) in ({"A", "B"}, {"A", "D"})
-    assert (outcome.empties, outcome.distinct, outcome.exhaustive) == (0, 5, True)
+    assert set(_names(outcome)) == {"A", "D"}
+    assert (outcome.empties, outcome.reuse, outcome.exhaustive) == (0, 3, True)
 
 
 @pytest.mark.parametrize("seed", range(4))
 def test_three_slots_choose_a_b_d(seed: int) -> None:
     outcome = plan_meals(LIBRARY, _slots(3), set(), seed)
     assert set(_names(outcome)) == {"A", "B", "D"}
-    assert outcome.distinct == 7
+    assert outcome.reuse == 5
 
 
 def test_staples_are_not_counted() -> None:
     salted = [_recipe(r.name, [*r.ingredient_keys, "salt"]) for r in LIBRARY]
     with_staple = plan_meals(salted, _slots(2), {"salt"}, 1)
-    assert with_staple.distinct == 5
-    assert set(_names(with_staple)) in ({"A", "B"}, {"A", "D"})
+    assert with_staple.reuse == 3
+    assert set(_names(with_staple)) == {"A", "D"}
 
 
 def test_raw_and_normalised_staples_give_the_same_outcome() -> None:
     salted = [_recipe(r.name, [*r.ingredient_keys, "salt"]) for r in LIBRARY]
     raw = plan_meals(salted, _slots(2), [" Salt "], 1)
     assert raw == plan_meals(salted, _slots(2), {"salt"}, 1)
-    assert raw.distinct == 5
+    assert raw.reuse == 3
 
 
 def test_multiword_staple_is_ignored() -> None:
     only = _recipe("P", ["black pepper", "rice"])
     raw = plan_meals([only], _slots(1), ["Black  Pepper"], 0)
-    assert raw.distinct == 1
+    assert raw.reuse == 0
     assert raw == plan_meals([only], _slots(1), {"black pepper"}, 0)
 
 
-def test_fewer_empties_beat_fewer_ingredients() -> None:
+def test_fewer_empties_beat_more_reuse() -> None:
     small = _recipe("Small", ["x"])
     big = _recipe("Big", ["p", "q", "r"])
     outcome = plan_meals([small, big], _slots(2), set(), 0)
-    assert (outcome.empties, outcome.distinct) == (0, 4)
+    assert (outcome.empties, outcome.reuse) == (0, 0)
 
 
 def test_surplus_slots_are_empty_and_recipes_not_repeated() -> None:
@@ -79,7 +80,7 @@ def test_surplus_slots_are_empty_and_recipes_not_repeated() -> None:
 def test_empty_library_gives_all_empty() -> None:
     outcome = plan_meals([], _slots(3), set(), 0)
     assert _names(outcome) == [None, None, None]
-    assert (outcome.empties, outcome.distinct, outcome.exhaustive) == (3, 0, True)
+    assert (outcome.empties, outcome.reuse, outcome.exhaustive) == (3, 0, True)
 
 
 def test_one_day_one_recipe() -> None:
@@ -111,12 +112,12 @@ def test_every_seed_returns_a_brute_force_optimum() -> None:
     ]
     slots = _slots(2)
 
-    def cost(pair: tuple[Recipe, ...]) -> int:
-        return len(frozenset().union(*(r.ingredient_keys for r in pair)))
+    def score(pair: tuple[Recipe, ...]) -> int:
+        return reuse_score([r.ingredient_keys for r in pair], {})
 
     pairs = list(itertools.permutations(lib, 2))
-    best = min(cost(p) for p in pairs)
-    optima = {tuple(r.name for r in p) for p in pairs if cost(p) == best}
+    best = max(score(p) for p in pairs)
+    optima = {tuple(r.name for r in p) for p in pairs if score(p) == best}
     seen = set()
     for seed in range(20):
         got = tuple(n for n in _names(plan_meals(lib, slots, set(), seed)) if n)
@@ -151,7 +152,7 @@ def test_zero_window_without_history_matches_the_old_call(seed: int) -> None:
     plain = plan_meals(LIBRARY, _slots(3), set(), seed)
     explicit = plan_meals(LIBRARY, _slots(3), set(), seed, no_repeat_days=0, last_cooked={})
     assert _names(plain) == _names(explicit)
-    assert (plain.empties, plain.distinct) == (explicit.empties, explicit.distinct)
+    assert (plain.empties, plain.reuse) == (explicit.empties, explicit.reuse)
 
 
 def test_seven_day_window_spaces_every_recipe_in_a_fourteen_day_plan() -> None:
@@ -191,19 +192,21 @@ def test_zero_window_cooks_each_recipe_at_most_once() -> None:
     assert sorted(name for name in _names(outcome) if name) == ["A", "B", "C"]
 
 
-def test_history_blocks_the_cheapest_recipe_and_the_next_best_is_taken() -> None:
+@pytest.mark.parametrize("seed", range(4))
+def test_history_blocks_a_recipe_and_another_is_taken(seed: int) -> None:
     cheap = _recipe("Cheap", ["x"])
     mid = _recipe("Mid", ["y", "z"])
     dear = _recipe("Dear", ["p", "q", "r"])
     last = {"cheap": dt.date(2026, 11, 25)}
     outcome = plan_meals(
-        [cheap, mid, dear], _slots(1), set(), 0, no_repeat_days=14, last_cooked=last
+        [cheap, mid, dear], _slots(1), set(), seed, no_repeat_days=14, last_cooked=last
     )
-    assert _names(outcome) == ["Mid"]
-    assert outcome.distinct == 2
+    # One slot gives no reuse, so any allowed recipe ties; the blocked one is never used.
+    assert _names(outcome)[0] in ("Mid", "Dear")
+    assert outcome.reuse == 0
 
 
-def test_history_still_minimises_distinct_keys_over_allowed_recipes() -> None:
+def test_history_still_maximises_reuse_over_allowed_recipes() -> None:
     blocked = _recipe("Blocked", ["x", "y"])
     q = _recipe("Q", ["q", "r"])
     r = _recipe("R", ["q", "s"])
@@ -213,14 +216,14 @@ def test_history_still_minimises_distinct_keys_over_allowed_recipes() -> None:
         [blocked, q, r, s], _slots(2), set(), 4, no_repeat_days=14, last_cooked=last
     )
     assert sorted(n for n in _names(outcome) if n) == ["Q", "R"]
-    assert (outcome.empties, outcome.distinct) == (0, 3)
+    assert (outcome.empties, outcome.reuse) == (0, 1)
 
 
 def test_recipes_all_blocked_by_history_leave_every_slot_empty() -> None:
     last = {r.id: dt.date(2026, 11, 30) for r in LIBRARY}
     outcome = plan_meals(LIBRARY, _slots(3), set(), 0, no_repeat_days=14, last_cooked=last)
     assert _names(outcome) == [None, None, None]
-    assert (outcome.empties, outcome.distinct) == (3, 0)
+    assert (outcome.empties, outcome.reuse) == (3, 0)
 
 
 def test_history_blocks_only_for_days_inside_the_window() -> None:

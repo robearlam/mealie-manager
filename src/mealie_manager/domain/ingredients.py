@@ -1,7 +1,7 @@
 """Ingredient key normalisation (F04). Pure: standard library only."""
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from mealie_manager.domain.models import IngredientLine
@@ -53,6 +53,29 @@ def parse_staples(text: str) -> tuple[str, ...]:
         if name:
             seen.setdefault(name, None)
     return tuple(seen)
+
+
+def resolve(
+    keys: Iterable[str],
+    labels: Mapping[str, IngredientLabel],
+    staples: frozenset[str],
+) -> dict[str, int]:
+    """Name -> weight for the non-staple ingredients of one recipe (C5).
+
+    A classified key is known by its canonical name, an unclassified one by itself. The weight is
+    2 when any key resolving to the name is perishable, else 1. A key is dropped when the key or
+    its canonical name is a staple. ``staples`` must already be normalised (``staple_set``).
+    """
+    weights: dict[str, int] = {}
+    for key in keys:
+        label = labels.get(key)
+        name = " ".join(label.canonical_name.lower().split()) if label is not None else ""
+        name = name or key
+        if key in staples or name in staples:
+            continue
+        weight = 2 if label is not None and label.perishable else 1
+        weights[name] = max(weights.get(name, 1), weight)
+    return weights
 
 
 def ingredient_keys(lines: Iterable[IngredientLine]) -> frozenset[str]:

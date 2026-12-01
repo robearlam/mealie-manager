@@ -37,7 +37,6 @@ def _planned(fake_mealie: Any, response: Any) -> set[str]:
     }
 
 
-@pytest.mark.skip(reason="pending: F23 reuse planning")
 @pytest.mark.parametrize("seed", [1, 2, 3, 4, 5, 6])
 def test_f23_two_dinners_without_ai_choose_a_and_d(logged_in_client, fake_mealie, seed):
     """PRD C5 (no AI, weight 1): 2 dinners → A + D (reuse 3: peppers, rice, soy sauce), beating
@@ -49,7 +48,6 @@ def test_f23_two_dinners_without_ai_choose_a_and_d(logged_in_client, fake_mealie
     assert _planned(fake_mealie, response) == {A, D}
 
 
-@pytest.mark.skip(reason="pending: F23 reuse planning")
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_f23_three_dinners_choose_a_b_and_d(logged_in_client, fake_mealie, seed):
     """PRD C5: 3 dinners → A, B and D, as today."""
@@ -60,7 +58,6 @@ def test_f23_three_dinners_choose_a_b_and_d(logged_in_client, fake_mealie, seed)
     assert _planned(fake_mealie, response) == {A, B, D}
 
 
-@pytest.mark.skip(reason="pending: F23 reuse planning")
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_f23_staples_are_not_counted(logged_in_client, fake_mealie, seed):
     """PRD C5: `salt` in every recipe → not counted, as today."""
@@ -71,7 +68,6 @@ def test_f23_staples_are_not_counted(logged_in_client, fake_mealie, seed):
     assert _planned(fake_mealie, response) == {A, D}
 
 
-@pytest.mark.skip(reason="pending: F23 reuse planning")
 @pytest.mark.parametrize("seed", [1, 2, 3, 4, 5, 6])
 def test_f23_two_dinners_with_perishables_tie_between_a_d_and_a_b(
     logged_in_client, fake_mealie, fake_classifier, seed
@@ -88,7 +84,6 @@ def test_f23_two_dinners_with_perishables_tie_between_a_d_and_a_b(
     assert _planned(fake_mealie, response) in ({A, D}, {A, B})
 
 
-@pytest.mark.skip(reason="pending: F23 reuse planning")
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_f23_three_dinners_with_perishables_never_include_c(
     logged_in_client, fake_mealie, fake_classifier, seed
@@ -104,7 +99,6 @@ def test_f23_three_dinners_with_perishables_never_include_c(
     assert _planned(fake_mealie, response) == {A, B, D}
 
 
-@pytest.mark.skip(reason="pending: F23 reuse planning")
 @pytest.mark.parametrize("seed", [1, 2, 3, 4])
 def test_f23_canonical_names_match_unparsed_ingredients(
     logged_in_client, fake_mealie, fake_classifier, seed
@@ -124,7 +118,6 @@ def test_f23_canonical_names_match_unparsed_ingredients(
     assert _planned(fake_mealie, response) == {"Recipe E", "Recipe F"}
 
 
-@pytest.mark.skip(reason="pending: F23 reuse planning")
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_f23_without_ai_unparsed_variants_do_not_match(logged_in_client, fake_mealie, seed):
     """PRD C5: with no AI, keys not yet classified are compared as today (Mealie's parsed food
@@ -139,7 +132,6 @@ def test_f23_without_ai_unparsed_variants_do_not_match(logged_in_client, fake_me
     assert len(_planned(fake_mealie, response)) == 2
 
 
-@pytest.mark.skip(reason="pending: F23 reuse planning")
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_f23_large_overlap_beats_small_recipes(
     logged_in_client, fake_mealie, fake_classifier, seed
@@ -161,7 +153,6 @@ def test_f23_large_overlap_beats_small_recipes(
     assert _planned(fake_mealie, response) == {"X", "Y"}
 
 
-@pytest.mark.skip(reason="pending: F23 reuse planning")
 def test_f23_leftover_slots_are_not_cooked_recipes(logged_in_client, fake_mealie):
     """PRD C5: leftover slots are not cooked recipes, so they add nothing to the reuse score;
     4 dinners for 2 people from 4-serving recipes cook 2 recipes (A + D) and 2 leftover

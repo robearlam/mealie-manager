@@ -34,7 +34,10 @@ def plan_insights(
     recipe_keys: Mapping[str, Collection[str]],
     staples: Collection[str],
 ) -> PlanInsights:
-    """Count distinct, shared and leftover figures for a plan (F14, F15)."""
+    """Count distinct, shared and leftover figures for a plan (F14, F15).
+
+    ``recipe_keys`` holds each recipe's resolved ingredient names (C5).
+    """
     ignore = staple_set(staples)
     counts: Counter[str] = Counter()
     leftovers = 0
@@ -55,7 +58,10 @@ def suggestion_saving(
     placement: Placement,
     target: SlotKey | None,
 ) -> int:
-    """Change in ingredients to buy if the suggestion took its placement (F06)."""
+    """Change in ingredients to buy if the suggestion took its placement (F06).
+
+    ``recipe_keys`` and ``suggestion_keys`` hold resolved ingredient names (C5).
+    """
     if placement is Placement.NONE or target is None:
         return 0
     ignore = staple_set(staples)

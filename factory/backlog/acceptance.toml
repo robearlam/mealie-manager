@@ -205,7 +205,7 @@ task = "T036"
 path = "tests/acceptance/test_f23_reuse_planning.py"
 milestone = "M4"
 increment = 3
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-025"
