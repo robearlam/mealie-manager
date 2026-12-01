@@ -223,7 +223,7 @@ task = "T037"
 path = "tests/acceptance/test_f25_regenerate.py"
 milestone = "M4"
 increment = 3
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-027"

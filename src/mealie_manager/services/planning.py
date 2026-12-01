@@ -159,10 +159,12 @@ class PlanService:
         leftovers: LeftoverMode,
         seed: int,
         classification: ClassificationResult,
+        avoid: frozenset[str] = frozenset(),
     ) -> PlanOutcome:
         """Run the planner with the stored settings and Mealie's history (F04, F12).
 
         ``classification`` gives the AI meal fit (C4); its ingredient labels are for reuse (T036).
+        ``avoid`` holds recipe ids to use only where nothing else fills a slot (F25).
         """
         settings = self._settings.get()
         no_repeat_days = settings.no_repeat_days
@@ -179,6 +181,7 @@ class PlanService:
             leftovers=leftovers,
             meal_fit=meal_fits(recipes, classification.meal_fit),
             labels=classification.ingredients,
+            avoid_recipe_ids=avoid,
         )
 
     def regenerate(self, plan_id: int, seed: int | None = None) -> bool:
@@ -196,6 +199,11 @@ class PlanService:
         while seed is None and new_seed == old_seed:
             new_seed = secrets.randbits(32)
         slots = build_slots(plan.start_date, plan.days, [Meal(meal) for meal in plan.meals])
+        avoid = frozenset(
+            row.mealie_recipe_id
+            for row in self._plans.slots(plan_id)
+            if row.kind == SlotKind.RECIPE.value and row.mealie_recipe_id
+        )
         outcome = self._generate(
             recipes,
             slots,
@@ -204,6 +212,7 @@ class PlanService:
             leftovers=LeftoverMode(plan.leftovers),
             seed=new_seed,
             classification=labels,
+            avoid=avoid,
         )
         self._plans.set_seed(plan_id, new_seed)
         self._plans.set_exhaustive(plan_id, outcome.exhaustive)

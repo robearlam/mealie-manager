@@ -54,6 +54,7 @@ class PlanOutcome:
     reuse: int  # weighted reuse over the cooked recipes
     exhaustive: bool  # False when a budget stopped the search
     nodes: int
+    avoided: int = 0  # cooked slots that used an avoided recipe
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +67,7 @@ class _Library:
     last_cook: list[date | None]
     has_leftover: list[bool]
     fits: list[frozenset[Meal]]
+    avoided: list[bool]  # recipe is in the avoid set
 
 
 class _Search:
@@ -100,8 +102,9 @@ class _Search:
         self.stopped = False
         self.counts = [0] * len(library.weight)
         self.reuse = 0
+        self.avoided = 0
         self.current = [-1] * self.slot_count
-        self.best: tuple[int, int] | None = None  # (empties, reuse)
+        self.best: tuple[int, int, int] | None = None  # (empties, avoided, reuse)
         self.best_assignment: list[int] = []
         best_total: dict[Meal, int] = {
             meal: max(
@@ -121,12 +124,17 @@ class _Search:
             return False
         return self.nodes >= self.max_nodes or self.monotonic() - self.started >= self.max_seconds
 
-    def _not_better(self, empties: int, reuse_bound: int) -> bool:
-        """True when nothing with ``empties`` and at most ``reuse_bound`` can beat the best."""
+    def _not_better(self, empties: int, avoided: int, reuse_bound: int) -> bool:
+        """True when nothing with these counts and at most ``reuse_bound`` can beat the best.
+
+        Empties and avoided slots only grow along a branch, so they prune before reuse does.
+        """
         if self.best is None:
             return False
-        best_empties, best_reuse = self.best
-        return empties > best_empties or (empties == best_empties and reuse_bound <= best_reuse)
+        best_empties, best_avoided, best_reuse = self.best
+        if (empties, avoided) != (best_empties, best_avoided):
+            return (empties, avoided) > (best_empties, best_avoided)
+        return reuse_bound <= best_reuse
 
     def _gain(self, index: int) -> int:
         counts = self.counts
@@ -139,12 +147,12 @@ class _Search:
 
     def run(self, depth: int, empties: int) -> None:
         if depth == self.slot_count:
-            if (
-                self.best is None
-                or empties < self.best[0]
-                or (empties == self.best[0] and self.reuse > self.best[1])
+            if self.best is None or (-empties, -self.avoided, self.reuse) > (
+                -self.best[0],
+                -self.best[1],
+                self.best[2],
             ):
-                self.best = (empties, self.reuse)
+                self.best = (empties, self.avoided, self.reuse)
                 self.best_assignment = list(self.current)
                 self.best_source = list(self.source)
             return
@@ -168,11 +176,15 @@ class _Search:
             return
         self.rng.shuffle(free)
         gains = {i: self._gain(i) for i in free}
-        free.sort(key=gains.__getitem__, reverse=True)
+        avoided_flags = lib.avoided
+        free.sort(key=lambda i: (avoided_flags[i], -gains[i]))
         ahead = self._upper(depth + 1)
         for index in free:
-            if self._not_better(empties, self.reuse + gains[index] + ahead):
-                break  # sorted by gain, so the rest cannot be better either
+            # Sorted by avoidance then gain, so a later candidate may still be better: no break.
+            if self._not_better(
+                empties, self.avoided + avoided_flags[index], self.reuse + gains[index] + ahead
+            ):
+                continue
             self._step(depth, empties, index)
             if self.stopped:
                 return
@@ -186,6 +198,9 @@ class _Search:
         previous: date | None = None
         claimed = -1
         gain = 0
+        used_avoided = index >= 0 and lib.avoided[index]
+        if used_avoided:
+            self.avoided += 1
         if index >= 0:
             previous = lib.last_cook[index]
             lib.last_cook[index] = self.slot_dates[depth]
@@ -199,7 +214,7 @@ class _Search:
                 claimed = target
                 self.claimed_bound += self.slot_bound[target]
         self.current[depth] = index
-        if not self._not_better(empties, self.reuse + self._upper(depth + 1)):
+        if not self._not_better(empties, self.avoided, self.reuse + self._upper(depth + 1)):
             self.run(depth + 1, empties)
         if claimed >= 0:
             self.source[claimed] = -1
@@ -209,6 +224,8 @@ class _Search:
                 self.counts[name] -= 1
             self.reuse -= gain
             lib.last_cook[index] = previous
+        if used_avoided:
+            self.avoided -= 1
 
 
 def _planned(
@@ -233,6 +250,7 @@ def _library(
     history: Mapping[str, date],
     people: int,
     meal_fit: Mapping[str, frozenset[Meal]],
+    avoid: frozenset[str] = frozenset(),
 ) -> _Library:
     resolved = [resolve(sorted(recipe.ingredient_keys), labels, staples) for recipe in ordered]
     weights = name_weights(resolved)
@@ -245,6 +263,7 @@ def _library(
         last_cook=[history.get(recipe.id) for recipe in ordered],
         has_leftover=[leftover_portions(r.servings, people) >= people for r in ordered],
         fits=[meal_fit.get(recipe.id, every_meal) for recipe in ordered],
+        avoided=[recipe.id in avoid for recipe in ordered],
     )
 
 
@@ -263,8 +282,13 @@ def plan_meals(
     leftovers: LeftoverMode = LeftoverMode.NONE,
     meal_fit: Mapping[str, frozenset[Meal]] | None = None,
     labels: Mapping[str, IngredientLabel] | None = None,
+    avoid_recipe_ids: Collection[str] = frozenset(),
 ) -> PlanOutcome:
-    """Fill ``slots`` for fewest empties, then most weighted ingredient reuse (F04, F05, F12, C5).
+    """Fill ``slots`` for fewest empties, fewest avoided recipes, then most reuse (F04, F25, C5).
+
+    ``avoid_recipe_ids`` are recipes to use only where nothing else fits (Regenerate, C6): a
+    plan with fewer cooked slots from that set beats one with more reuse, but never one with
+    fewer empty slots.
 
     Ingredients are compared by resolved name (``labels`` gives canonical names and perishables,
     which weigh 2); with no labels the keys are the names. Reuse is ``reuse_score`` over the
@@ -280,7 +304,13 @@ def plan_meals(
     """
     ordered = sorted(recipes, key=lambda recipe: recipe.id)
     library = _library(
-        ordered, staple_set(staples), labels or {}, last_cooked or {}, people, meal_fit or {}
+        ordered,
+        staple_set(staples),
+        labels or {},
+        last_cooked or {},
+        people,
+        meal_fit or {},
+        frozenset(avoid_recipe_ids),
     )
     rng = random.Random(seed)  # noqa: S311 - seeded tie-breaking, not security
     search = _Search(
@@ -299,5 +329,5 @@ def plan_meals(
         _planned(slots, ordered, search.best_assignment, search.best_source, i)
         for i in range(len(slots))
     )
-    empties, reuse = search.best if search.best is not None else (0, 0)
-    return PlanOutcome(planned, empties, reuse, not search.stopped, search.nodes)
+    empties, avoided, reuse = search.best if search.best is not None else (0, 0, 0)
+    return PlanOutcome(planned, empties, reuse, not search.stopped, search.nodes, avoided)
