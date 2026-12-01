@@ -104,3 +104,48 @@ task = "T018"
 path = "tests/acceptance/test_f09_never_invent_web.py"
 milestone = "M2"
 enabled = true
+
+[[test]]
+id = "AT-014"
+title = "Restyle F1 Designed look: tokens with dark values, self-hosted fonts, nav with aria-current, focus outline"
+task = "T026"
+path = "tests/acceptance/test_f13_designed_look.py"
+milestone = "M3"
+increment = 2
+enabled = false
+
+[[test]]
+id = "AT-015"
+title = "Restyle F2 Plan summary bar: to buy, shared and from-leftovers counts"
+task = "T027"
+path = "tests/acceptance/test_f14_plan_summary.py"
+milestone = "M3"
+increment = 2
+enabled = false
+
+[[test]]
+id = "AT-016"
+title = "Restyle F3 Shared-ingredient chips: shared ingredients with xN counts, no staples"
+task = "T027"
+path = "tests/acceptance/test_f15_shared_chips.py"
+milestone = "M3"
+increment = 2
+enabled = false
+
+[[test]]
+id = "AT-017"
+title = "Restyle F4 Servings line: serves S and cooking for P on every recipe slot"
+task = "T027"
+path = "tests/acceptance/test_f16_servings_line.py"
+milestone = "M3"
+increment = 2
+enabled = false
+
+[[test]]
+id = "AT-018"
+title = "Restyle F5 Suggestion saving: plus, minus and no-change ingredient text on cards"
+task = "T030"
+path = "tests/acceptance/test_f17_suggestion_saving.py"
+milestone = "M3"
+increment = 2
+enabled = false

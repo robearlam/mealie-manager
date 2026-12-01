@@ -21,6 +21,8 @@ edit first and may be deferred), T011, T012, T013 (providers), T014, T015, T016 
 parts, any order), T017, T018, T019 (pipeline, then review, then auto-import), then T024, T025,
 T020 and T021.
 
+Task order M3 (increment 2): T026, T027, then T028 and T029, then T030, then T031.
+
 Acceptance tests are written as pending files under `tests/acceptance/`, one file per PRD feature.
 `tests/acceptance/helpers.py` documents the fixtures and test-visible contracts that T001 and the
 feature tasks must provide.
@@ -42,6 +44,11 @@ feature tasks must provide.
 | AT-011 | M2 | F07: queue writes nothing, approve imports, deny remembered | `test_f07_import_approval.py` | T018 |
 | AT-012 | M2 | F08: deny before fetch, allow imports at once, lists exclusive | `test_f08_site_lists.py` | T019 |
 | AT-013 | M2 | F09 web: only fetched URLs imported, LLM text discarded | `test_f09_never_invent_web.py` | T018 |
+| AT-014 | M3 | Restyle F1: tokens with dark values, self-hosted fonts, nav `aria-current`, focus outline | `test_f13_designed_look.py` | T026 |
+| AT-015 | M3 | Restyle F2: summary bar counts (5 / 3 / 0, leftovers 1), Review link | `test_f14_plan_summary.py` | T027 |
+| AT-016 | M3 | Restyle F3: shared chips with `×N`, no staples, none when nothing is shared | `test_f15_shared_chips.py` | T027 |
+| AT-017 | M3 | Restyle F4: `serves S · cooking for P` on every recipe slot | `test_f16_servings_line.py` | T027 |
+| AT-018 | M3 | Restyle F5: `suggestion-saving` plus, minus and no-change text | `test_f17_suggestion_saving.py` | T030 |
 
 ## E1 — Foundation and access
 
@@ -95,6 +102,15 @@ imports from allow-listed sites, and no LLM text other than URLs is kept.
 Tasks: T014 URL normalisation and site lists; T015 Mealie scrape preview and import; T016
 Suggestion storage and placement; T017 Web discovery in plan generation; T018 Approve and deny
 suggestions; T019 Allow-listed auto-import.
+
+## E8 — Designed look
+
+Goal: restyle every screen to the design in `factory/design/` and add the plan summary, shared
+chips, servings line and suggestion savings (ADR-009, ADR-010), with no change in behaviour.
+
+Tasks: T026 Design tokens, fonts and page frame; T027 Plan insights, summary bar, chips and
+servings line; T028 Plan page restyle; T029 New-plan form and settings restyle; T030 Suggestion
+cards and saving; T031 Restyle browser checks.
 
 ## E7 — Web suggestions verification
 

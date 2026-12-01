@@ -29,3 +29,21 @@ live provider smoke tests written (a human runs them with real keys before relea
 
 Size: L (15 tasks: 11 for the feature and its verification, 4 follow-ups from M1).
 Planned at the end of M1; tasks T011 to T025.
+
+## M3 — Designed look (increment 2)
+
+Goal: every existing screen matches the agreed design in `factory/design/` (tokens, self-hosted
+fonts, designed nav, plan grid, new-plan form, settings, suggestion cards, phone layout, dark
+mode, focus outlines), plus the small read-only displays the mockups add: plan summary bar,
+shared-ingredient chips, a servings line on every recipe slot and ingredients saved on suggestion
+cards. Behaviour, routes, forms and data do not change. Usable on its own: the app is the same
+app, restyled. Follows the change PRD's single milestone unchanged.
+
+PRD features (change PRD 002): 1 (designed look and page frame), 2 (plan summary bar),
+3 (shared-ingredient chips), 4 (servings line), 5 (ingredients saved on a suggestion card).
+
+Exit criteria: AT-014 to AT-018 enabled and passing, AT-001 to AT-013 still passing unchanged,
+the restyle browser checks (focus outline, phone width, dark mode, no external requests), and
+each screen compared with its mockup at desktop and phone width.
+
+Size: M (6 tasks, T026 to T031).
