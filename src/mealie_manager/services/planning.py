@@ -35,6 +35,7 @@ from mealie_manager.domain.planner import MAX_NODES, PlanOutcome, plan_meals, se
 from mealie_manager.domain.slots import Slot, build_slots
 from mealie_manager.domain.suggestions import union_keys
 from mealie_manager.domain.variety import history_window, last_cooks
+from mealie_manager.services.classification import ClassificationResult, ClassificationService
 from mealie_manager.services.library import LibraryService
 
 
@@ -103,6 +104,7 @@ class PlanView:
     exhaustive: bool = True
     suggestions: tuple[SuggestionView, ...] = ()
     insights: PlanInsights = field(default_factory=PlanInsights)
+    classification_failed: bool = False
 
     @property
     def end(self) -> dt.date:
@@ -128,14 +130,23 @@ class PlanService:
         library: LibraryService,
         clock: Clock,
         client: MealieClient | None,
+        *,
+        classification: ClassificationService | None = None,
     ) -> None:
         self._session = session
         self._library = library
         self._clock = clock
         self._client = client
+        self._classification = classification
         self._plans = PlanRepository(session)
         self._settings = SettingsRepository(session)
         self._suggestions = SuggestionRepository(session)
+
+    def _classify(self) -> ClassificationResult:
+        """Label new and changed recipes first; empty without a service or a provider (N2)."""
+        if self._classification is None:
+            return ClassificationResult()
+        return self._classification.classify()
 
     def _generate(
         self,
@@ -146,8 +157,13 @@ class PlanService:
         people: int,
         leftovers: LeftoverMode,
         seed: int,
+        classification: ClassificationResult,
     ) -> PlanOutcome:
-        """Run the planner with the stored settings and Mealie's history (F04, F12)."""
+        """Run the planner with the stored settings and Mealie's history (F04, F12).
+
+        ``classification`` is held for the meal-fit and reuse planning; planning ignores it yet.
+        """
+        del classification  # used from T035 on
         settings = self._settings.get()
         no_repeat_days = settings.no_repeat_days
         return plan_meals(
@@ -172,6 +188,7 @@ class PlanService:
         if plan is None:
             return False
         recipes = self._library.refresh()
+        labels = self._classify()
         old_seed = plan.seed
         new_seed = seed if seed is not None else secrets.randbits(32)
         while seed is None and new_seed == old_seed:
@@ -184,9 +201,11 @@ class PlanService:
             people=plan.people,
             leftovers=LeftoverMode(plan.leftovers),
             seed=new_seed,
+            classification=labels,
         )
         self._plans.set_seed(plan_id, new_seed)
         self._plans.set_exhaustive(plan_id, outcome.exhaustive)
+        self._plans.set_classification_failed(plan_id, labels.failed)
         # Slot rows are recreated, so old suggestions would point at nothing (F06).
         self._suggestions.delete_for_plan(plan_id)
         self._plans.replace_slots(plan_id, outcome.slots)
@@ -196,6 +215,7 @@ class PlanService:
     def create(self, request: PlanRequest) -> int:
         """Refresh the recipe cache, then store the plan and return its id (F03, F12)."""
         recipes = self._library.refresh()
+        labels = self._classify()
         seed = request.seed if request.seed is not None else secrets.randbits(32)
         chosen = set(request.meals)
         meals = [meal for meal in MEAL_ORDER if meal in chosen]
@@ -207,6 +227,7 @@ class PlanService:
             people=request.people,
             leftovers=request.leftovers,
             seed=seed,
+            classification=labels,
         )
         plan_id = self._plans.add(
             created_at=self._clock.now(),
@@ -218,6 +239,7 @@ class PlanService:
             seed=seed,
             slots=outcome.slots,
             exhaustive=outcome.exhaustive,
+            classification_failed=labels.failed,
         )
         self._session.commit()
         return plan_id
@@ -289,6 +311,7 @@ class PlanService:
             status=plan.status,
             slots=slots,
             exhaustive=plan.exhaustive,
+            classification_failed=plan.classification_failed,
             insights=insights,
             suggestions=self._suggestion_views(plan_id, states, recipe_keys, staples, targets),
         )

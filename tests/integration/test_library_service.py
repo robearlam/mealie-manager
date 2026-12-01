@@ -1,9 +1,12 @@
+import datetime as dt
+
 import pytest
 from fastapi import FastAPI
 from sqlalchemy.orm import Session
 
 from mealie_manager.clients.mealie import MealieAuthError, MealieClient
-from mealie_manager.db.repositories import RecipeCacheRepository
+from mealie_manager.db.repositories import ClassificationRepository, RecipeCacheRepository
+from mealie_manager.domain.models import Meal
 from mealie_manager.services.library import LibraryService, MealieNotConnectedError
 from tests.fakes.fake_mealie import FakeMealie
 
@@ -172,6 +175,25 @@ def test_added_recipe_is_cached_and_survives_a_refresh(
         assert [r.id for r in service.refresh()] == [recipe.id]
         assert len(RecipeCacheRepository(session).all()) == 1
     client.close()
+
+
+def test_refresh_purges_classifications_of_recipes_missing_from_mealie(
+    app: FastAPI, fake_mealie: FakeMealie
+) -> None:
+    soup = fake_mealie.add_recipe("Soup", ["leek"])
+    stew = fake_mealie.add_recipe("Stew", ["beef"])
+    with _session(app) as session:
+        service = _service(session, fake_mealie)
+        service.refresh()
+        repo = ClassificationRepository(session)
+        repo.upsert_recipes(
+            {soup.id: (frozenset({Meal.DINNER}), None), stew.id: (frozenset(), None)},
+            dt.datetime(2026, 11, 30, tzinfo=dt.UTC),
+        )
+        session.commit()
+        fake_mealie.delete_recipe(soup)
+        service.refresh()
+        assert set(repo.recipe_rows()) == {stew.id}
 
 
 def test_failure_keeps_the_old_cache(app: FastAPI, fake_mealie: FakeMealie) -> None:

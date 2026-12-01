@@ -10,12 +10,12 @@ from fastapi.staticfiles import StaticFiles
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from starlette.middleware.sessions import SessionMiddleware
 
-from mealie_manager.clients.llm.registry import create_finder
+from mealie_manager.clients.llm.registry import create_classifier, create_finder
 from mealie_manager.clock import Clock, SystemClock
 from mealie_manager.config import PREFERRED_MODELS, Settings, load_settings
 from mealie_manager.db.session import make_engine, make_session_factory, run_migrations
 from mealie_manager.security import session_secret
-from mealie_manager.services.providers import FinderFactory
+from mealie_manager.services.providers import ClassifierFactory, FinderFactory
 from mealie_manager.services.save_guard import SaveGuard
 from mealie_manager.web.csrf import csrf_middleware
 from mealie_manager.web.deps import LoginRedirect, require_login
@@ -47,6 +47,7 @@ class Overrides:
     clock: Clock | None = None
     mealie_transport: httpx.BaseTransport | None = None
     finder_factory: FinderFactory | None = None
+    classifier_factory: ClassifierFactory | None = None
     preferred_models: Mapping[str, tuple[str, ...]] | None = None
 
 
@@ -68,6 +69,11 @@ def create_app(settings: Settings | None = None, overrides: Overrides | None = N
     app.state.mealie_transport = overrides.mealie_transport
     app.state.finder_factory = (
         overrides.finder_factory if overrides.finder_factory is not None else create_finder
+    )
+    app.state.classifier_factory = (
+        overrides.classifier_factory
+        if overrides.classifier_factory is not None
+        else create_classifier
     )
     app.state.preferred_models = (
         overrides.preferred_models if overrides.preferred_models is not None else PREFERRED_MODELS

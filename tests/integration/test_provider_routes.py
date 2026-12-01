@@ -99,7 +99,7 @@ def test_valid_key_shows_valid_and_the_model_and_writes_nothing(
     assert response.status_code == 200
     doc = page(response)
     assert doc.text("provider-anthropic-status") == PROVIDER_VALID
-    assert doc.text("provider-model") == "Model: m1"
+    assert doc.text("provider-model") == "m1"
     assert fake_finder.key_checks == ["sk-good-1234"]
     assert _row_count(app) == 0
 
@@ -169,9 +169,9 @@ def test_save_stores_key_and_the_chosen_model(logged_in_client: TestClient, app:
     assert response.status_code == 200
     doc = page(response)
     assert doc.text("provider-openai-status") == PROVIDER_SAVED
-    assert doc.text("provider-model") == "Model: o1"
+    assert doc.text("provider-model") == "o1"
     assert _rows(app) == {"openai": "o1"}
-    assert page(logged_in_client.get("/settings")).text("provider-model") == "Model: o1"
+    assert page(logged_in_client.get("/settings")).text("provider-model") == "o1"
 
 
 def test_a_stray_model_field_is_ignored(logged_in_client: TestClient, app: FastAPI) -> None:

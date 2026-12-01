@@ -7,6 +7,7 @@ import httpx2
 from anthropic.types import WebSearchTool20250305Param
 
 from mealie_manager.clients.llm.base import (
+    ClassifierMixin,
     LlmAuthError,
     LlmModelNotFoundError,
     LlmUnavailableError,
@@ -18,11 +19,15 @@ from mealie_manager.clients.llm.base import (
 PROVIDER_NAME = "Anthropic"
 TIMEOUT_SECONDS = 60.0
 MAX_TOKENS = 2048
+CLASSIFY_MAX_TOKENS = 8192
 MAX_SEARCHES = 5
 
 
-class AnthropicUrlFinder:
-    """Finds recipe URLs through Claude's web search. Implements ``RecipeUrlFinder``."""
+class AnthropicUrlFinder(ClassifierMixin):
+    """Finds recipe URLs through Claude's web search and classifies. Implements
+    ``RecipeUrlFinder`` and ``RecipeClassifier``."""
+
+    provider_name = PROVIDER_NAME
 
     def __init__(
         self, api_key: str, model: str | None, *, http_client: httpx2.Client | None = None
@@ -72,6 +77,19 @@ class AnthropicUrlFinder:
             raise _translate(exc, model) from exc
         text = "".join(block.text for block in response.content if block.type == "text")
         return parse_recipe_urls(text)
+
+    def _complete_text(self, prompt: str) -> str:
+        """One request with the chosen model and no tools; the reply's text blocks joined."""
+        model = require_model(PROVIDER_NAME, self.model)
+        try:
+            response = self._client.messages.create(
+                model=model,
+                max_tokens=CLASSIFY_MAX_TOKENS,
+                messages=[{"role": "user", "content": prompt}],
+            )
+        except anthropic.APIError as exc:
+            raise _translate(exc, model) from exc
+        return "".join(block.text for block in response.content if block.type == "text")
 
 
 def _translate(

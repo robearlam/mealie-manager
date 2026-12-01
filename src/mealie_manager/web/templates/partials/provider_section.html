@@ -17,7 +17,7 @@
     </div>
     {% if provider.masked_key %}<p class="hint" data-testid="provider-{{ provider.name }}-key-masked">Saved key: {{ provider.masked_key }}</p>{% endif %}
     {% if provider.model %}
-    <p class="hint" data-testid="provider-model">Model: {{ provider.model }}</p>
+    <p class="hint">Model: <span data-testid="provider-model">{{ provider.model }}</span></p>
     {% elif provider.linked and not provider.key_unreadable %}
     <p class="hint">{{ provider.model_hint }}</p>
     {% endif %}
