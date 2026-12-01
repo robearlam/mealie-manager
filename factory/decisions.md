@@ -491,4 +491,9 @@
 - T030 (RUN-2026-12-01-T030-PLAN): Skip the mockup's page header, back link, "N waiting" line and footer — the task keeps the queue a section of the plan page and rules out a separate page.
 - T030 (RUN-2026-12-01-T030-PLAN): `domain/insights.py` is unchanged — T027 delivered `suggestion_saving` and `format_saving`; this task only wires them in.
 - T030 (RUN-2026-12-01-T030-PLAN): The "extra option" tag is styled neutral (`--surface-sunk`) — saffron and beet are reserved by ADR-009.
+- T031 (RUN-2026-12-01-T031-PLAN): Check focus on `nav-logout` (button) and `nav-plan` (link) — they exist on every page with stable test ids.
+- T031 (RUN-2026-12-01-T031-PLAN): Check "cards stack" geometrically (same left edge, second below first) — tests must not assert CSS classes.
+- T031 (RUN-2026-12-01-T031-PLAN): Origin test also requires at least one `.woff2` request from the live server — otherwise it could pass with fonts never loading.
+- T031 (RUN-2026-12-01-T031-PLAN): Duplicate the short plan-creation flow in the new file rather than moving it to conftest — keeps the change small and existing tests untouched.
 - T030 (orchestrator, Build): `test_f17_extra_option_shows_no_change` used a web recipe sharing nothing with the plan, which ADR-007 step 6 (binding) drops before placement. Keep the ADR and `services/suggestion.py` unchanged; Build adds `chicken` to that test's suggestion ingredients (`["chicken", "beef", "carrot", "onion"]`, still more than the 2 it could replace, so placement stays `none`). This fixture edit is deliberate; QA should not treat it as weakening the test.
+- T031 (RUN-2026-12-01-T031-QA): The task Scope asks for a final visual comparison against the mockups, but the task's acceptance criteria do not list it. Build did not do it, and QA could not (no screenshot tooling in this role). Treated as a non-blocking spec question; the visual pass moves to a follow-up task. The correctness-pass nits on the browser tests are non-blocking.
