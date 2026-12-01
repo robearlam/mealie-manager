@@ -1,10 +1,15 @@
 <section id="plan-grid">
-  <h2 data-testid="plan-heading">{{ plan.start.isoformat() }} to {{ plan.end.isoformat() }}, {{ plan.people }} {{ "person" if plan.people == 1 else "people" }}</h2>
+  <header class="plan-head">
+    <h2 data-testid="plan-heading" class="data">{{ plan.start.isoformat() }} to {{ plan.end.isoformat() }}, {{ plan.people }} {{ "person" if plan.people == 1 else "people" }}</h2>
+  </header>
+  {% if save_warning %}<p class="warning" data-testid="save-warning">{{ save_warning }}</p>{% endif %}
+  {% if save_status %}<p role="status" data-testid="save-status">{{ save_status }}</p>{% endif %}
+  {% if edit_status %}<p role="status" data-testid="edit-status">{{ edit_status }}</p>{% endif %}
   <div class="summary" data-testid="plan-summary">
-    <p><span data-testid="summary-to-buy">{{ plan.insights.to_buy }}</span> {{ "ingredient" if plan.insights.to_buy == 1 else "ingredients" }} to buy</p>
-    <p><span data-testid="summary-shared">{{ plan.insights.shared | length }}</span> shared across meals</p>
-    <p><span data-testid="summary-leftovers">{{ plan.insights.leftovers }}</span> {{ "meal" if plan.insights.leftovers == 1 else "meals" }} from leftovers</p>
-    {% if plan.suggestions %}<a href="#suggestions" data-testid="summary-review">Review</a>{% endif %}
+    <p class="stat"><span class="stat-num" data-testid="summary-to-buy">{{ plan.insights.to_buy }}</span> <span class="stat-label">{{ "ingredient" if plan.insights.to_buy == 1 else "ingredients" }} to buy</span></p>
+    <p class="stat"><span class="stat-num" data-testid="summary-shared">{{ plan.insights.shared | length }}</span> <span class="stat-label">shared across meals</span></p>
+    <p class="stat stat-leftovers"><span class="stat-num" data-testid="summary-leftovers">{{ plan.insights.leftovers }}</span> <span class="stat-label">{{ "meal" if plan.insights.leftovers == 1 else "meals" }} from leftovers</span></p>
+    {% if plan.suggestions %}<div class="summary-callout"><span>{{ plan.suggestions | length }} web {{ "suggestion" if plan.suggestions | length == 1 else "suggestions" }}</span> <a href="#suggestions" data-testid="summary-review">Review</a></div>{% endif %}
   </div>
   <table class="plan-grid" data-testid="plan-grid">
     <thead>
@@ -16,45 +21,48 @@
     <tbody>
       {% for day in plan.dates %}
       <tr>
-        <th scope="row">{{ day.isoformat() }}</th>
+        <th scope="row"><span class="day-name">{{ day.strftime("%A") }}</span> <time class="data" datetime="{{ day.isoformat() }}">{{ day.isoformat() }}</time></th>
         {% for meal in plan.meals %}
         {% set slot = plan.slot(day, meal) %}
         {% if slot %}
         {% set base = "/plans/" ~ plan.id ~ "/slots/" ~ slot.id %}
         <td data-label="{{ meal | capitalize }}">
+          <div class="slot slot-{{ 'leftover' if slot.kind == 'leftover' and slot.recipe_name else ('recipe' if slot.recipe_name else 'empty') }}">
           <div data-testid="slot-{{ day.isoformat() }}-{{ meal }}" data-kind="{{ slot.kind }}"{% if slot.kind == "recipe" and slot.recipe_id %} data-recipe-id="{{ slot.recipe_id }}"{% endif %}>
-          {% if slot.kind == "leftover" and slot.recipe_name %}Leftovers: {{ slot.recipe_name }}
-          {% elif slot.recipe_name %}{{ slot.recipe_name }}{% if slot.note %} <small data-testid="slot-note">{{ slot.note }}</small>{% endif %}
+          {% if slot.kind == "leftover" and slot.recipe_name %}<span class="visually-hidden">Leftovers:</span> <span class="name">{{ slot.recipe_name }}</span>
+          {% elif slot.recipe_name %}<span class="name">{{ slot.recipe_name }}</span>{% if slot.note %} <small class="slot-note" data-testid="slot-note">{{ slot.note }}</small>{% endif %}
           {% if slot.kind == "recipe" %}
-          <small class="slot-servings">{% if slot.servings %}serves {{ slot.servings }} · {% endif %}cooking for {{ plan.people }}</small>
+          <small class="slot-servings data">{% if slot.servings %}serves {{ slot.servings }} · {% endif %}cooking for {{ plan.people }}</small>
           {% if slot.shared %}<ul class="chips">{% for key, count in slot.shared %}<li class="chip" data-testid="shared-{{ key }}">{{ key }} ×{{ count }}</li>{% endfor %}</ul>{% endif %}
           {% endif %}
-          {% else %}{{ no_recipe_text }}{% endif %}
+          {% else %}<span class="slot-empty-text">{{ no_recipe_text }}</span>{% endif %}
           {% if slot.kind in ("recipe", "leftover") and slot.save_status != "pending" %}
           <div class="save-result" data-status="{{ slot.save_status }}" data-testid="save-result-{{ day.isoformat() }}-{{ meal }}">{% if slot.save_status == "failed" %}{{ failed_text.format(error=slot.save_error or "") }}{% else %}{{ saved_text }}{% endif %}</div>
           {% endif %}
           </div>
+          {% if slot.kind == "leftover" and slot.leftover_from %}<span class="data slot-from">from {{ slot.leftover_from[0].strftime("%a") }} {{ slot.leftover_from[1] }}</span>{% endif %}
           <div class="slot-actions">
-            <a href="{{ base }}/options" hx-get="{{ base }}/options" hx-target="#plan-grid" hx-swap="outerHTML" data-testid="swap-{{ day.isoformat() }}-{{ meal }}">{{ "Choose" if slot.kind == "empty" else "Swap" }}</a>
+            <a class="btn btn-quiet" href="{{ base }}/options" hx-get="{{ base }}/options" hx-target="#plan-grid" hx-swap="outerHTML" data-testid="swap-{{ day.isoformat() }}-{{ meal }}">{{ "Choose" if slot.kind == "empty" else "Swap" }}</a>
             {% if slot.kind != "empty" %}
             <form method="post" action="{{ base }}/clear" hx-post="{{ base }}/clear" hx-target="#plan-grid" hx-swap="outerHTML" data-testid="clear-{{ day.isoformat() }}-{{ meal }}">
-              <button type="submit">Clear</button>
+              <button type="submit" class="btn-quiet">Clear</button>
             </form>
             {% endif %}
             {% if options and options.slot_id == slot.id %}
-            <ul data-testid="slot-options">
+            <ul data-testid="slot-options" class="slot-options">
               {% for recipe in options.recipes %}
               <li data-testid="option-{{ recipe.id }}">
                 <form method="post" action="{{ base }}/swap" hx-post="{{ base }}/swap" hx-target="#plan-grid" hx-swap="outerHTML">
                   <input type="hidden" name="recipe_id" value="{{ recipe.id }}">
-                  <button type="submit">{{ recipe.name }}</button>
+                  <button type="submit" class="btn btn-quiet">{{ recipe.name }}</button>
                 </form>
               </li>
               {% else %}
-              <li>{{ no_options_text }}</li>
+              <li class="slot-options-empty">{{ no_options_text }}</li>
               {% endfor %}
             </ul>
             {% endif %}
+          </div>
           </div>
         </td>
         {% endif %}
@@ -65,6 +73,7 @@
   </table>
   {% if not ai_enabled %}<p role="status" data-testid="ai-disabled-notice">{{ ai_disabled_text }}</p>{% endif %}
   {% if discovery_status %}<p role="status" data-testid="discovery-status">{{ discovery_status }}</p>{% endif %}
+  {% if not plan.exhaustive %}<p role="status" data-testid="plan-approximate">{{ approximate_text }}</p>{% endif %}
   {% if plan.suggestions %}
   <section id="suggestions" data-testid="suggestions">
     <h3>Recipes from the web</h3>
@@ -100,14 +109,12 @@
   {% elif suggestion_status %}
   <p role="status" data-testid="suggestion-status">{{ suggestion_status }}</p>
   {% endif %}
-  {% if not plan.exhaustive %}<p role="status" data-testid="plan-approximate">{{ approximate_text }}</p>{% endif %}
-  {% if save_warning %}<p class="warning" data-testid="save-warning">{{ save_warning }}</p>{% endif %}
-  {% if save_status %}<p role="status" data-testid="save-status">{{ save_status }}</p>{% endif %}
-  {% if edit_status %}<p role="status" data-testid="edit-status">{{ edit_status }}</p>{% endif %}
-  <form method="post" action="/plans/{{ plan.id }}/save" hx-post="/plans/{{ plan.id }}/save" hx-target="#plan-grid" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]" hx-sync="this:drop">
-    <button type="submit">Save to Mealie</button>
-  </form>
-  <form method="post" action="/plans/{{ plan.id }}/regenerate" hx-post="/plans/{{ plan.id }}/regenerate" hx-target="#plan-grid" hx-swap="outerHTML" data-testid="regenerate">
-    <button type="submit">Regenerate</button>
-  </form>
+  <div class="plan-actions">
+    <form method="post" action="/plans/{{ plan.id }}/regenerate" hx-post="/plans/{{ plan.id }}/regenerate" hx-target="#plan-grid" hx-swap="outerHTML" data-testid="regenerate">
+      <button type="submit" class="btn btn-secondary">Regenerate</button>
+    </form>
+    <form method="post" action="/plans/{{ plan.id }}/save" hx-post="/plans/{{ plan.id }}/save" hx-target="#plan-grid" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]" hx-sync="this:drop">
+      <button type="submit" class="btn">Save to Mealie</button>
+    </form>
+  </div>
 </section>

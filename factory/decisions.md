@@ -468,3 +468,12 @@
 - T027 (RUN-2026-12-01-T027-PLAN): The servings line shows `serves S` only when servings is truthy — 0 and None both mean unknown, as in `serving_note`.
 - T027 (RUN-2026-12-01-T027-PLAN): Summary labels follow the design mockup while tests assert only the numbers — the task fixes test ids and number-only elements, not label wording.
 - T027 (RUN-2026-12-01-T027-QA): Chip test ids keep the raw normalised key (`shared-soy sauce`) per ADR-010 and AT-016. The Intake Review's kebab-case slug is unresolved. Changing it means amending ADR-010 and AT-016 together, so it is left for the human and did not block T027.
+- T028 (RUN-2026-12-01-T028-PLAN): Keep `plan-heading` and the row headers as ISO dates, styled in the data font — tests and the task fix the ISO text; the mockup title only suits "this week".
+- T028 (RUN-2026-12-01-T028-PLAN): Add `SlotView.leftover_from` from the existing `leftover_of_slot_id` — the `from Tue dinner` line needs the source slot and no schema change is needed.
+- T028 (RUN-2026-12-01-T028-PLAN): Leftovers tag is CSS `::before` with an empty alt; the literal `Leftovers: <name>` stays as a visually hidden prefix plus the name — keeps AT-005 text assertions passing.
+- T028 (RUN-2026-12-01-T028-PLAN): Keep action labels `Swap`, `Choose`, `Clear`, without the mockup's `Find on the web` — that would be new behaviour.
+- T028 (RUN-2026-12-01-T028-PLAN): Actions stay last in the DOM and CSS grid places them top-right (desktop) or sticky bottom (phone); Regenerate precedes Save — no duplicate buttons for the browser tests.
+- T028 (RUN-2026-12-01-T028-PLAN): Move `save-warning`, `save-status`, `edit-status` above the summary, next to the buttons that cause them — test ids and text unchanged.
+- T028 (RUN-2026-12-01-T028-PLAN): Summary callout reads `N web suggestion(s)` plus Review — the "share ingredients" figure belongs to T030.
+- T028 (RUN-2026-12-01-T028-PLAN): Meal columns use `grid-auto-flow: column` on table rows, and phone meal labels come from `td::before` with `data-label` — no inline styles or extra markup.
+- T028 (RUN-2026-12-01-T028-PLAN): Add only a 375px no-overflow browser test and a `leftover_from` integration test — the wider restyle browser checks belong to T031.
