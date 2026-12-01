@@ -600,3 +600,10 @@
 - T038 (RUN-2026-12-02-T038-PLAN): `acceptance.toml` flips AT-025 and AT-028 to `enabled = true` with the marker removal, as T035 to T037 did.
 - T038 (RUN-2026-12-02-T038-QA): Correctness-pass findings that a zero-overlap suggestion is stored as an unplaced card (suggestion.py:311, :359) contradict AT-025 example 2 and C5b, so they are spec questions, non-blocking; the plan's removal of the overlap drop rule stands.
 - T038 (RUN-2026-12-02-T038-QA): A classifier reply that omits the suggestion's id is treated like a classification failure (fits every meal), per the plan's "classification never blocks" decision; revisit in a hardening follow-up.
+- T039 (RUN-2026-12-02-T039-PLAN): Nine smoke tests via parametrisation (models, classification, search per provider) — a wrong model name must not hide a classification failure.
+- T039 (RUN-2026-12-02-T039-PLAN): The smoke check requires every `PREFERRED_MODELS` entry in `list_models()`, not just the first — F21 falls back through the list, so a wrong later name is a latent bug.
+- T039 (RUN-2026-12-02-T039-PLAN): The env-var `pytest.skip` in smoke tests stays — a missing key is an environment condition, not pending work.
+- T039 (RUN-2026-12-02-T039-PLAN): The "best guesses until T039" comments are left alone — only a human run with real keys can confirm the names.
+- T039 (RUN-2026-12-02-T039-PLAN): The settings.png check is automated only for visibility, no overflow, 44 px targets and same-origin requests; the pixel comparison is manual — no image-diff dependency is allowed.
+- T039 (RUN-2026-12-02-T039-PLAN): Browser tests go in a new `tests/browser/test_settings_cards.py`, and a real bug they expose is reported, not fixed — behaviour changes are out of scope.
+- T039 (RUN-2026-12-02-T039-BUILD): Overrides the previous line for the 375 px overflow. The task exists to make the settings browser flow pass at phone width, and the PRD requires no horizontal scroll. Build fixes the CSS (app.css only, no behaviour change). Any further layout bugs the 375 px test finds are fixed the same way.
