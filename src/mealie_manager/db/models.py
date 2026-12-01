@@ -12,6 +12,7 @@ from sqlalchemy import (
     Integer,
     String,
     UniqueConstraint,
+    false,
     text,
     true,
 )
@@ -33,7 +34,6 @@ class AppSettings(Base):
     password_version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
     mealie_base_url: Mapped[str | None] = mapped_column(String, nullable=True)
     mealie_api_key_enc: Mapped[str | None] = mapped_column(String, nullable=True)
-    active_provider: Mapped[str | None] = mapped_column(String, nullable=True)
     no_repeat_days: Mapped[int] = mapped_column(Integer, nullable=False, server_default="14")
     suggestion_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="3")
     staples: Mapped[list[str]] = mapped_column(
@@ -58,6 +58,9 @@ class Plan(Base):
     # Entries ({"id", "date", "meal"}) that match no slot any more and must still be deleted.
     stale_entry_ids: Mapped[list[dict[str, str]]] = mapped_column(
         JSON, nullable=False, server_default=text("'[]'")
+    )
+    classification_failed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=false()
     )
 
 
@@ -115,13 +118,13 @@ class SiteRule(Base):
 
 
 class LlmProvider(Base):
-    """A linked LLM provider; a NULL model means the provider default."""
+    """The linked LLM provider; a NULL chosen model is picked the first time it is needed."""
 
     __tablename__ = "llm_providers"
 
     provider: Mapped[str] = mapped_column(String, primary_key=True)
     api_key_enc: Mapped[str] = mapped_column(String, nullable=False)
-    model: Mapped[str | None] = mapped_column(String, nullable=True)
+    chosen_model: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 class RecipeCache(Base):
@@ -134,3 +137,26 @@ class RecipeCache(Base):
     org_url: Mapped[str | None] = mapped_column(String, nullable=True)
     date_updated: Mapped[str | None] = mapped_column(String, nullable=True)
     ingredient_keys: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+    tags: Mapped[list[str]] = mapped_column(JSON, nullable=False, server_default=text("'[]'"))
+
+
+class RecipeClassification(Base):
+    """AI labels for one Mealie recipe: the meals it fits (ADR-011)."""
+
+    __tablename__ = "recipe_classifications"
+
+    mealie_id: Mapped[str] = mapped_column(String, primary_key=True)
+    meal_fit: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+    source_updated: Mapped[str | None] = mapped_column(String, nullable=True)
+    classified_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class IngredientClassification(Base):
+    """AI labels for one ingredient key: canonical name and perishability (ADR-011)."""
+
+    __tablename__ = "ingredient_classifications"
+
+    key: Mapped[str] = mapped_column(String, primary_key=True)
+    canonical_name: Mapped[str] = mapped_column(String, nullable=False)
+    perishable: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    classified_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)

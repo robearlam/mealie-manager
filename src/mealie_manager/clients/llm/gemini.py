@@ -9,12 +9,15 @@ from google.genai import errors, types
 
 from mealie_manager.clients.llm.base import (
     LlmAuthError,
+    LlmModelNotFoundError,
     LlmUnavailableError,
     build_prompt,
     parse_recipe_urls,
+    require_model,
 )
 
 PROVIDER_NAME = "Gemini"
+_NAME_PREFIX = "models/"
 TIMEOUT_SECONDS = 60.0
 API_VERSION = "v1beta"  # the SDK defaults to v1, which lacks the search tool
 _BAD_KEY_REASON = "API_KEY_INVALID"
@@ -28,7 +31,7 @@ class GeminiUrlFinder:
     def __init__(
         self,
         api_key: str,
-        model: str,
+        model: str | None,
         *,
         http_client: httpx.Client | httpx2.Client | None = None,
     ) -> None:
@@ -44,11 +47,16 @@ class GeminiUrlFinder:
 
     def check_key(self) -> None:
         """Make one cheap authenticated request; raise a typed error if it fails (F02)."""
+        self.list_models()
+
+    def list_models(self) -> list[str]:
+        """Names of the first page of models the key can use, without ``models/`` (F21)."""
         try:
-            pager = self._client.models.list(config=types.ListModelsConfig(page_size=1))
-            next(iter(pager), None)  # the first page is one request; never walk further
+            pager = self._client.models.list(config=types.ListModelsConfig(page_size=1000))
+            names = [model.name for model in pager.page if model.name]  # one request, no walking
         except (errors.APIError, *_TRANSPORT_ERRORS) as exc:
-            raise _translate(exc) from exc
+            raise _translate(exc, None) from exc
+        return [name.removeprefix(_NAME_PREFIX) for name in names]
 
     def find_recipe_urls(
         self, ingredients: Sequence[str], count: int, exclude_domains: Sequence[str]
@@ -57,12 +65,13 @@ class GeminiUrlFinder:
         # Gemini's GoogleSearch tool has no domain filter, so excluded domains go in the prompt.
         prompt = build_prompt(ingredients, count, exclude_domains)
         config = types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())])
+        model = require_model(PROVIDER_NAME, self.model)
         try:
             response = self._client.models.generate_content(
-                model=self.model, contents=prompt, config=config
+                model=model, contents=prompt, config=config
             )
         except (errors.APIError, *_TRANSPORT_ERRORS) as exc:
-            raise _translate(exc) from exc
+            raise _translate(exc, model) from exc
         return parse_recipe_urls(response.text or "")
 
 
@@ -77,11 +86,13 @@ def _is_bad_key(exc: errors.APIError) -> bool:
 
 
 def _translate(
-    exc: errors.APIError | httpx.TransportError | httpx2.TransportError,
-) -> LlmAuthError | LlmUnavailableError:
+    exc: errors.APIError | httpx.TransportError | httpx2.TransportError, model: str | None
+) -> LlmAuthError | LlmModelNotFoundError | LlmUnavailableError:
     """Map an SDK or transport error to a typed one that carries no key or response body."""
     if isinstance(exc, errors.APIError):
         if exc.code in (401, 403) or (exc.code == 400 and _is_bad_key(exc)):
             return LlmAuthError(PROVIDER_NAME)
+        if exc.code == 404 and model is not None:
+            return LlmModelNotFoundError(PROVIDER_NAME, model)
         return LlmUnavailableError(PROVIDER_NAME, exc.code)
     return LlmUnavailableError(PROVIDER_NAME)

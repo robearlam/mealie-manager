@@ -232,7 +232,7 @@ task = "T032"
 path = "tests/acceptance/test_f26_model_errors.py"
 milestone = "M4"
 increment = 3
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-028"

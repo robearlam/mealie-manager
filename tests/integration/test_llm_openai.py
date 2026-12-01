@@ -10,7 +10,11 @@ from typing import Any
 import httpx2
 import pytest
 
-from mealie_manager.clients.llm.base import LlmAuthError, LlmUnavailableError
+from mealie_manager.clients.llm.base import (
+    LlmAuthError,
+    LlmModelNotFoundError,
+    LlmUnavailableError,
+)
 from mealie_manager.clients.llm.openai import OpenAiUrlFinder
 
 KEY = "sk-openai-secret-key-1234"
@@ -69,7 +73,7 @@ class FakeOpenAiApi:
             raise outcome
         return outcome
 
-    def finder(self, model: str = "model-x") -> OpenAiUrlFinder:
+    def finder(self, model: str | None = "model-x") -> OpenAiUrlFinder:
         client = httpx2.Client(transport=httpx2.MockTransport(self.handle))
         return OpenAiUrlFinder(KEY, model, http_client=client)
 
@@ -111,7 +115,40 @@ def test_rejected_key_on_find(api: FakeOpenAiApi, status: int) -> None:
     assert len(api.requests) == 1
 
 
-@pytest.mark.parametrize("status", [500, 429, 404, 400])
+def _model(model_id: str) -> dict[str, Any]:
+    return {"id": model_id, "object": "model", "created": 0, "owned_by": "x"}
+
+
+def test_list_models_returns_ids_from_one_request(api: FakeOpenAiApi) -> None:
+    api.respond("GET", "/v1/models", 200, {"object": "list", "data": [_model("o1"), _model("o2")]})
+    assert api.finder(None).list_models() == ["o1", "o2"]
+    assert [(r.method, r.url.path) for r in api.requests] == [("GET", "/v1/models")]
+
+
+def test_list_models_404_stays_an_error_status(api: FakeOpenAiApi) -> None:
+    api.respond("GET", "/v1/models", 404, ERROR_BODY)
+    with pytest.raises(LlmUnavailableError) as info:
+        api.finder(None).list_models()
+    assert not isinstance(info.value, LlmModelNotFoundError)
+    assert str(info.value) == "OpenAI returned an error (404)"
+
+
+def test_search_404_is_a_missing_model(api: FakeOpenAiApi) -> None:
+    api.respond("POST", "/v1/responses", 404, ERROR_BODY)
+    with pytest.raises(LlmModelNotFoundError) as info:
+        api.finder("model-x").find_recipe_urls(["leek"], 2, [])
+    assert str(info.value) == "OpenAI doesn't offer the model Mealie Manager uses (model-x)"
+    assert BODY_MARKER not in str(info.value)
+    assert KEY not in str(info.value)
+
+
+def test_search_without_a_model_is_unavailable(api: FakeOpenAiApi) -> None:
+    with pytest.raises(LlmUnavailableError):
+        api.finder(None).find_recipe_urls(["leek"], 2, [])
+    assert api.requests == []
+
+
+@pytest.mark.parametrize("status", [500, 429, 400])
 def test_error_statuses_are_unavailable(api: FakeOpenAiApi, status: int) -> None:
     api.respond("POST", "/v1/responses", status, ERROR_BODY)
     with pytest.raises(LlmUnavailableError) as info:

@@ -337,7 +337,6 @@ def test_settings_sections_keep_ids_and_test_ids(logged_in_client: TestClient) -
         "mealie-form",
         "mealie-status",
         "mealie-key-masked",
-        "active-provider",
         "providers-status",
         "provider-anthropic",
         "provider-anthropic-form",

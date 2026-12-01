@@ -76,7 +76,10 @@ def get_provider_service(
     db: Annotated[Session, Depends(get_db)], request: Request
 ) -> ProviderService:
     return ProviderService(
-        db, request.app.state.settings.secret_key, request.app.state.finder_factory
+        db,
+        request.app.state.settings.secret_key,
+        request.app.state.finder_factory,
+        request.app.state.preferred_models,
     )
 
 
@@ -128,8 +131,8 @@ SuggestionServiceDep = Annotated[SuggestionService | None, Depends(get_suggestio
 def set_ai_enabled(
     request: Request, providers: Annotated[ProviderService, Depends(get_provider_service)]
 ) -> None:
-    """Record on the request whether an AI provider is active, for the plan templates."""
-    request.state.ai_enabled = providers.active_name() is not None
+    """Record on the request whether an AI provider is linked, for the plan templates."""
+    request.state.ai_enabled = providers.linked_name() is not None
 
 
 def get_denied_urls_service(db: Annotated[Session, Depends(get_db)]) -> DeniedUrlsService:

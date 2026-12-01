@@ -8,9 +8,11 @@ from anthropic.types import WebSearchTool20250305Param
 
 from mealie_manager.clients.llm.base import (
     LlmAuthError,
+    LlmModelNotFoundError,
     LlmUnavailableError,
     build_prompt,
     parse_recipe_urls,
+    require_model,
 )
 
 PROVIDER_NAME = "Anthropic"
@@ -23,7 +25,7 @@ class AnthropicUrlFinder:
     """Finds recipe URLs through Claude's web search. Implements ``RecipeUrlFinder``."""
 
     def __init__(
-        self, api_key: str, model: str, *, http_client: httpx2.Client | None = None
+        self, api_key: str, model: str | None, *, http_client: httpx2.Client | None = None
     ) -> None:
         # The SDK speaks httpx2, not httpx; tests pass a client with a mock transport.
         self.model = model
@@ -36,10 +38,15 @@ class AnthropicUrlFinder:
 
     def check_key(self) -> None:
         """Make one cheap authenticated request; raise a typed error if it fails (F02)."""
+        self.list_models()
+
+    def list_models(self) -> list[str]:
+        """Ids of the first page of models the key can use; one request (F21)."""
         try:
-            self._client.models.list(limit=1)
+            page = self._client.models.list(limit=1000)
         except anthropic.APIError as exc:
-            raise _translate(exc) from exc
+            raise _translate(exc, None) from exc
+        return [model.id for model in page.data]
 
     def find_recipe_urls(
         self, ingredients: Sequence[str], count: int, exclude_domains: Sequence[str]
@@ -53,23 +60,28 @@ class AnthropicUrlFinder:
         if exclude_domains:
             tool["blocked_domains"] = list(exclude_domains)
         prompt = build_prompt(ingredients, count, exclude_domains)
+        model = require_model(PROVIDER_NAME, self.model)
         try:
             response = self._client.messages.create(
-                model=self.model,
+                model=model,
                 max_tokens=MAX_TOKENS,
                 messages=[{"role": "user", "content": prompt}],
                 tools=[tool],
             )
         except anthropic.APIError as exc:
-            raise _translate(exc) from exc
+            raise _translate(exc, model) from exc
         text = "".join(block.text for block in response.content if block.type == "text")
         return parse_recipe_urls(text)
 
 
-def _translate(exc: anthropic.APIError) -> LlmAuthError | LlmUnavailableError:
+def _translate(
+    exc: anthropic.APIError, model: str | None
+) -> LlmAuthError | LlmModelNotFoundError | LlmUnavailableError:
     """Map an SDK error to a typed one that carries no key or response body."""
     if isinstance(exc, anthropic.AuthenticationError | anthropic.PermissionDeniedError):
         return LlmAuthError(PROVIDER_NAME)
+    if model is not None and isinstance(exc, anthropic.NotFoundError):
+        return LlmModelNotFoundError(PROVIDER_NAME, model)
     if isinstance(exc, anthropic.APIStatusError):
         return LlmUnavailableError(PROVIDER_NAME, exc.status_code)
     return LlmUnavailableError(PROVIDER_NAME)

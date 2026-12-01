@@ -2,7 +2,7 @@
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Protocol
 
 _URL_PATTERN = re.compile(r"""https?://[^\s<>"'\]\[(){}]+""")
@@ -36,11 +36,35 @@ class LlmUnavailableError(LlmError):
             super().__init__(f"{provider_name} returned an error ({status})")
 
 
+class LlmModelNotFoundError(LlmError):
+    """The provider does not offer the model the app chose (a 404 on that model)."""
+
+    def __init__(self, provider_name: str, model: str) -> None:
+        super().__init__(f"{provider_name} doesn't offer the model Mealie Manager uses ({model})")
+
+
+def pick_model(preferred: Sequence[str], available: Iterable[str]) -> str | None:
+    """The first preferred model name that is available, or None when none is (F21)."""
+    offered = set(available)
+    return next((name for name in preferred if name in offered), None)
+
+
+def require_model(provider_name: str, model: str | None) -> str:
+    """The model to search with; an adapter built without one cannot search."""
+    if model is None:
+        raise LlmUnavailableError(provider_name)
+    return model
+
+
 class RecipeUrlFinder(Protocol):
     """Asks an LLM with web search for URLs of existing recipe pages (F06)."""
 
     def check_key(self) -> None:
         """Raise ``LlmAuthError`` or ``LlmUnavailableError`` unless the key works (F02)."""
+        ...
+
+    def list_models(self) -> list[str]:
+        """Names of the models the key can use (bare, no ``models/`` prefix) (F21)."""
         ...
 
     def find_recipe_urls(

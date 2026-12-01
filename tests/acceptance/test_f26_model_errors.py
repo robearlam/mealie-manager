@@ -7,8 +7,6 @@ the way a provider's 404 on the named model does.
 
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import add_page, link_provider, page, post_plan, slots, suggestions
 
 URL = "https://www.bbcgoodfood.com/recipes/chicken-rice"
@@ -21,7 +19,6 @@ def _library(fake_mealie: Any, fake_finder: Any) -> None:
     fake_finder.urls = [URL]
 
 
-@pytest.mark.skip(reason="pending: F26 model errors")
 def test_f26_web_search_uses_the_chosen_model_and_returns_suggestions(
     logged_in_client, fake_mealie, fake_finder
 ):
@@ -36,7 +33,6 @@ def test_f26_web_search_uses_the_chosen_model_and_returns_suggestions(
     assert len(suggestions(page(response))) == 1
 
 
-@pytest.mark.skip(reason="pending: F26 model errors")
 def test_f26_missing_model_gives_a_clear_message_and_the_plan_still_shows(
     logged_in_client, fake_mealie, fake_finder
 ):

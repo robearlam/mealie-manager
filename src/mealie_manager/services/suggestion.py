@@ -1,6 +1,6 @@
 """Web recipe discovery for a generated plan (F06).
 
-The active provider's finder returns URLs; each one goes through a fixed pipeline of drops and
+The linked provider's finder returns URLs; each one goes through a fixed pipeline of drops and
 Mealie's ``test_scrape``. Survivors are stored as ``pending`` suggestions. Nothing is written to
 Mealie here, and nothing from the LLM reply is kept except URLs.
 """
@@ -134,16 +134,20 @@ class SuggestionService:
         self._denied = DeniedUrlRepository(session)
 
     def discover(self, plan_id: int) -> DiscoveryResult:
-        """Ask the active provider for recipe URLs and queue the ones that survive (F06)."""
-        finder = self._providers.active_finder()
-        run = self._start(plan_id) if finder is not None else None
-        if finder is None or run is None:
+        """Ask the linked provider for recipe URLs and queue the ones that survive (F06)."""
+        if self._providers.linked_name() is None:
+            return DiscoveryResult(0, 0, None)
+        run = self._start(plan_id)
+        if run is None:
             return DiscoveryResult(0, 0, None)
         empties = sum(1 for state in run.states.values() if state.kind is SlotKind.EMPTY)
         asked = self._settings.get().suggestion_count + empties
         if asked == 0:
             return DiscoveryResult(0, 0, None)
         try:
+            finder = self._providers.finder()
+            if finder is None:
+                return DiscoveryResult(0, 0, None)
             urls = self._ask(finder, run, asked)
         except LlmError as exc:
             return DiscoveryResult(asked, 0, exc.user_message)

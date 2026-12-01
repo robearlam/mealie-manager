@@ -9,7 +9,11 @@ from typing import Any
 import httpx
 import pytest
 
-from mealie_manager.clients.llm.base import LlmAuthError, LlmUnavailableError
+from mealie_manager.clients.llm.base import (
+    LlmAuthError,
+    LlmModelNotFoundError,
+    LlmUnavailableError,
+)
 from mealie_manager.clients.llm.gemini import GeminiUrlFinder
 
 KEY = "AIza-secret-key-1234"
@@ -69,7 +73,7 @@ class FakeGeminiApi:
             raise outcome
         return outcome
 
-    def finder(self, model: str = "model-x") -> GeminiUrlFinder:
+    def finder(self, model: str | None = "model-x") -> GeminiUrlFinder:
         client = httpx.Client(transport=httpx.MockTransport(self.handle))
         return GeminiUrlFinder(KEY, model, http_client=client)
 
@@ -137,7 +141,37 @@ def test_other_400_is_unavailable(api: FakeGeminiApi) -> None:
     assert str(info.value) == "Gemini returned an error (400)"
 
 
-@pytest.mark.parametrize("status", [500, 429, 404, 400])
+def test_list_models_strips_the_prefix_from_one_request(api: FakeGeminiApi) -> None:
+    body = {"models": [{"name": "models/g1"}, {"name": "models/g2"}], "nextPageToken": "more"}
+    api.respond("GET", MODELS_PATH, 200, body)
+    assert api.finder(None).list_models() == ["g1", "g2"]
+    assert [(r.method, r.url.path) for r in api.requests] == [("GET", MODELS_PATH)]
+
+
+def test_list_models_404_stays_an_error_status(api: FakeGeminiApi) -> None:
+    api.respond("GET", MODELS_PATH, 404, error_body(404, "NOT_FOUND"))
+    with pytest.raises(LlmUnavailableError) as info:
+        api.finder(None).list_models()
+    assert not isinstance(info.value, LlmModelNotFoundError)
+    assert str(info.value) == "Gemini returned an error (404)"
+
+
+def test_search_404_is_a_missing_model(api: FakeGeminiApi) -> None:
+    api.respond("POST", GENERATE_PATH, 404, error_body(404, "NOT_FOUND"))
+    with pytest.raises(LlmModelNotFoundError) as info:
+        api.finder("model-x").find_recipe_urls(["leek"], 2, [])
+    assert str(info.value) == "Gemini doesn't offer the model Mealie Manager uses (model-x)"
+    assert BODY_MARKER not in str(info.value)
+    assert KEY not in str(info.value)
+
+
+def test_search_without_a_model_is_unavailable(api: FakeGeminiApi) -> None:
+    with pytest.raises(LlmUnavailableError):
+        api.finder(None).find_recipe_urls(["leek"], 2, [])
+    assert api.requests == []
+
+
+@pytest.mark.parametrize("status", [500, 429, 400])
 def test_error_statuses_are_unavailable(api: FakeGeminiApi, status: int) -> None:
     api.respond("POST", GENERATE_PATH, status, error_body(status, "INTERNAL"))
     with pytest.raises(LlmUnavailableError) as info:

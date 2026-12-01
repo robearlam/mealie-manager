@@ -15,15 +15,13 @@ from mealie_manager.clients.llm.registry import UnknownProviderError
 from mealie_manager.domain.ingredients import parse_staples
 from mealie_manager.domain.models import SiteRuleKind
 from mealie_manager.messages import (
-    ACTIVE_PROVIDER_CHANGED,
-    ACTIVE_PROVIDER_LABEL,
-    ACTIVE_PROVIDER_NONE,
     CONNECTION_SAVED,
     DENIED_URLS_CLEARED,
     DENIED_URLS_COUNT,
     DENIED_URLS_NONE,
     INVALID_DOMAIN,
     INVALID_SITE_RULE,
+    MODEL_PICKED_LATER,
     NO_CONNECTION_SAVED,
     PLANNING_SAVED,
     PROVIDER_KEY_SAVED,
@@ -86,8 +84,8 @@ def _provider_entry(
     entry["status"] = status if mine and status is not None else initial
     entry["status_state"] = status_state if mine and status is not None else ""
     entry["errors"] = (errors or {}) if mine else {}
-    if mine and model is not None:
-        entry["model"] = model
+    entry["model"] = model if mine and model is not None else view.chosen_model
+    entry["model_hint"] = MODEL_PICKED_LATER
     return entry
 
 
@@ -103,10 +101,8 @@ def _providers_context(
     status_state: str = "",
 ) -> dict[str, Any]:
     views = providers.views()
-    active = next((view.display_name for view in views if view.active), None)
-    label = ACTIVE_PROVIDER_NONE if active is None else ACTIVE_PROVIDER_LABEL.format(name=active)
+    shown = [view for view in views if view.linked] or views  # one provider at a time
     return {
-        "active_label": label,
         "status": status,
         "errors": general_errors or {},
         "entries": [
@@ -118,7 +114,7 @@ def _providers_context(
                 errors=errors,
                 status_state=status_state,
             )
-            for view in views
+            for view in shown
         ],
     }
 
@@ -411,10 +407,18 @@ def _provider_response(
     providers: ProviderService,
     *,
     provider: str,
-    model: str,
     result: ProviderResult,
 ) -> HTMLResponse:
     """Render the providers section after a save or test of one provider."""
+    if result.refused:
+        context = _settings_context(
+            service,
+            planning,
+            sites,
+            providers=providers,
+            providers_errors={"provider": result.message},
+        )
+        return _render_section(request, 422, PROVIDERS_PARTIAL, **context)
     if result.key_missing:
         context = _settings_context(
             service,
@@ -422,7 +426,6 @@ def _provider_response(
             sites,
             providers=providers,
             provider_acted=provider,
-            provider_model=model.strip(),
             provider_errors={"api_key": result.message},
         )
         return _render_section(request, 422, PROVIDERS_PARTIAL, **context)
@@ -434,36 +437,7 @@ def _provider_response(
         provider_acted=provider,
         provider_status=result.message,
         status_state="success" if result.ok else "error",
-        provider_model=None if result.saved else model.strip() or None,
-    )
-    return _render_section(request, 200, PROVIDERS_PARTIAL, **context)
-
-
-@router.post("/settings/providers/active")
-def set_active_provider(
-    request: Request,
-    service: MealieSettingsDep,
-    planning: PlanningSettingsDep,
-    sites: SiteRulesDep,
-    providers: ProviderServiceDep,
-    provider: Annotated[str, Form()] = "",
-) -> HTMLResponse:
-    """Choose which linked provider web discovery uses (F02)."""
-    try:
-        result = providers.set_active(provider)
-    except UnknownProviderError:
-        raise HTTPException(status_code=404) from None
-    if not result.ok:
-        context = _settings_context(
-            service,
-            planning,
-            sites,
-            providers=providers,
-            providers_errors={"provider": result.message},
-        )
-        return _render_section(request, 422, PROVIDERS_PARTIAL, **context)
-    context = _settings_context(
-        service, planning, sites, providers=providers, providers_status=ACTIVE_PROVIDER_CHANGED
+        provider_model=result.model,
     )
     return _render_section(request, 200, PROVIDERS_PARTIAL, **context)
 
@@ -477,15 +451,14 @@ def check_provider_key(
     sites: SiteRulesDep,
     providers: ProviderServiceDep,
     api_key: Annotated[str, Form()] = "",
-    model: Annotated[str, Form()] = "",
 ) -> HTMLResponse:
-    """Check a typed or stored key; writes nothing (F02)."""
+    """Check a typed or stored key and show the model that would be used; writes nothing (F02)."""
     try:
-        result = providers.test(provider, api_key, model)
+        result = providers.test(provider, api_key)
     except UnknownProviderError:
         raise HTTPException(status_code=404) from None
     return _provider_response(
-        request, service, planning, sites, providers, provider=provider, model=model, result=result
+        request, service, planning, sites, providers, provider=provider, result=result
     )
 
 
@@ -518,13 +491,12 @@ def save_provider(
     sites: SiteRulesDep,
     providers: ProviderServiceDep,
     api_key: Annotated[str, Form()] = "",
-    model: Annotated[str, Form()] = "",
 ) -> HTMLResponse:
-    """Store a provider's key and model without checking them (F02)."""
+    """Check the key, let the app pick the model, and link the provider (F02, F20)."""
     try:
-        result = providers.save(provider, api_key, model)
+        result = providers.save(provider, api_key)
     except UnknownProviderError:
         raise HTTPException(status_code=404) from None
     return _provider_response(
-        request, service, planning, sites, providers, provider=provider, model=model, result=result
+        request, service, planning, sites, providers, provider=provider, result=result
     )

@@ -29,7 +29,7 @@ from mealie_manager.services.providers import ProviderService
 from mealie_manager.services.site_rules import SiteRulesService
 from mealie_manager.services.suggestion import SuggestionService
 from tests.acceptance.helpers import add_page
-from tests.conftest import TEST_SECRET_KEY
+from tests.conftest import TEST_PREFERRED_MODELS, TEST_SECRET_KEY
 from tests.fakes.fake_llm import FakeUrlFinder
 from tests.fakes.fake_mealie import FakeMealie, FakeRecipe
 
@@ -71,16 +71,17 @@ class Env:
         self.finder = finder
         self.client = client
         self.clock = clock
-        self.providers = ProviderService(session, TEST_SECRET_KEY, self._factory)
+        self.providers = ProviderService(
+            session, TEST_SECRET_KEY, self._factory, TEST_PREFERRED_MODELS
+        )
         self.sites = SiteRulesService(session)
 
-    def _factory(self, provider: str, api_key: str, model: str) -> FakeUrlFinder:
+    def _factory(self, provider: str, api_key: str, model: str | None) -> FakeUrlFinder:
         self.finder.provider, self.finder.api_key, self.finder.model = provider, api_key, model
         return self.finder
 
     def link(self) -> None:
-        self.providers.save("anthropic", "sk-test", "")
-        self.providers.set_active("anthropic")
+        self.providers.save("anthropic", "sk-test")
 
     def service(self, client: MealieClient | None = None) -> SuggestionService:
         client = client or self.client
