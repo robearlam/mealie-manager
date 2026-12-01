@@ -74,6 +74,7 @@ def _provider_entry(
     status: str | None,
     model: str | None,
     errors: dict[str, str] | None,
+    status_state: str = "",
 ) -> dict[str, Any]:
     """One provider for the template; status, model and errors apply to the acted-on one."""
     if view.key_unreadable:
@@ -83,6 +84,7 @@ def _provider_entry(
     mine = acted == view.name
     entry = asdict(view)
     entry["status"] = status if mine and status is not None else initial
+    entry["status_state"] = status_state if mine and status is not None else ""
     entry["errors"] = (errors or {}) if mine else {}
     if mine and model is not None:
         entry["model"] = model
@@ -98,6 +100,7 @@ def _providers_context(
     model: str | None,
     errors: dict[str, str] | None,
     general_errors: dict[str, str] | None,
+    status_state: str = "",
 ) -> dict[str, Any]:
     views = providers.views()
     active = next((view.display_name for view in views if view.active), None)
@@ -107,7 +110,14 @@ def _providers_context(
         "status": status,
         "errors": general_errors or {},
         "entries": [
-            _provider_entry(view, acted=acted, status=provider_status, model=model, errors=errors)
+            _provider_entry(
+                view,
+                acted=acted,
+                status=provider_status,
+                model=model,
+                errors=errors,
+                status_state=status_state,
+            )
             for view in views
         ],
     }
@@ -134,6 +144,7 @@ def _settings_context(
     provider_status: str | None = None,
     provider_model: str | None = None,
     provider_errors: dict[str, str] | None = None,
+    status_state: str = "",
 ) -> dict[str, Any]:
     """Context for the settings page; later tasks add their sections here."""
     view = service.view()
@@ -148,6 +159,7 @@ def _settings_context(
             "base_url": view.base_url if base_url is None else base_url,
             "masked_key": view.masked_key,
             "status": status if status is not None else _initial_status(view),
+            "status_state": status_state if status is not None else "",
             "errors": errors or {},
         },
         "planning": {
@@ -169,6 +181,7 @@ def _settings_context(
             model=provider_model,
             errors=provider_errors,
             general_errors=providers_errors,
+            status_state=status_state,
         ),
     }
 
@@ -273,6 +286,7 @@ def _handle(
         sites,
         providers=providers,
         status=result.message,
+        status_state="success" if result.ok else "error",
         base_url=shown_url,
     )
     return _render_section(request, 200, MEALIE_PARTIAL, **context)
@@ -419,6 +433,7 @@ def _provider_response(
         providers=providers,
         provider_acted=provider,
         provider_status=result.message,
+        status_state="success" if result.ok else "error",
         provider_model=None if result.saved else model.strip() or None,
     )
     return _render_section(request, 200, PROVIDERS_PARTIAL, **context)

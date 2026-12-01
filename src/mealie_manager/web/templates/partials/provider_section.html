@@ -1,27 +1,33 @@
-<div data-testid="provider-{{ provider.name }}">
-  <h3>{{ provider.display_name }}</h3>
+<div class="provider" data-testid="provider-{{ provider.name }}"{% if provider.active %} data-active="true"{% endif %}>
+  <div class="provider-head">
+    <h3>{{ provider.display_name }}</h3>
+    {% if provider.linked %}
+    <form method="post" action="/settings/providers/active" hx-post="/settings/providers/active" hx-target="#ai-providers" hx-swap="outerHTML">
+      <input type="hidden" name="provider" value="{{ provider.name }}">
+      <button type="submit"{% if provider.active %} class="pill pill-active" disabled{% else %} class="btn-secondary"{% endif %}>{{ "Active" if provider.active else "Make active" }}</button>
+    </form>
+    <form method="post" action="/settings/providers/{{ provider.name }}/delete" hx-post="/settings/providers/{{ provider.name }}/delete" hx-target="#ai-providers" hx-swap="outerHTML">
+      <button type="submit" class="btn-quiet">Remove</button>
+    </form>
+    {% endif %}
+  </div>
   <form method="post" action="/settings/providers/{{ provider.name }}" hx-post="/settings/providers/{{ provider.name }}" hx-target="#ai-providers" hx-swap="outerHTML" data-testid="provider-{{ provider.name }}-form">
-    <p>
-      <label for="provider-{{ provider.name }}-api-key">API key</label>
-      <input id="provider-{{ provider.name }}-api-key" name="api_key" type="password" autocomplete="off" value="">
-      {% if provider.errors.api_key %}<span role="alert" data-testid="error-api_key">{{ provider.errors.api_key }}</span>{% endif %}
-    </p>
-    <p>
-      <label for="provider-{{ provider.name }}-model">Model</label>
-      <input id="provider-{{ provider.name }}-model" name="model" type="text" value="{{ provider.model }}">
-    </p>
-    {% if provider.masked_key %}<p data-testid="provider-{{ provider.name }}-key-masked">Saved key: {{ provider.masked_key }}</p>{% endif %}
-    <button type="submit">Save</button>
-    <button type="submit" formaction="/settings/providers/{{ provider.name }}/test" hx-post="/settings/providers/{{ provider.name }}/test">Test</button>
-    <p role="status" data-testid="provider-{{ provider.name }}-status">{{ provider.status }}</p>
+    <div class="provider-grid">
+      <div class="field{% if provider.errors.api_key %} has-error{% endif %}">
+        <label for="provider-{{ provider.name }}-api-key">API key</label>
+        <input id="provider-{{ provider.name }}-api-key" name="api_key" type="password" autocomplete="off" value=""{% if provider.errors.api_key %} aria-invalid="true"{% endif %}>
+        {% if provider.errors.api_key %}<span role="alert" data-testid="error-api_key">{{ provider.errors.api_key }}</span>{% endif %}
+      </div>
+      <div class="field">
+        <label for="provider-{{ provider.name }}-model">Model</label>
+        <input id="provider-{{ provider.name }}-model" name="model" type="text" value="{{ provider.model }}">
+      </div>
+    </div>
+    {% if provider.masked_key %}<p class="hint" data-testid="provider-{{ provider.name }}-key-masked">Saved key: {{ provider.masked_key }}</p>{% endif %}
+    <div class="actions">
+      <button type="submit">Save</button>
+      <button type="submit" class="btn-secondary" formaction="/settings/providers/{{ provider.name }}/test" hx-post="/settings/providers/{{ provider.name }}/test">Test</button>
+    </div>
+    <p role="status" data-testid="provider-{{ provider.name }}-status"{% if provider.status_state %} data-status="{{ provider.status_state }}"{% endif %}>{{ provider.status }}</p>
   </form>
-  {% if provider.linked %}
-  <form method="post" action="/settings/providers/active" hx-post="/settings/providers/active" hx-target="#ai-providers" hx-swap="outerHTML">
-    <input type="hidden" name="provider" value="{{ provider.name }}">
-    <button type="submit"{% if provider.active %} disabled{% endif %}>{{ "Active" if provider.active else "Make active" }}</button>
-  </form>
-  <form method="post" action="/settings/providers/{{ provider.name }}/delete" hx-post="/settings/providers/{{ provider.name }}/delete" hx-target="#ai-providers" hx-swap="outerHTML">
-    <button type="submit">Remove</button>
-  </form>
-  {% endif %}
 </div>
