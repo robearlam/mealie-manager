@@ -15,17 +15,25 @@ from mealie_manager.db.repositories import (
     SuggestionRepository,
 )
 from mealie_manager.domain.edits import SlotState
-from mealie_manager.domain.insights import PlanInsights, plan_insights
+from mealie_manager.domain.ingredients import staple_set
+from mealie_manager.domain.insights import (
+    PlanInsights,
+    format_saving,
+    plan_insights,
+    suggestion_saving,
+)
 from mealie_manager.domain.models import (
     MEAL_ORDER,
     LeftoverMode,
     Meal,
+    Placement,
     PlanRequest,
     Recipe,
     SlotKind,
 )
 from mealie_manager.domain.planner import MAX_NODES, PlanOutcome, plan_meals, serving_note
 from mealie_manager.domain.slots import Slot, build_slots
+from mealie_manager.domain.suggestions import union_keys
 from mealie_manager.domain.variety import history_window, last_cooks
 from mealie_manager.services.library import LibraryService
 
@@ -69,6 +77,10 @@ class SuggestionView:
     placement: str
     target_key: tuple[dt.date, str] | None
     servings: int | None = None
+    saving_text: str = ""
+    shared_keys: frozenset[str] = frozenset()
+    placement_label: str = ""
+    replaced_name: str = ""
 
     @property
     def target(self) -> str:
@@ -240,16 +252,12 @@ class PlanService:
         servings = {recipe.id: recipe.servings for recipe in cached}
         recipe_keys = {recipe.id: recipe.ingredient_keys for recipe in cached}
         rows = self._plans.slots(plan_id)
-        insights = plan_insights(
-            [
-                SlotState(
-                    row.date, row.meal, SlotKind(row.kind), row.mealie_recipe_id, row.recipe_name
-                )
-                for row in rows
-            ],
-            recipe_keys,
-            self._settings.get().staples,
-        )
+        states = [
+            SlotState(row.date, row.meal, SlotKind(row.kind), row.mealie_recipe_id, row.recipe_name)
+            for row in rows
+        ]
+        staples = self._settings.get().staples
+        insights = plan_insights(states, recipe_keys, staples)
         counts = dict(insights.shared_counts)
         targets = {row.id: (row.date, row.meal) for row in rows}
         slots = tuple(
@@ -282,7 +290,31 @@ class PlanService:
             slots=slots,
             exhaustive=plan.exhaustive,
             insights=insights,
-            suggestions=tuple(
+            suggestions=self._suggestion_views(plan_id, states, recipe_keys, staples, targets),
+        )
+
+    def _suggestion_views(
+        self,
+        plan_id: int,
+        states: Sequence[SlotState],
+        recipe_keys: dict[str, frozenset[str]],
+        staples: Sequence[str],
+        targets: dict[int, tuple[dt.date, str]],
+    ) -> tuple[SuggestionView, ...]:
+        """Suggestion cards with the saving against the current plan (F06)."""
+        cooked = [state for state in states if state.kind is SlotKind.RECIPE]
+        plan_keys = union_keys(cooked, recipe_keys, staple_set(staples))
+        names = {state.key: state.recipe_name for state in states}
+        views: list[SuggestionView] = []
+        for row in self._suggestions.for_plan(plan_id):
+            target = targets.get(row.target_slot_id) if row.target_slot_id is not None else None
+            placement = Placement(row.placement)
+            delta = suggestion_saving(
+                states, recipe_keys, staples, row.ingredients, placement, target
+            )
+            label = f"{target[0].strftime('%a %d %b')} · {target[1]}" if target else ""
+            replaced = (names.get(target) or "") if target and placement is Placement.SWAP else ""
+            views.append(
                 SuggestionView(
                     row.id,
                     row.url,
@@ -291,9 +323,12 @@ class PlanService:
                     tuple(row.ingredients),
                     row.status,
                     row.placement,
-                    targets.get(row.target_slot_id) if row.target_slot_id is not None else None,
+                    target,
                     row.servings,
+                    format_saving(delta),
+                    frozenset(row.ingredients) & plan_keys,
+                    label,
+                    replaced,
                 )
-                for row in self._suggestions.for_plan(plan_id)
-            ),
-        )
+            )
+        return tuple(views)

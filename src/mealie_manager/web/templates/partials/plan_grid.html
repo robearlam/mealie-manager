@@ -79,30 +79,33 @@
     <h3>Recipes from the web</h3>
     <ul class="suggestions">
       {% for item in plan.suggestions %}
-      <li data-testid="suggestion-{{ item.id }}" data-status="{{ item.status }}" data-placement="{{ item.target }}" data-placement-kind="{{ item.placement }}">
-        <a href="{{ item.url }}" rel="noopener noreferrer" target="_blank" data-testid="suggestion-title">{{ item.title }}</a>
-        <span data-testid="suggestion-site">{{ item.site }}</span>
-        <small data-testid="suggestion-url">{{ item.url }}</small>
-        {% if item.servings %}<small data-testid="suggestion-servings">Serves {{ item.servings }}</small>{% endif %}
-        <span data-testid="suggestion-ingredients">{{ item.ingredients | join(", ") }}</span>
-        {% if item.placement == "none" %}<small>extra option</small>{% endif %}
+      <li class="card" data-testid="suggestion-{{ item.id }}" data-status="{{ item.status }}" data-placement="{{ item.target }}" data-placement-kind="{{ item.placement }}">
+        <span class="site data" data-testid="suggestion-site">{{ item.site }}</span>
+        <a class="card-title" href="{{ item.url }}" rel="noopener noreferrer" target="_blank" data-testid="suggestion-title">{{ item.title }}</a>
+        <small class="data card-url" data-testid="suggestion-url">{{ item.url }}</small>
+        <span class="place" data-testid="suggestion-placement">{% if item.placement == "fill" and item.placement_label %}Would fill <b>{{ item.placement_label }}</b> (empty){% elif item.placement == "swap" and item.placement_label %}Swap for <b>{{ item.placement_label }}</b>{% if item.replaced_name %} ({{ item.replaced_name }}){% endif %}{% else %}Shares ingredients · no slot to improve{% endif %}</span>
+        {% if item.placement == "none" %}<small class="tag">extra option</small>{% endif %}
+        <span class="ingredients" data-testid="suggestion-ingredients">{% for name in item.ingredients %}<span class="{{ 'chip' if name in item.shared_keys else 'pill-plain' }}">{{ name }}</span> {% endfor %}</span>
+        <p class="data card-figures">{% if item.servings %}<span data-testid="suggestion-servings">Serves {{ item.servings }}</span>{% endif %}{% if item.status == "pending" %}{% if item.servings %} · {% endif %}<span data-testid="suggestion-saving">{{ item.saving_text }}</span>{% endif %}</p>
+        <div class="card-actions">
         {% if item.status == "pending" %}
         <form method="post" action="/suggestions/{{ item.id }}/approve" hx-post="/suggestions/{{ item.id }}/approve" hx-target="#plan-grid" hx-swap="outerHTML" hx-disabled-elt="find button" data-testid="approve-{{ item.id }}">
-          <button type="submit">Approve</button>
+          <button type="submit" class="btn">Approve and import</button>
         </form>
         <form method="post" action="/suggestions/{{ item.id }}/deny" hx-post="/suggestions/{{ item.id }}/deny" hx-target="#plan-grid" hx-swap="outerHTML" hx-disabled-elt="find button" data-testid="deny-{{ item.id }}">
-          <button type="submit">Deny</button>
+          <button type="submit" class="btn btn-secondary">Deny</button>
         </form>
         {% else %}
         <small data-testid="suggestion-state">{% if item.status == "approved" %}Approved{% elif item.status == "auto_imported" %}Auto-imported (site is on your allow list){% else %}Denied{% endif %}</small>
         {% endif %}
+        </div>
       </li>
       {% endfor %}
     </ul>
     {% if suggestion_status %}<p role="status" data-testid="suggestion-status">{{ suggestion_status }}</p>{% endif %}
     {% if ai_enabled %}
     <form method="post" action="/plans/{{ plan.id }}/suggestions/find" hx-post="/plans/{{ plan.id }}/suggestions/find" hx-target="#plan-grid" hx-swap="outerHTML" hx-disabled-elt="find button" data-testid="find-more">
-      <button type="submit">Find more</button>
+      <button type="submit" class="btn btn-secondary">Find more</button>
     </form>
     {% endif %}
   </section>

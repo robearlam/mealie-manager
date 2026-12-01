@@ -148,4 +148,4 @@ task = "T030"
 path = "tests/acceptance/test_f17_suggestion_saving.py"
 milestone = "M3"
 increment = 2
-enabled = false
+enabled = true
