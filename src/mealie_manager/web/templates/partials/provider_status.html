@@ -1,0 +1,4 @@
+<div id="provider-test-result">
+  <p role="status" data-testid="provider-{{ entry.name }}-status"{% if entry.status_state %} data-status="{{ entry.status_state }}"{% endif %}>{{ entry.status }}</p>
+  {% if entry.model %}<p class="hint">Model: <span data-testid="provider-model">{{ entry.model }}</span></p>{% endif %}
+</div>

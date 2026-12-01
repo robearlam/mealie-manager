@@ -1,0 +1,15 @@
+<div class="summary-card" data-testid="provider-card">
+  <div class="summary-main">
+    <p class="summary-title" data-testid="provider-name">{{ entry.display_name }}</p>
+    <p class="hint">Key <span data-testid="provider-key-mask">{{ entry.masked_key }}</span></p>
+    {% if entry.model %}
+    <p class="hint">Model: <span data-testid="provider-model">{{ entry.model }}</span></p>
+    {% else %}
+    <p class="hint">{{ entry.model_hint }}</p>
+    {% endif %}
+  </div>
+  <div class="summary-actions">
+    <a class="btn btn-quiet" href="/settings/providers/{{ entry.name }}/remove" hx-get="/settings/providers/{{ entry.name }}/remove" hx-target="#ai-providers" hx-swap="outerHTML" data-testid="provider-remove">Remove</a>
+  </div>
+  <p role="status" data-testid="provider-{{ entry.name }}-status"{% if entry.status_state %} data-status="{{ entry.status_state }}"{% endif %}>{{ entry.status }}</p>
+</div>

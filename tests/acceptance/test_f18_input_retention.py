@@ -4,8 +4,6 @@ The HTMX Test response replaces only the status line, so the typed URL, provider
 the browser's fields and the key is never written into the page HTML.
 """
 
-import pytest
-
 from tests.acceptance.helpers import page
 
 HX = {"HX-Request": "true"}
@@ -15,7 +13,6 @@ def _is_status_line_only(response_text: str) -> bool:
     return "<input" not in response_text and "<form" not in response_text
 
 
-@pytest.mark.skip(reason="pending: F18 settings input retention")
 def test_f18_mealie_test_replaces_only_the_status_line(authed_client, fake_mealie):
     """PRD C1: typing the URL and a key, then "Test connection" → "Connected" with the version
     and recipe count, and the typed values are not re-rendered or lost (the response holds only
@@ -35,7 +32,6 @@ def test_f18_mealie_test_replaces_only_the_status_line(authed_client, fake_meali
     assert "secret-wxyz" not in response.text
 
 
-@pytest.mark.skip(reason="pending: F18 settings input retention")
 def test_f18_mealie_save_after_test_needs_no_retyping(authed_client, fake_mealie):
     """PRD C1: after the test, "Save" saves the typed values without retyping, and the saved
     key is shown only as `••••` plus its last 4."""
@@ -51,7 +47,6 @@ def test_f18_mealie_save_after_test_needs_no_retyping(authed_client, fake_mealie
     assert "secret-wxyz" not in settings.text
 
 
-@pytest.mark.skip(reason="pending: F18 settings input retention")
 def test_f18_mealie_failures_keep_the_form_in_the_browser(authed_client, fake_mealie):
     """PRD C1: a 401 and an unreachable URL show their existing messages and re-render only the
     status line, so the typed values stay."""
@@ -75,7 +70,6 @@ def test_f18_mealie_failures_keep_the_form_in_the_browser(authed_client, fake_me
     assert "wrong-key" not in rejected.text + unreachable.text
 
 
-@pytest.mark.skip(reason="pending: F18 settings input retention")
 def test_f18_provider_valid_key_keeps_the_typed_values(logged_in_client, fake_finder):
     """PRD C1: testing an AI provider key → "Valid", and only the status line is replaced."""
     response = logged_in_client.post(
@@ -87,7 +81,6 @@ def test_f18_provider_valid_key_keeps_the_typed_values(logged_in_client, fake_fi
     assert "sk-good-1234" not in response.text
 
 
-@pytest.mark.skip(reason="pending: F18 settings input retention")
 def test_f18_provider_rejected_key_stays_in_the_field(logged_in_client, fake_finder):
     """PRD C1: testing a bad Anthropic key → "Anthropic rejected the API key", and the key field
     still holds the bad key so it can be corrected (the response never replaces the field)."""

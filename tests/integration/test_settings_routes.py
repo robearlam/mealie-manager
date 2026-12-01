@@ -61,10 +61,10 @@ def test_save_success_persists_and_get_shows_masked_key(
     assert page(response).text("mealie-status") == "Connected — Mealie v2.8.0, 0 recipes. Saved."
     shown = authed_client.get("/settings")
     doc = page(shown)
-    assert doc.named("input", "base_url")[0].attrs["value"] == fake_mealie.base_url
-    assert doc.text("mealie-key-masked") == "Saved key: ••••1234"
-    assert doc.named("input", "api_key")[0].attrs["type"] == "password"
-    assert not doc.named("input", "api_key")[0].attrs.get("value")
+    assert doc.text("mealie-url") == fake_mealie.base_url
+    assert doc.text("mealie-key-mask") == "••••1234"
+    assert doc.named("input", "base_url") == []
+    assert [e for e in doc.named("input", "api_key") if "mealie" in (e.attrs.get("id") or "")] == []
     assert doc.text("mealie-status") == "Connection saved"
     url, token = _stored(app)
     assert url == fake_mealie.base_url
@@ -163,9 +163,41 @@ def test_htmx_gets_partial_and_plain_post_gets_full_page(
     full = authed_client.post("/settings/mealie/test", data=_form(fake_mealie))
     assert partial.status_code == full.status_code == 200
     assert "<html" not in partial.text
-    assert 'id="mealie-settings"' in partial.text
+    assert partial.text.lstrip().startswith('<p id="mealie-test-result" role="status"')
+    assert "<input" not in partial.text
+    assert "<form" not in partial.text
     assert "<html" in full.text
     assert 'id="mealie-settings"' in full.text
+
+
+def test_htmx_test_validation_failure_is_a_422_status_line(
+    authed_client: TestClient, fake_mealie: FakeMealie
+) -> None:
+    response = authed_client.post(
+        "/settings/mealie/test",
+        data={"base_url": "", "api_key": "k"},
+        headers={"HX-Request": "true"},
+    )
+    assert response.status_code == 422
+    assert response.text.lstrip().startswith('<p id="mealie-test-result"')
+    assert page(response).text("mealie-status") == "Enter the Mealie URL"
+    assert page(response).one("mealie-status").attrs["data-status"] == "error"
+    assert fake_mealie.requests == []
+
+
+@pytest.mark.parametrize("headers", [{}, {"HX-Request": "true"}])
+def test_bodyless_test_checks_the_saved_connection(
+    logged_in_client: TestClient, headers: dict[str, str]
+) -> None:
+    response = logged_in_client.post("/settings/mealie/test", headers=headers)
+    assert response.status_code == 200
+    assert page(response).text("mealie-status").startswith("Connected")
+
+
+def test_bodyless_test_with_nothing_saved_is_still_a_422(authed_client: TestClient) -> None:
+    response = authed_client.post("/settings/mealie/test")
+    assert response.status_code == 422
+    assert page(response).text("error-base_url") == "Enter the Mealie URL"
 
 
 def test_changed_secret_key_shows_message_and_allows_re_entry(
@@ -313,8 +345,8 @@ def test_logged_in_client_has_saved_connection(
     logged_in_client: TestClient, fake_mealie: FakeMealie
 ) -> None:
     doc = page(logged_in_client.get("/settings"))
-    assert doc.named("input", "base_url")[0].attrs["value"] == fake_mealie.base_url
-    assert doc.text("mealie-key-masked") == "Saved key: ••••-key"
+    assert doc.text("mealie-url") == fake_mealie.base_url
+    assert doc.text("mealie-key-mask") == "••••-key"
 
 
 # -- Restyle (T029): sections, ids, status state ---------------------------------------------
@@ -334,11 +366,10 @@ def test_settings_sections_keep_ids_and_test_ids(logged_in_client: TestClient) -
         "denied-urls",
     } <= ids
     for testid in (
-        "mealie-form",
+        "mealie-card",
         "mealie-status",
-        "mealie-key-masked",
+        "mealie-key-mask",
         "providers-status",
-        "provider-anthropic",
         "provider-anthropic-form",
         "provider-anthropic-status",
         "planning-form",
@@ -350,8 +381,11 @@ def test_settings_sections_keep_ids_and_test_ids(logged_in_client: TestClient) -
         "denied-urls-status",
     ):
         assert doc.has(testid), testid
+    logged_in_client.post("/settings/mealie/delete")
+    fresh = page(logged_in_client.get("/settings"))
+    assert fresh.has("mealie-form")
     assert {
-        doc.one("mealie-form").attrs["hx-target"],
+        fresh.one("mealie-form").attrs["hx-target"],
         doc.one("planning-form").attrs["hx-target"],
         doc.one("site-form").attrs["hx-target"],
         doc.one("denied-urls-form").attrs["hx-target"],
@@ -369,9 +403,7 @@ def test_htmx_section_responses_are_the_sec_section(
     logged_in_client: TestClient, fake_mealie: FakeMealie
 ) -> None:
     cases = {
-        "mealie-settings": logged_in_client.post(
-            "/settings/mealie/test", data=_form(fake_mealie), headers=_HX
-        ),
+        "mealie-settings": logged_in_client.get("/settings/mealie", headers=_HX),
         "planning-settings": logged_in_client.post(
             "/settings/planning", data=_PLANNING, headers=_HX
         ),
@@ -411,4 +443,4 @@ def test_password_inputs_stay_empty_and_key_is_masked(logged_in_client: TestClie
     for element in doc.elements:
         if element.tag == "input" and element.attrs.get("type") == "password":
             assert not element.attrs.get("value")
-    assert doc.text("mealie-key-masked").startswith("Saved key: ••••")
+    assert doc.text("mealie-key-mask").startswith("••••")

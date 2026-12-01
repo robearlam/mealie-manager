@@ -134,6 +134,11 @@ class MealieSettingsService:
         self._session.commit()
         return ConnectionResult(True, checked.result.message + MEALIE_SAVED_SUFFIX, saved=True)
 
+    def delete(self) -> None:
+        """Forget the saved URL and key; plans and suggestions stay (C2)."""
+        self._settings.clear_mealie_connection()
+        self._session.commit()
+
     def _resolve_key(self, api_key: str) -> str:
         """Use the submitted key, or the stored one when the field was left blank."""
         if api_key:

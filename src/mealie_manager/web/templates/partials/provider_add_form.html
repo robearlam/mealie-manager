@@ -1,0 +1,21 @@
+<form class="add-form" method="post" action="/settings/providers/{{ entry.name }}" hx-post="/settings/providers/{{ entry.name }}" hx-target="#ai-providers" hx-swap="outerHTML" data-testid="provider-{{ entry.name }}-form">
+  <h3>Add AI provider</h3>
+  <div class="field">
+    <label for="provider-picker">Provider</label>
+    <select id="provider-picker" name="provider" data-testid="provider-picker" hx-get="/settings/providers" hx-trigger="change" hx-target="#ai-providers" hx-swap="outerHTML">
+      {% for option in providers.options %}
+      <option value="{{ option.name }}"{% if option.name == providers.selected %} selected{% endif %}>{{ option.display_name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field{% if entry.errors.api_key %} has-error{% endif %}">
+    <label for="provider-{{ entry.name }}-api-key">API key</label>
+    <input id="provider-{{ entry.name }}-api-key" name="api_key" type="password" autocomplete="off" value=""{% if entry.errors.api_key %} aria-invalid="true"{% endif %}>
+    {% if entry.errors.api_key %}<span role="alert" data-testid="error-api_key">{{ entry.errors.api_key }}</span>{% endif %}
+  </div>
+  <div class="actions">
+    <button type="submit">Save</button>
+    <button type="submit" class="btn-secondary" formaction="/settings/providers/{{ entry.name }}/test" hx-post="/settings/providers/{{ entry.name }}/test" hx-target="#provider-test-result" hx-swap="outerHTML">Test</button>
+  </div>
+  {% include "partials/provider_status.html" %}
+</form>

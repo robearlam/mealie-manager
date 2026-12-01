@@ -32,7 +32,7 @@ def test_approve_one_suggestion_and_deny_another(
     page.locator(tid("provider-anthropic-form")).get_by_role(
         "button", name="Save", exact=True
     ).click()
-    expect(page.locator(tid("provider-anthropic-key-masked"))).to_be_visible()
+    expect(page.locator(tid("provider-key-mask"))).to_be_visible()
     expect(page.locator(tid("provider-model"))).to_contain_text("m1")
 
     page.goto(live_server.url + "/")

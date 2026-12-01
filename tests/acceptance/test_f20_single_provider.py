@@ -5,8 +5,6 @@ Replaces AT-009's removed examples (edited model, active provider).
 
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import add_page, link_provider, page, post_plan
 
 
@@ -18,7 +16,6 @@ def _library_and_page(fake_mealie: Any, fake_finder: Any) -> None:
     fake_finder.urls = [url]
 
 
-@pytest.mark.skip(reason="pending: F20 single AI provider")
 def test_f20_add_form_offers_a_picker_and_no_model_field(logged_in_client):
     """PRD C3: the AI section shows one "Add AI provider" form: a provider picker (Anthropic,
     OpenAI, Google Gemini) and an API key field, with no model field."""
@@ -32,7 +29,6 @@ def test_f20_add_form_offers_a_picker_and_no_model_field(logged_in_client):
     assert not settings.has("active-provider")
 
 
-@pytest.mark.skip(reason="pending: F20 single AI provider")
 def test_f20_saved_provider_is_a_card_and_no_other_can_be_added(logged_in_client, fake_finder):
     """PRD C3: pick Anthropic, enter a key ending `1234`, Save → card "Anthropic · ••••1234 ·
     Remove", and there is no form to add OpenAI."""
@@ -51,7 +47,6 @@ def test_f20_saved_provider_is_a_card_and_no_other_can_be_added(logged_in_client
     assert "••••9999" not in after.html
 
 
-@pytest.mark.skip(reason="pending: F20 single AI provider")
 def test_f20_remove_cancel_keeps_the_card(logged_in_client, fake_finder):
     """PRD C3: press Remove → "Remove Anthropic?" with Remove and Cancel; Cancel → the card is
     unchanged."""
@@ -67,7 +62,6 @@ def test_f20_remove_cancel_keeps_the_card(logged_in_client, fake_finder):
     assert cancelled.text("provider-key-mask") == "••••1234"
 
 
-@pytest.mark.skip(reason="pending: F20 single AI provider")
 def test_f20_confirmed_remove_returns_the_add_form_and_the_notice(
     logged_in_client, fake_mealie, fake_finder
 ):
@@ -87,7 +81,6 @@ def test_f20_confirmed_remove_returns_the_add_form_and_the_notice(
     assert fake_finder.calls == []
 
 
-@pytest.mark.skip(reason="pending: F20 single AI provider")
 def test_f20_the_linked_provider_is_the_one_used(
     logged_in_client, fake_mealie, fake_finder, fake_classifier
 ):

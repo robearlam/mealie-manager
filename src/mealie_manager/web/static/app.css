@@ -1033,58 +1033,77 @@ button.pill:disabled {
   max-width: none;
 }
 
-/* Provider cards */
-.provider {
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+/* Summary cards and remove prompts (settings) */
+.btn {
+  text-decoration: none;
 }
 
-.provider[data-active="true"] {
-  border-color: var(--basil);
-  box-shadow: inset 0 0 0 1px var(--basil);
-}
-
-.provider-head {
+.summary-card,
+.confirm-prompt {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
 }
 
-.provider-head h3 {
-  flex: 1 1 auto;
-  margin: 0;
+.summary-main {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.summary-title {
+  margin: 0 0 var(--space-1);
   font-size: 15px;
   line-height: 22px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
-.provider-head form {
+.summary-title.mono {
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+
+.summary-main .hint + .hint {
+  margin-top: var(--space-1);
+}
+
+.summary-actions,
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.summary-actions form,
+.confirm-actions form {
   margin: 0;
 }
 
-.provider-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
-}
-
-.provider-grid .field {
+.summary-card [role="status"] {
+  flex: 1 0 100%;
   margin: 0;
 }
 
-.provider-grid input {
-  max-width: none;
+.confirm-prompt {
+  border-color: var(--danger);
+  background: var(--danger-tint);
 }
 
-.provider form {
+.confirm-prompt p {
+  flex: 1 1 220px;
+  margin: 0;
+  font-weight: 600;
+}
+
+.add-form h3 {
   margin: 0 0 var(--space-3);
-}
-
-.provider form:last-child {
-  margin-bottom: 0;
+  font-size: 15px;
+  line-height: 22px;
 }
 
 @media (max-width: 639px) {
@@ -1094,8 +1113,7 @@ button.pill:disabled {
 
   .field-row,
   .field-row.cols-2,
-  .options-3,
-  .provider-grid {
+  .options-3 {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1119,8 +1137,23 @@ button.pill:disabled {
     flex: 0 0 auto;
   }
 
-  .rule button,
-  .provider-head button {
+  .rule button {
+    min-height: 44px;
+  }
+
+  .summary-card,
+  .confirm-prompt,
+  .summary-actions,
+  .confirm-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .summary-actions .btn,
+  .summary-actions button,
+  .confirm-actions .btn,
+  .confirm-actions button {
+    width: 100%;
     min-height: 44px;
   }
 

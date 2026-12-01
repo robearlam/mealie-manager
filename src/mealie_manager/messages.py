@@ -15,6 +15,9 @@ URL_MUST_BE_HTTP = "Enter a URL starting with http:// or https://"
 ENTER_API_KEY = "Enter the API key"
 NO_CONNECTION_SAVED = "No Mealie connection saved"
 CONNECTION_SAVED = "Connection saved"
+MEALIE_REMOVED = "Mealie connection removed"
+REMOVE_MEALIE_PROMPT = "Remove this Mealie connection?"
+REMOVE_PROVIDER_PROMPT = "Remove {name}?"
 
 # LLM providers (F02). The PRD gives the rejection text (from LlmAuthError) and "Valid".
 PROVIDER_VALID = "Valid"
