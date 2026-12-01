@@ -4,7 +4,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from mealie_manager.db.models import Suggestion
+from mealie_manager.db.models import LlmProvider, Suggestion
+from mealie_manager.security import encrypt
 from tests.acceptance.helpers import (
     add_page,
     link_provider,
@@ -15,6 +16,7 @@ from tests.acceptance.helpers import (
     suggestion_id,
     suggestions,
 )
+from tests.conftest import TEST_SECRET_KEY
 from tests.fakes.fake_llm import FakeUrlFinder
 from tests.fakes.fake_mealie import FakeMealie
 
@@ -47,6 +49,28 @@ def test_notice_is_absent_with_a_provider(
     doc = page(post_plan(logged_in_client))
     assert not doc.has("ai-disabled-notice")
     assert len(suggestions(doc)) == 1
+
+
+def test_failed_first_use_pick_still_gives_a_plan_with_the_error_status(
+    logged_in_client: TestClient,
+    app: FastAPI,
+    fake_mealie: FakeMealie,
+    fake_finder: FakeUrlFinder,
+) -> None:
+    _setup(fake_mealie, fake_finder)
+    with app.state.session_factory() as db:
+        db.add(LlmProvider(provider="anthropic", api_key_enc=encrypt(TEST_SECRET_KEY, "sk-live")))
+        db.commit()
+    fake_finder.available_models = ["x"]
+
+    response = post_plan(logged_in_client, days=2)
+
+    doc = page(response)
+    assert response.status_code == 200
+    expected = "None of the models Mealie Manager uses are available to this Anthropic key"
+    assert doc.text("discovery-status") == expected
+    assert suggestions(doc) == []
+    assert fake_finder.calls == []
 
 
 def test_pending_suggestion_row_shows_its_contract_and_review_buttons(

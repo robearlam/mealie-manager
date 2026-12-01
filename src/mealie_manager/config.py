@@ -7,13 +7,12 @@ from typing import Annotated, Any
 from pydantic import Field, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-4-5"
-DEFAULT_OPENAI_MODEL = "gpt-5"
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
-DEFAULT_MODELS: Mapping[str, str] = {
-    "anthropic": DEFAULT_ANTHROPIC_MODEL,
-    "openai": DEFAULT_OPENAI_MODEL,
-    "gemini": DEFAULT_GEMINI_MODEL,
+# The app, not the user, picks the model: the first entry the provider's key can use, lightest
+# first, bare names. These names are best guesses until the live smoke test (T039) confirms them.
+PREFERRED_MODELS: Mapping[str, tuple[str, ...]] = {
+    "anthropic": ("claude-haiku-4-5", "claude-sonnet-4-5"),
+    "openai": ("gpt-5-mini", "gpt-5"),
+    "gemini": ("gemini-2.5-flash-lite", "gemini-2.5-flash"),
 }
 
 MIN_SECRET_KEY_LENGTH = 32

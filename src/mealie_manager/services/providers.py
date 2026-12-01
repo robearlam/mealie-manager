@@ -1,24 +1,32 @@
-"""LLM provider accounts: save, test, delete and choose the active one (F02)."""
+"""The linked LLM provider: save, test, delete and the app-chosen model (F02, F20, F21)."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
-from mealie_manager.clients.llm.base import LlmError, RecipeUrlFinder
+from mealie_manager.clients.llm.base import LlmError, RecipeUrlFinder, pick_model
 from mealie_manager.clients.llm.registry import PROVIDERS, provider_spec
 from mealie_manager.db.models import LlmProvider
-from mealie_manager.db.repositories import LlmProviderRepository, SettingsRepository
+from mealie_manager.db.repositories import LlmProviderRepository
 from mealie_manager.messages import (
     ENTER_API_KEY,
-    LINK_PROVIDER_FIRST,
+    NONE_AVAILABLE,
+    PROVIDER_ALREADY_LINKED,
     PROVIDER_SAVED,
     PROVIDER_VALID,
     STORED_KEY_UNREADABLE,
 )
 from mealie_manager.security import SecretUnreadableError, decrypt, encrypt, mask
 
-type FinderFactory = Callable[[str, str, str], RecipeUrlFinder]  # (provider, api_key, model)
+type FinderFactory = Callable[[str, str, str | None], RecipeUrlFinder]  # (provider, key, model)
+
+
+class NoModelAvailableError(LlmError):
+    """None of the preferred models is available to the key."""
+
+    def __init__(self, display_name: str) -> None:
+        super().__init__(NONE_AVAILABLE.format(name=display_name))
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,12 +35,10 @@ class ProviderView:
 
     name: str
     display_name: str
-    default_model: str
-    model: str  # the stored model, or the default when none is stored
+    chosen_model: str | None
     masked_key: str | None
     key_unreadable: bool
     linked: bool
-    active: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,33 +47,44 @@ class ProviderResult:
     message: str
     key_missing: bool = False
     saved: bool = False
+    model: str | None = None
+    refused: bool = False
 
 
 class ProviderService:
-    """Own the ``llm_providers`` table and the encryption of its keys (F02)."""
+    """Own the ``llm_providers`` table and the encryption of its keys (F02).
 
-    def __init__(self, session: Session, secret_key: str, finder_factory: FinderFactory) -> None:
+    At most one provider is linked. The app picks its model from the preferred list.
+    """
+
+    def __init__(
+        self,
+        session: Session,
+        secret_key: str,
+        finder_factory: FinderFactory,
+        preferred_models: Mapping[str, tuple[str, ...]],
+    ) -> None:
         self._session = session
         self._secret_key = secret_key
         self._finder_factory = finder_factory
+        self._preferred = preferred_models
         self._providers = LlmProviderRepository(session)
-        self._settings = SettingsRepository(session)
 
-    def active_name(self) -> str | None:
-        """The active provider, or None when none is set or its row is gone."""
-        name = self._settings.get().active_provider
-        if name is None or self._providers.get(name) is None:
-            return None
-        return name
+    def _linked_row(self) -> LlmProvider | None:
+        rows = [row for row in self._providers.all() if row.provider in PROVIDERS]
+        return rows[0] if rows else None
+
+    def linked_name(self) -> str | None:
+        """The linked provider, or None when none is linked (F20)."""
+        row = self._linked_row()
+        return None if row is None else row.provider
 
     def views(self) -> list[ProviderView]:
         """One view per registered provider, in registry order (no network call)."""
-        active = self.active_name()
         rows = {row.provider: row for row in self._providers.all()}
-        return [self._view(spec.name, rows.get(spec.name), active) for spec in PROVIDERS.values()]
+        return [self._view(spec.name, rows.get(spec.name)) for spec in PROVIDERS.values()]
 
-    def _view(self, name: str, row: LlmProvider | None, active: str | None) -> ProviderView:
-        spec = provider_spec(name)
+    def _view(self, name: str, row: LlmProvider | None) -> ProviderView:
         masked: str | None = None
         unreadable = False
         if row is not None:
@@ -75,81 +92,92 @@ class ProviderService:
                 masked = mask(decrypt(self._secret_key, row.api_key_enc))
             except SecretUnreadableError:
                 unreadable = True
-        model = row.model if row is not None and row.model else spec.default_model
         return ProviderView(
             name=name,
-            display_name=spec.display_name,
-            default_model=spec.default_model,
-            model=model,
+            display_name=provider_spec(name).display_name,
+            chosen_model=None if row is None else row.chosen_model,
             masked_key=masked,
             key_unreadable=unreadable,
             linked=row is not None,
-            active=active == name,
         )
 
-    def save(self, provider: str, api_key: str, model: str) -> ProviderResult:
-        """Store the key and model without checking them; a blank key keeps the stored one (F02)."""
-        spec = provider_spec(provider)
+    def _resolve_key(self, provider: str, api_key: str) -> str | ProviderResult:
+        """The key to use (typed, else stored) or the failure result."""
         key = api_key.strip()
-        existing = self._providers.get(provider)
         if key:
-            encrypted = encrypt(self._secret_key, key)
-        elif existing is not None:
-            encrypted = existing.api_key_enc
-        else:
+            return key
+        row = self._providers.get(provider)
+        if row is None:
             return ProviderResult(False, ENTER_API_KEY, key_missing=True)
-        chosen = model.strip()
-        stored_model = None if not chosen or chosen == spec.default_model else chosen
-        self._providers.upsert(provider, encrypted, stored_model)
-        self._session.commit()
-        return ProviderResult(True, PROVIDER_SAVED, saved=True)
-
-    def test(self, provider: str, api_key: str, model: str) -> ProviderResult:
-        """Check a key with one ``check_key`` call and write nothing (F02)."""
-        spec = provider_spec(provider)
-        key = api_key.strip()
-        if not key:
-            row = self._providers.get(provider)
-            if row is None:
-                return ProviderResult(False, ENTER_API_KEY, key_missing=True)
-            try:
-                key = decrypt(self._secret_key, row.api_key_enc)
-            except SecretUnreadableError:
-                return ProviderResult(False, STORED_KEY_UNREADABLE)
-        chosen = model.strip() or spec.default_model
         try:
-            self._finder_factory(provider, key, chosen).check_key()
+            return decrypt(self._secret_key, row.api_key_enc)
+        except SecretUnreadableError:
+            return ProviderResult(False, STORED_KEY_UNREADABLE)
+
+    def _pick(self, provider: str, key: str) -> str:
+        """List the key's models and pick the first preferred one; may raise ``LlmError``."""
+        available = self._finder_factory(provider, key, None).list_models()
+        picked = pick_model(self._preferred.get(provider, ()), available)
+        if picked is None:
+            raise NoModelAvailableError(provider_spec(provider).display_name)
+        return picked
+
+    def test(self, provider: str, api_key: str) -> ProviderResult:
+        """Check a key and show the model that would be used; write nothing (F02, F21)."""
+        provider_spec(provider)
+        key = self._resolve_key(provider, api_key)
+        if isinstance(key, ProviderResult):
+            return key
+        try:
+            model = self._pick(provider, key)
         except LlmError as exc:
             return ProviderResult(False, exc.user_message)
-        return ProviderResult(True, PROVIDER_VALID)
+        return ProviderResult(True, PROVIDER_VALID, model=model)
+
+    def save(self, provider: str, api_key: str) -> ProviderResult:
+        """Check the key, pick the model and store both; a blank key keeps the stored one (F20)."""
+        spec = provider_spec(provider)
+        other = self._linked_row()
+        if other is not None and other.provider != provider:
+            name = provider_spec(other.provider).display_name
+            return ProviderResult(False, PROVIDER_ALREADY_LINKED.format(name=name), refused=True)
+        key = self._resolve_key(provider, api_key)
+        if isinstance(key, ProviderResult):
+            return key
+        try:
+            model = self._pick(provider, key)
+        except LlmError as exc:
+            return ProviderResult(False, exc.user_message)
+        stored = self._providers.get(spec.name)
+        if api_key.strip() or stored is None:
+            encrypted = encrypt(self._secret_key, key)
+        else:
+            encrypted = stored.api_key_enc  # a blank key keeps the stored one
+        self._providers.upsert(spec.name, encrypted, model)
+        self._session.commit()
+        return ProviderResult(True, PROVIDER_SAVED, saved=True, model=model)
 
     def delete(self, provider: str) -> None:
-        """Remove a provider; clears the active provider when it was this one (F02)."""
+        """Unlink a provider; one that is not linked changes nothing (F20)."""
         provider_spec(provider)
         self._providers.delete(provider)
-        if self._settings.get().active_provider == provider:
-            self._settings.set_active_provider(None)
         self._session.commit()
 
-    def set_active(self, provider: str) -> ProviderResult:
-        """Make a linked provider the active one (F02)."""
-        spec = provider_spec(provider)
-        if self._providers.get(provider) is None:
-            return ProviderResult(False, LINK_PROVIDER_FIRST.format(name=spec.display_name))
-        self._settings.set_active_provider(provider)
-        self._session.commit()
-        return ProviderResult(True, "", saved=True)
+    def finder(self) -> RecipeUrlFinder | None:
+        """A finder for the linked provider, or None when there is none to use (F02).
 
-    def active_finder(self) -> RecipeUrlFinder | None:
-        """A finder for the active provider, or None when there is none to use (F02)."""
-        name = self._settings.get().active_provider
-        if name is None or name not in PROVIDERS:
-            return None
-        row = self._providers.get(name)
+        A row without a chosen model picks and stores one first; that may raise ``LlmError``.
+        """
+        row = self._linked_row()
         if row is None:
             return None
         try:
             key = decrypt(self._secret_key, row.api_key_enc)
         except SecretUnreadableError:
             return None
-        return self._finder_factory(name, key, row.model or PROVIDERS[name].default_model)
+        model = row.chosen_model
+        if model is None:
+            model = self._pick(row.provider, key)
+            self._providers.upsert(row.provider, row.api_key_enc, model)
+            self._session.commit()
+        return self._finder_factory(row.provider, key, model)

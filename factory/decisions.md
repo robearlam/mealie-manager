@@ -403,6 +403,20 @@
 ## T012 QA (RUN-2026-11-30-T012-QA)
 
 - T012 (RUN-2026-11-30-T012-QA): An empty, blocked or safety-filtered reply (Gemini `response.text` None, OpenAI non-completed status) giving `[]` and no error follows criterion 3 ("a reply with no URL gives `[]` without an error") and the plan's design (`response.text or ""`). Spec question, non-blocking; surfacing a provider error for blocked or incomplete replies needs a new decision, with T020's live run.
+
+## T032 Plan (RUN-2026-12-01-T032-PLAN)
+
+- T032 (RUN-2026-12-01-T032-PLAN): `pick_model` lives in `clients/llm/base.py` and matches names exactly — it is pure, sits beside the port, and the task says "first preferred entry that appears in available".
+- T032 (RUN-2026-12-01-T032-PLAN): Adapters strip Gemini's `models/` prefix in `list_models()` — so `PREFERRED_MODELS` holds bare names for every provider.
+- T032 (RUN-2026-12-01-T032-PLAN): `PREFERRED_MODELS` real names are best guesses (lightest first), unverified until T039's smoke test — the task says so; tests use the `("m1", "m2")` override.
+- T032 (RUN-2026-12-01-T032-PLAN): Save checks the key by listing models, so a rejected key or an unreachable provider now stores nothing — Save needs the list to pick a model, and storing nothing matches the "none available" rule.
+- T032 (RUN-2026-12-01-T032-PLAN): Linking a second provider returns 422 with `error-provider` "Remove <Provider> before linking another provider" — the PRD gives no wording; this reuses the old `error-provider` slot and tells the user what to do.
+- T032 (RUN-2026-12-01-T032-PLAN): Re-saving the already linked provider is allowed (new key, model picked again) — the one-provider rule forbids a second provider, not a key change.
+- T032 (RUN-2026-12-01-T032-PLAN): While a provider is linked, the settings page renders only that provider's section; with none, the three sections stay — meets "the UI never offers link" without the picker, which is T034.
+- T032 (RUN-2026-12-01-T032-PLAN): `provider-model` is omitted when `chosen_model` is NULL, with a plain hint instead — the test id means "the chosen model", so it must not hold other text.
+- T032 (RUN-2026-12-01-T032-PLAN): The two new classification tables and `recipe_cache.tags` / `plans.classification_failed` get ORM models but no repositories or reads — their consumers are T033; the migration must match the models for the no-diff check.
+- T032 (RUN-2026-12-01-T032-PLAN): On upgrade with no active provider and several rows, all rows are deleted — ADR-011 keeps only the old active row or a lone row.
+- T032 (RUN-2026-12-01-T032-PLAN): First-use pick lives in `ProviderService.finder()`, which may raise `LlmError`; `SuggestionService.discover` catches it and returns the message as the status — keeps planning working and reuses the provider-error notice path.
 - T012 (RUN-2026-11-30-T012-QA): `httpx2` is imported directly by three adapters but not declared in `pyproject.toml`. The plan defers `uv add httpx2` to the T011 follow-up, and the locked install resolves it. Non-blocking; declare it in the follow-up.
 - T012 (RUN-2026-11-30-T012-QA): Setting `options.httpx_client` after construction instead of passing it to `HttpOptions(...)` is a small deviation from the plan's wording; tests prove the injected client is used. Non-blocking.
 
@@ -497,3 +511,10 @@
 - T031 (RUN-2026-12-01-T031-PLAN): Duplicate the short plan-creation flow in the new file rather than moving it to conftest — keeps the change small and existing tests untouched.
 - T030 (orchestrator, Build): `test_f17_extra_option_shows_no_change` used a web recipe sharing nothing with the plan, which ADR-007 step 6 (binding) drops before placement. Keep the ADR and `services/suggestion.py` unchanged; Build adds `chicken` to that test's suggestion ingredients (`["chicken", "beef", "carrot", "onion"]`, still more than the 2 it could replace, so placement stays `none`). This fixture edit is deliberate; QA should not treat it as weakening the test.
 - T031 (RUN-2026-12-01-T031-QA): The task Scope asks for a final visual comparison against the mockups, but the task's acceptance criteria do not list it. Build did not do it, and QA could not (no screenshot tooling in this role). Treated as a non-blocking spec question; the visual pass moves to a follow-up task. The correctness-pass nits on the browser tests are non-blocking.
+
+## T032 QA (RUN-2026-12-01-T032-QA)
+
+- T032 (RUN-2026-12-01-T032-QA): No automatic re-pick after a model 404 is per PRD 003 N1 ("removing and re-adding the provider picks again"); re-saving the linked provider with a blank key also re-picks. Spec question, non-blocking; auto re-pick needs a PRD/ADR-011 change.
+- T032 (RUN-2026-12-01-T032-QA): Migration 0007 deleting every provider row when several exist and none (or a missing one) is active matches ADR-011 and the T032 plan decision. Spec question, non-blocking.
+- T032 (RUN-2026-12-01-T032-QA): `provider-model` renders `Model: <name>`, which contradicts the plan decision ("must not hold other text"), ADR-013 and pending AT-022 (`== "m1"`). Non-blocking for T032; T033 must move the label outside the test-id element and update the three `"Model: ..."` integration assertions before enabling AT-022.
+- T032 (RUN-2026-12-01-T032-QA): Unverified `PREFERRED_MODELS` names and the presence-only pick follow ADR-011; T039's smoke test confirms them. The correctness-pass finding is rejected for T032.

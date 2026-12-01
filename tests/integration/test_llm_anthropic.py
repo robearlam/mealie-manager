@@ -11,7 +11,11 @@ import httpx2
 import pytest
 
 from mealie_manager.clients.llm.anthropic import AnthropicUrlFinder
-from mealie_manager.clients.llm.base import LlmAuthError, LlmUnavailableError
+from mealie_manager.clients.llm.base import (
+    LlmAuthError,
+    LlmModelNotFoundError,
+    LlmUnavailableError,
+)
 
 KEY = "sk-ant-secret-key-1234"
 BODY_MARKER = "provider-body-secret"
@@ -59,7 +63,7 @@ class FakeAnthropicApi:
             raise outcome
         return outcome
 
-    def finder(self, model: str = "model-x") -> AnthropicUrlFinder:
+    def finder(self, model: str | None = "model-x") -> AnthropicUrlFinder:
         client = httpx2.Client(transport=httpx2.MockTransport(self.handle))
         return AnthropicUrlFinder(KEY, model, http_client=client)
 
@@ -97,7 +101,46 @@ def test_rejected_key_on_find(api: FakeAnthropicApi, status: int) -> None:
     assert len(api.requests) == 1
 
 
-@pytest.mark.parametrize("status", [500, 429, 404, 400])
+def _model(model_id: str) -> dict[str, Any]:
+    return {
+        "type": "model",
+        "id": model_id,
+        "display_name": model_id,
+        "created_at": "2025-01-01T00:00:00Z",
+    }
+
+
+def test_list_models_returns_ids_from_one_request(api: FakeAnthropicApi) -> None:
+    body = {**MODELS_BODY, "data": [_model("m1"), _model("m2")]}
+    api.respond("GET", "/v1/models", 200, body)
+    assert api.finder(None).list_models() == ["m1", "m2"]
+    assert [(r.method, r.url.path) for r in api.requests] == [("GET", "/v1/models")]
+
+
+def test_list_models_404_stays_an_error_status(api: FakeAnthropicApi) -> None:
+    api.respond("GET", "/v1/models", 404, ERROR_BODY)
+    with pytest.raises(LlmUnavailableError) as info:
+        api.finder(None).list_models()
+    assert not isinstance(info.value, LlmModelNotFoundError)
+    assert str(info.value) == "Anthropic returned an error (404)"
+
+
+def test_search_404_is_a_missing_model(api: FakeAnthropicApi) -> None:
+    api.respond("POST", "/v1/messages", 404, ERROR_BODY)
+    with pytest.raises(LlmModelNotFoundError) as info:
+        api.finder("model-x").find_recipe_urls(["leek"], 2, [])
+    assert str(info.value) == "Anthropic doesn't offer the model Mealie Manager uses (model-x)"
+    assert BODY_MARKER not in str(info.value)
+    assert KEY not in str(info.value)
+
+
+def test_search_without_a_model_is_unavailable(api: FakeAnthropicApi) -> None:
+    with pytest.raises(LlmUnavailableError):
+        api.finder(None).find_recipe_urls(["leek"], 2, [])
+    assert api.requests == []
+
+
+@pytest.mark.parametrize("status", [500, 429, 400])
 def test_error_statuses_are_unavailable(api: FakeAnthropicApi, status: int) -> None:
     api.respond("POST", "/v1/messages", status, ERROR_BODY)
     with pytest.raises(LlmUnavailableError) as info:

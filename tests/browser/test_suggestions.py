@@ -33,8 +33,7 @@ def test_approve_one_suggestion_and_deny_another(
         "button", name="Save", exact=True
     ).click()
     expect(page.locator(tid("provider-anthropic-key-masked"))).to_be_visible()
-    page.locator(tid("provider-anthropic")).get_by_role("button", name="Make active").click()
-    expect(page.locator(tid("active-provider"))).to_contain_text("Anthropic")
+    expect(page.locator(tid("provider-model"))).to_contain_text("m1")
 
     page.goto(live_server.url + "/")
     page.get_by_role("button", name="Make plan").click()

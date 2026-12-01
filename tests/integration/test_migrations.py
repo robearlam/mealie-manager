@@ -14,14 +14,15 @@ from mealie_manager.db.session import alembic_config, make_engine, run_migration
 
 EXPECTED = {
     "site_rules": {"domain", "rule"},
-    "llm_providers": {"provider", "api_key_enc", "model"},
+    "llm_providers": {"provider", "api_key_enc", "chosen_model"},
+    "recipe_classifications": {"mealie_id", "meal_fit", "source_updated", "classified_at"},
+    "ingredient_classifications": {"key", "canonical_name", "perishable", "classified_at"},
     "app_settings": {
         "id",
         "admin_password_hash",
         "password_version",
         "mealie_base_url",
         "mealie_api_key_enc",
-        "active_provider",
         "no_repeat_days",
         "suggestion_count",
         "staples",
@@ -39,6 +40,7 @@ EXPECTED = {
         "exhaustive",
         "mealie_list_id",
         "stale_entry_ids",
+        "classification_failed",
     },
     "plan_slots": {
         "id",
@@ -75,6 +77,7 @@ EXPECTED = {
         "org_url",
         "date_updated",
         "ingredient_keys",
+        "tags",
     },
 }
 
@@ -153,7 +156,7 @@ def test_existing_plans_read_as_exhaustive_after_0002(tmp_path: Path) -> None:
     run_migrations(path)
     with engine.connect() as conn:
         assert conn.execute(text("SELECT exhaustive FROM plans")).scalar_one() == 1
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0006"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0007"
 
 
 def test_m1_saved_plan_survives_0004(tmp_path: Path) -> None:
@@ -181,7 +184,7 @@ def test_m1_saved_plan_survives_0004(tmp_path: Path) -> None:
         assert conn.execute(text("SELECT count(*) FROM suggestions")).scalar_one() == 0
         assert conn.execute(text("SELECT count(*) FROM site_rules")).scalar_one() == 0
         assert conn.execute(text("SELECT count(*) FROM llm_providers")).scalar_one() == 0
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0006"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0007"
 
 
 def test_existing_saved_plans_get_empty_tracking_after_0003(tmp_path: Path) -> None:
@@ -218,12 +221,68 @@ def test_llm_provider_row_roundtrip(db_path: Path) -> None:
             text("INSERT INTO llm_providers (provider, api_key_enc) VALUES ('openai', 'x')")
         )
     with engine.connect() as conn:
-        row = conn.execute(text("SELECT provider, api_key_enc, model FROM llm_providers")).one()
+        row = conn.execute(
+            text("SELECT provider, api_key_enc, chosen_model FROM llm_providers")
+        ).one()
         assert tuple(row) == ("openai", "x", None)
     with pytest.raises(IntegrityError), engine.begin() as conn:
         conn.execute(
             text("INSERT INTO llm_providers (provider, api_key_enc) VALUES ('openai', 'y')")
         )
+
+
+def _db_at_0006(path: Path, providers: list[str], active: str | None) -> None:
+    command.upgrade(alembic_config(path), "0006")
+    engine = make_engine(path)
+    with engine.begin() as conn:
+        for name in providers:
+            conn.execute(
+                text(
+                    "INSERT INTO llm_providers (provider, api_key_enc, model) VALUES (:n, 'k', 'm')"
+                ),
+                {"n": name},
+            )
+        conn.execute(text("UPDATE app_settings SET active_provider = :a"), {"a": active})
+
+
+def _providers_after_upgrade(path: Path) -> list[tuple[str, str | None]]:
+    run_migrations(path)
+    with make_engine(path).connect() as conn:
+        rows = conn.execute(
+            text("SELECT provider, chosen_model FROM llm_providers ORDER BY provider")
+        ).all()
+    return [(row[0], row[1]) for row in rows]
+
+
+def test_0007_keeps_only_the_active_provider_with_no_chosen_model(tmp_path: Path) -> None:
+    path = tmp_path / "old.db"
+    _db_at_0006(path, ["anthropic", "openai"], active="openai")
+    assert _providers_after_upgrade(path) == [("openai", None)]
+    inspector = inspect(create_engine(f"sqlite:///{path}"))
+    assert "active_provider" not in {c["name"] for c in inspector.get_columns("app_settings")}
+    assert "model" not in {c["name"] for c in inspector.get_columns("llm_providers")}
+
+
+def test_0007_keeps_a_lone_provider_when_none_is_active(tmp_path: Path) -> None:
+    path = tmp_path / "old.db"
+    _db_at_0006(path, ["gemini"], active=None)
+    assert _providers_after_upgrade(path) == [("gemini", None)]
+
+
+def test_0007_drops_all_providers_when_several_and_none_active(tmp_path: Path) -> None:
+    path = tmp_path / "old.db"
+    _db_at_0006(path, ["anthropic", "openai"], active=None)
+    assert _providers_after_upgrade(path) == []
+
+
+def test_0007_keeps_the_settings_row_constraints(tmp_path: Path) -> None:
+    path = tmp_path / "old.db"
+    _db_at_0006(path, [], active=None)
+    run_migrations(path)
+    with make_engine(path).connect() as conn:
+        assert conn.execute(text("SELECT no_repeat_days FROM app_settings")).scalar_one() == 14
+        with pytest.raises(IntegrityError):
+            conn.execute(text("INSERT INTO app_settings (id) VALUES (2)"))
 
 
 def test_foreign_key_check_is_clean(db_path: Path) -> None:

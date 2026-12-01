@@ -9,29 +9,21 @@ from mealie_manager.clients.llm.registry import (
     create_finder,
     provider_spec,
 )
-from mealie_manager.config import (
-    DEFAULT_ANTHROPIC_MODEL,
-    DEFAULT_GEMINI_MODEL,
-    DEFAULT_MODELS,
-    DEFAULT_OPENAI_MODEL,
-)
+from mealie_manager.config import PREFERRED_MODELS
 
 
 def test_anthropic_spec() -> None:
     spec = provider_spec("anthropic")
     assert (spec.name, spec.display_name) == ("anthropic", "Anthropic")
-    assert spec.default_model == "claude-sonnet-4-5"
     assert spec.adapter is AnthropicUrlFinder
 
 
 def test_openai_and_gemini_specs() -> None:
     openai_spec = provider_spec("openai")
     assert (openai_spec.name, openai_spec.display_name) == ("openai", "OpenAI")
-    assert openai_spec.default_model == DEFAULT_OPENAI_MODEL
     assert openai_spec.adapter is OpenAiUrlFinder
     gemini_spec = provider_spec("gemini")
     assert (gemini_spec.name, gemini_spec.display_name) == ("gemini", "Gemini")
-    assert gemini_spec.default_model == DEFAULT_GEMINI_MODEL
     assert gemini_spec.adapter is GeminiUrlFinder
 
 
@@ -49,39 +41,30 @@ def test_other_names_are_unknown(name: str) -> None:
     ("name", "cls"),
     [("anthropic", AnthropicUrlFinder), ("openai", OpenAiUrlFinder), ("gemini", GeminiUrlFinder)],
 )
-@pytest.mark.parametrize("model", [None, "", "custom-model"])
-def test_create_finder_builds_each_provider(
+@pytest.mark.parametrize("model", [None, "custom-model"])
+def test_create_finder_builds_each_provider_with_the_model_as_given(
     name: str, cls: type[AnthropicUrlFinder | OpenAiUrlFinder | GeminiUrlFinder], model: str | None
 ) -> None:
     finder = create_finder(name, "test-key", model)
     assert isinstance(finder, cls)
-    assert finder.model == (model or provider_spec(name).default_model)
+    assert finder.model == model
 
 
-def test_default_models_cover_all_providers() -> None:
-    assert DEFAULT_MODELS == {
-        "anthropic": DEFAULT_ANTHROPIC_MODEL,
-        "openai": DEFAULT_OPENAI_MODEL,
-        "gemini": DEFAULT_GEMINI_MODEL,
-    }
-    assert DEFAULT_OPENAI_MODEL == "gpt-5"
-    assert DEFAULT_GEMINI_MODEL == "gemini-2.5-flash"
+def test_create_finder_without_a_model_has_none() -> None:
+    finder = create_finder("anthropic", "sk-ant-test")
+    assert isinstance(finder, AnthropicUrlFinder)
+    assert finder.model is None
+
+
+def test_preferred_models_cover_all_providers_with_bare_distinct_names() -> None:
+    assert set(PREFERRED_MODELS) == set(PROVIDERS)
+    for names in PREFERRED_MODELS.values():
+        assert 2 <= len(names) <= 4
+        assert len(set(names)) == len(names)
+        assert not any(name.startswith("models/") for name in names)
 
 
 def test_unknown_provider_raises_typed_error() -> None:
     with pytest.raises(UnknownProviderError) as info:
         provider_spec("nope")
     assert "nope" in info.value.user_message
-
-
-@pytest.mark.parametrize("model", [None, "", "   "])
-def test_blank_model_uses_default(model: str | None) -> None:
-    finder = create_finder("anthropic", "sk-ant-test", model)
-    assert isinstance(finder, AnthropicUrlFinder)
-    assert finder.model == DEFAULT_ANTHROPIC_MODEL
-
-
-def test_explicit_model_is_used() -> None:
-    finder = create_finder("anthropic", "sk-ant-test", "custom-model")
-    assert isinstance(finder, AnthropicUrlFinder)
-    assert finder.model == "custom-model"

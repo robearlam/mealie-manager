@@ -4,7 +4,6 @@
     <p>Optional. Used only to find real recipes on the web. Planning from your library works without one.</p>
   </div>
   <div class="panel">
-    <p class="hint" data-testid="active-provider">{{ providers.active_label }}</p>
     <p role="status" data-testid="providers-status"{% if providers.status %} data-status="success"{% endif %}>{{ providers.status }}</p>
     {% if providers.errors.provider %}<p role="alert" data-testid="error-provider">{{ providers.errors.provider }}</p>{% endif %}
     {% for provider in providers.entries %}

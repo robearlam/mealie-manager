@@ -22,10 +22,9 @@ PROVIDER_SAVED = "Saved"
 PROVIDER_REMOVED = "Removed"
 PROVIDER_NOT_LINKED = "Not linked"
 PROVIDER_KEY_SAVED = "Key saved"
-ACTIVE_PROVIDER_CHANGED = "Active provider changed"
-ACTIVE_PROVIDER_NONE = "No active provider"
-ACTIVE_PROVIDER_LABEL = "Active provider: {name}"
-LINK_PROVIDER_FIRST = "Link {name} before making it active"
+NONE_AVAILABLE = "None of the models Mealie Manager uses are available to this {name} key"
+PROVIDER_ALREADY_LINKED = "Remove {name} before linking another provider"
+MODEL_PICKED_LATER = "The model is chosen the first time it is needed."
 
 # Plan form (F03). The PRD gives the first; the rest follow its style.
 CHOOSE_AT_LEAST_ONE_MEAL = "Choose at least one meal"

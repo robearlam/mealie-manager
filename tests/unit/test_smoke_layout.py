@@ -4,7 +4,13 @@ import ast
 from pathlib import Path
 
 SMOKE_FILE = Path(__file__).parents[1] / "smoke" / "test_llm_providers.py"
-ALLOWED_IMPORTS = {"os", "pytest", "mealie_manager.clients.llm.registry", "mealie_manager.config"}
+ALLOWED_IMPORTS = {
+    "os",
+    "pytest",
+    "mealie_manager.clients.llm.base",
+    "mealie_manager.clients.llm.registry",
+    "mealie_manager.config",
+}
 
 
 def _tree() -> ast.Module:

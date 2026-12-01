@@ -25,14 +25,16 @@ Fixtures (tests/conftest.py)
   ``fail_mealplan_on(day, meal)`` making that entry's create call return 500.
   Any host other than ``base_url`` raises ``httpx.ConnectError``; a wrong API key gives 401.
 - ``fake_finder``: ``FakeUrlFinder`` with ``urls`` (list), ``reply_text``, ``calls`` (each
-  with ``.provider``, ``.model``, ``.excluded_domains``) and ``rejected_keys`` (set of API
-  keys the fake provider rejects).
+  with ``.provider``, ``.model``, ``.excluded_domains``), ``rejected_keys`` (set of API
+  keys the fake provider rejects), ``available_models`` (models the key can use; None is the
+  provider's whole preferred list, which in the test app is ``("m1", "m2")`` for Anthropic)
+  and ``model_missing`` (searches raise the provider's "doesn't offer the model" error).
 - ``clock``: ``FixedClock`` at 2026-11-30 (a Monday).
 
 Routes and form fields are those of factory/standards/design-standard.md. Field names fixed
 here: setup form ``password`` + ``password_confirm``; login form ``password``; Mealie
-settings form ``base_url`` + ``api_key``; provider form ``api_key`` + ``model``;
-active-provider form ``provider``; plan form ``start`` (ISO date), ``days``, ``people``,
+settings form ``base_url`` + ``api_key``; provider form ``api_key`` only (the app picks the
+model; at most one provider is linked); plan form ``start`` (ISO date), ``days``, ``people``,
 ``meals`` (repeated), ``leftovers``, ``seed``.
 A suggestion element carries ``data-status`` ("pending", "approved" or "denied") and
 ``data-placement`` (``<YYYY-MM-DD>-<meal>`` of the slot it would fill, the slot testid without
@@ -242,17 +244,9 @@ def add_page(
     )
 
 
-def link_provider(
-    client: Any,
-    provider: str = "anthropic",
-    api_key: str = "sk-test-1234",
-    model: str = "",
-    *,
-    active: bool = True,
-) -> None:
-    client.post(f"/settings/providers/{provider}", data={"api_key": api_key, "model": model})
-    if active:
-        client.post("/settings/providers/active", data={"provider": provider})
+def link_provider(client: Any, provider: str = "anthropic", api_key: str = "sk-test-1234") -> None:
+    """Link the one AI provider; the app picks its model (there is no model or active field)."""
+    client.post(f"/settings/providers/{provider}", data={"api_key": api_key})
 
 
 def requests_mentioning(fake_mealie: Any, needle: str) -> list[Any]:

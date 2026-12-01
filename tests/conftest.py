@@ -1,7 +1,7 @@
 import socket
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -19,6 +19,11 @@ from tests.fakes.fake_llm import FakeUrlFinder
 from tests.fakes.fake_mealie import FakeMealie
 
 TEST_SECRET_KEY = "test-secret-key-0123456789-abcdefghijklmnop"
+TEST_PREFERRED_MODELS: Mapping[str, tuple[str, ...]] = {
+    "anthropic": ("m1", "m2"),
+    "openai": ("o1", "o2"),
+    "gemini": ("g1", "g2"),
+}
 
 
 @pytest.fixture(autouse=True)
@@ -34,7 +39,7 @@ def fake_mealie() -> FakeMealie:
 
 @pytest.fixture
 def fake_finder() -> FakeUrlFinder:
-    return FakeUrlFinder()
+    return FakeUrlFinder(preferred_models=TEST_PREFERRED_MODELS)
 
 
 @pytest.fixture
@@ -52,14 +57,17 @@ def app(
 ) -> FastAPI:
     settings = Settings(secret_key=secret_key, data_dir=tmp_path / "data")
 
-    def finder_factory(provider: str, api_key: str, model: str) -> FakeUrlFinder:
+    def finder_factory(provider: str, api_key: str, model: str | None) -> FakeUrlFinder:
         fake_finder.provider = provider
         fake_finder.api_key = api_key
         fake_finder.model = model
         return fake_finder
 
     overrides = Overrides(
-        clock=clock, mealie_transport=fake_mealie.transport, finder_factory=finder_factory
+        clock=clock,
+        mealie_transport=fake_mealie.transport,
+        finder_factory=finder_factory,
+        preferred_models=TEST_PREFERRED_MODELS,
     )
     return create_app(settings, overrides)
 

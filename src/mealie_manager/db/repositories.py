@@ -334,9 +334,11 @@ class LlmProviderRepository:
     def all(self) -> Sequence[LlmProvider]:
         return self._session.scalars(select(LlmProvider).order_by(LlmProvider.provider)).all()
 
-    def upsert(self, name: str, api_key_enc: str, model: str | None) -> None:
-        """Store the encrypted key and model for a provider, replacing any earlier row."""
-        self._session.merge(LlmProvider(provider=name, api_key_enc=api_key_enc, model=model))
+    def upsert(self, name: str, api_key_enc: str, chosen_model: str | None) -> None:
+        """Store the encrypted key and chosen model for a provider, replacing any earlier row."""
+        self._session.merge(
+            LlmProvider(provider=name, api_key_enc=api_key_enc, chosen_model=chosen_model)
+        )
         self._session.flush()
 
     def delete(self, name: str) -> bool:
@@ -389,12 +391,6 @@ class SettingsRepository:
                 suggestion_count=suggestion_count,
                 staples=list(staples),
             )
-        )
-
-    def set_active_provider(self, name: str | None) -> None:
-        """Store the active provider id, or clear it with None."""
-        self._session.execute(
-            update(AppSettings).where(AppSettings.id == SETTINGS_ID).values(active_provider=name)
         )
 
     def replace_password_hash(self, password_hash: str) -> None:
