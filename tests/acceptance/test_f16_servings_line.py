@@ -1,13 +1,10 @@
 """Change PRD 002, feature 4: servings line on every recipe slot."""
 
-import pytest
-
 from tests.acceptance.helpers import kind, page, post_plan, slot, slots
 
 MONDAY = "2026-11-30"
 
 
-@pytest.mark.skip(reason="pending: F16 servings line")
 def test_f16_slot_shows_serves_and_cooking_for(logged_in_client, fake_mealie):
     """PRD change F4: people=2 with a recipe of servings=4 → the slot shows
     `serves 4 · cooking for 2`, and no slot-note (serves is not less than people)."""
@@ -20,7 +17,6 @@ def test_f16_slot_shows_serves_and_cooking_for(logged_in_client, fake_mealie):
     assert doc.all("slot-note") == []
 
 
-@pytest.mark.skip(reason="pending: F16 servings line")
 def test_f16_recipe_without_servings_shows_only_cooking_for(logged_in_client, fake_mealie):
     """PRD change F4: a recipe with no servings in Mealie → `cooking for 2`."""
     fake_mealie.add_recipe("Mystery bake", ["flour", "egg"], servings=None)
@@ -32,7 +28,6 @@ def test_f16_recipe_without_servings_shows_only_cooking_for(logged_in_client, fa
     assert "serves" not in text
 
 
-@pytest.mark.skip(reason="pending: F16 servings line")
 def test_f16_existing_slot_note_is_kept_beside_the_new_line(logged_in_client, fake_mealie):
     """PRD change F4: the "serves 2, cooking for 4" note keeps its slot-note test id and
     text; the new line is shown as well."""
@@ -45,7 +40,6 @@ def test_f16_existing_slot_note_is_kept_beside_the_new_line(logged_in_client, fa
     assert "serves 2 · cooking for 4" in slot(doc, MONDAY).text
 
 
-@pytest.mark.skip(reason="pending: F16 servings line")
 def test_f16_every_recipe_slot_has_the_line_but_leftover_slots_keep_their_text(
     logged_in_client, fake_mealie
 ):

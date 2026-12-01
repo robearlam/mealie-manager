@@ -38,7 +38,7 @@ def _ordered(slots: Sequence[SlotState]) -> list[SlotState]:
     return sorted(slots, key=lambda slot: (slot.date, _MEAL_RANK.get(slot.meal, 99)))
 
 
-def _union(
+def union_keys(
     slots: Sequence[SlotState],
     recipe_keys: Mapping[str, Collection[str]],
     staples: frozenset[str],
@@ -78,14 +78,14 @@ def place(
         if slot.kind is SlotKind.EMPTY:
             return PlacementChoice(Placement.FILL, slot.key)
     cooked = [slot for slot in ordered if slot.kind is SlotKind.RECIPE]
-    current = len(_union(cooked, recipe_keys, ignore))
+    current = len(union_keys(cooked, recipe_keys, ignore))
     extra = frozenset(suggestion_keys) - ignore
     best: tuple[int, SlotKey] | None = None
     for slot in allowed:
         if slot.kind is not SlotKind.RECIPE:
             continue
         others = [other for other in cooked if other.key != slot.key]
-        count = len(_union(others, recipe_keys, ignore) | extra)
+        count = len(union_keys(others, recipe_keys, ignore) | extra)
         if best is None or count < best[0]:
             best = (count, slot.key)
     if best is not None and best[0] < current:

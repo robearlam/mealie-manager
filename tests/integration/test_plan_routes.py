@@ -1,4 +1,5 @@
 import datetime as dt
+import re
 from typing import Any
 
 import httpx
@@ -314,6 +315,11 @@ def test_unknown_plan_is_404(logged_in_client: TestClient) -> None:
     assert logged_in_client.get("/plans/999").status_code == 404
 
 
+def _name(element: Any) -> str:
+    """The recipe name: slot text before the servings line (T027)."""
+    return re.split(r" (?:serves \d+|cooking for)", str(element.text))[0]
+
+
 def test_plan_page_shows_recipe_slots_and_empty_slots(
     logged_in_client: TestClient, app: FastAPI, fake_mealie: FakeMealie
 ) -> None:
@@ -324,7 +330,7 @@ def test_plan_page_shows_recipe_slots_and_empty_slots(
     empty = [e for e in found if e.get("data-kind") == "empty"]
     assert len(cooked) == 2
     assert {e.get("data-recipe-id") for e in cooked} == ids
-    assert {e.text for e in cooked} == {"Soup", "Stew"}
+    assert {_name(e) for e in cooked} == {"Soup", "Stew"}
     assert [e.text for e in empty] == [NO_RECIPE]
     assert all("data-recipe-id" not in e.attrs for e in empty)
     stored = {(row.kind, row.mealie_recipe_id, row.recipe_name) for row in _rows(app, PlanSlot)}
@@ -333,7 +339,7 @@ def test_plan_page_shows_recipe_slots_and_empty_slots(
 
 
 def _planned_names(response: Any) -> set[str]:
-    return {e.text for e in slots(page(response)).values() if e.get("data-kind") == "recipe"}
+    return {_name(e) for e in slots(page(response)).values() if e.get("data-kind") == "recipe"}
 
 
 def test_changed_staples_change_the_plan(
