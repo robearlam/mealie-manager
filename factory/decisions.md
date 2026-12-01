@@ -477,3 +477,18 @@
 - T028 (RUN-2026-12-01-T028-PLAN): Summary callout reads `N web suggestion(s)` plus Review — the "share ingredients" figure belongs to T030.
 - T028 (RUN-2026-12-01-T028-PLAN): Meal columns use `grid-auto-flow: column` on table rows, and phone meal labels come from `td::before` with `data-label` — no inline styles or extra markup.
 - T028 (RUN-2026-12-01-T028-PLAN): Add only a 375px no-overflow browser test and a `leftover_from` integration test — the wider restyle browser checks belong to T031.
+
+## T030 Plan (RUN-2026-12-01-T030-PLAN)
+
+- T030 (RUN-2026-12-01-T030-PLAN): Show the saving only for pending cards — an approved or denied card is no longer a choice, and a figure against a plan that already includes it would mislead.
+- T030 (RUN-2026-12-01-T030-PLAN): `suggestion-saving` is its own element beside `suggestion-servings` — the AT reads its text as the exact saving string, so it cannot also hold `serves S`.
+- T030 (RUN-2026-12-01-T030-PLAN): `suggestion-servings` keeps its `Serves N` text — the task says to keep it exactly; the mockup's lowercase is only a style difference.
+- T030 (RUN-2026-12-01-T030-PLAN): Compute the saving text and chip membership in `PlanService.get` — ADR-010 forbids template logic for figures and `get` already holds the slot states and recipe keys.
+- T030 (RUN-2026-12-01-T030-PLAN): Chips mean "key already used by the current plan, non-staple"; every other name, staples included, is a plain pill — matches the mockup and saffron-for-shared-only.
+- T030 (RUN-2026-12-01-T030-PLAN): Ingredient names render without commas and the one integration assertion `chicken, rice` becomes `chicken rice` — pills have no separators and F06 only checks that names are present.
+- T030 (RUN-2026-12-01-T030-PLAN): Approve button reads "Approve and import" as in the mockup — the browser test matches by substring; fall back to "Approve" if an exact match is ever needed.
+- T030 (RUN-2026-12-01-T030-PLAN): Add test id `suggestion-placement` for the "Would fill / Swap for / Shares ingredients" line — additive to the vocabulary, static copy over existing data.
+- T030 (RUN-2026-12-01-T030-PLAN): Skip the mockup's page header, back link, "N waiting" line and footer — the task keeps the queue a section of the plan page and rules out a separate page.
+- T030 (RUN-2026-12-01-T030-PLAN): `domain/insights.py` is unchanged — T027 delivered `suggestion_saving` and `format_saving`; this task only wires them in.
+- T030 (RUN-2026-12-01-T030-PLAN): The "extra option" tag is styled neutral (`--surface-sunk`) — saffron and beet are reserved by ADR-009.
+- T030 (orchestrator, Build): `test_f17_extra_option_shows_no_change` used a web recipe sharing nothing with the plan, which ADR-007 step 6 (binding) drops before placement. Keep the ADR and `services/suggestion.py` unchanged; Build adds `chicken` to that test's suggestion ingredients (`["chicken", "beef", "carrot", "onion"]`, still more than the 2 it could replace, so placement stays `none`). This fixture edit is deliberate; QA should not treat it as weakening the test.

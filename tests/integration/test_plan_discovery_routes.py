@@ -61,7 +61,7 @@ def test_pending_suggestion_row_shows_its_contract_and_review_buttons(
     assert row.get("data-placement-kind") == "swap"
     assert doc.text("suggestion-title") == "Web chicken"
     assert doc.text("suggestion-site") == "www.bbcgoodfood.com"
-    assert doc.text("suggestion-ingredients") == "chicken, rice"
+    assert doc.text("suggestion-ingredients") == "chicken rice"
     number = suggestion_id(row)
     assert doc.one(f"approve-{number}").get("action") == f"/suggestions/{number}/approve"
     assert doc.one(f"deny-{number}").get("action") == f"/suggestions/{number}/deny"
