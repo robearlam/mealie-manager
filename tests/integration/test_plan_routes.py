@@ -569,3 +569,50 @@ def test_invalid_submit_marks_the_control_invalid(logged_in_client: TestClient) 
     assert doc.named("input", "days")[0].attrs.get("aria-invalid") == "true"
     assert doc.named("input", "people")[0].attrs.get("aria-invalid") is None
     assert doc.has("error-days")
+
+
+# -- Plan page restyle (T028) ----------------------------------------------------------------
+
+
+def test_leftover_slot_says_where_it_comes_from(
+    logged_in_client: TestClient, fake_mealie: FakeMealie
+) -> None:
+    fake_mealie.add_recipe("Monday stew", ["beef", "carrot"], servings=4)
+    fake_mealie.add_recipe("Lunch bowl", ["rice", "egg"], servings=2)
+    response = post_plan(
+        logged_in_client,
+        start="2026-11-30",
+        days=2,
+        meals=["lunch", "dinner"],
+        leftovers="next_day_lunch",
+    )
+    found = slots(page(response))
+    leftover = found[(dt.date(2026, 12, 1), "lunch")]
+    assert leftover.get("data-kind") == "leftover"
+    (source,) = [
+        key
+        for key, element in found.items()
+        if element.get("data-kind") == "recipe" and "Monday stew" in str(element.text)
+    ]
+    expected = f"from {source[0].strftime('%a')} {source[1]}"
+    assert str(leftover.text) == "Leftovers: Monday stew"
+    assert response.text.count(expected) == 1
+    assert response.text.count("slot-from") == 1
+
+
+def test_page_and_swapped_partial_keep_the_same_test_ids(
+    logged_in_client: TestClient, fake_mealie: FakeMealie
+) -> None:
+    fake_mealie.add_recipe("Soup", ["leek"])
+    pid = plan_id(post_plan(logged_in_client, days=2))
+    full = page(logged_in_client.get(f"/plans/{pid}"))
+    partial_response = logged_in_client.post(f"/plans/{pid}/regenerate", headers=_HX)
+    assert partial_response.text.lstrip().startswith('<section id="plan-grid"')
+    partial = page(partial_response)
+    for doc in (full, partial):
+        assert doc.has("plan-summary")
+        assert doc.has("plan-grid")
+        assert doc.has("regenerate")
+        for day in ("2026-12-01", "2026-12-02"):
+            assert doc.has(f"swap-{day}-dinner")
+    assert full.has("clear-2026-12-01-dinner") or full.has("clear-2026-12-02-dinner")

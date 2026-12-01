@@ -349,31 +349,234 @@ th {
   font-weight: 600;
 }
 
+/* Plan page (T028): heading and actions share a grid; the grid and slots follow. */
+#plan-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-4);
+}
+
+#plan-grid > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+}
+
+#plan-grid > .plan-head {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+#plan-grid > .plan-actions {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: end;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.plan-actions form {
+  margin: 0;
+}
+
+.plan-head h2 {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-4) 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.stat-num {
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 700;
+}
+
+.stat-label {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.stat-leftovers .stat-num {
+  color: var(--beet);
+}
+
+.summary-callout {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: auto;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--saffron-tint);
+  font-size: 13px;
+}
+
 .plan-grid {
+  display: block;
   width: 100%;
-  border-collapse: separate;
-  border-spacing: 0 var(--space-3);
+}
+
+.plan-grid thead,
+.plan-grid tbody {
+  display: block;
+}
+
+.plan-grid tr {
+  display: grid;
+  grid-template-columns: 120px;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-3);
+}
+
+.plan-grid tbody tr {
+  margin-bottom: var(--space-3);
 }
 
 .plan-grid th,
 .plan-grid td {
-  vertical-align: top;
+  min-width: 0;
+  padding: 0;
 }
 
-.plan-grid td {
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
+.plan-grid thead th {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.plan-grid th[scope="row"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--ink);
+}
+
+.day-name {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.plan-grid th[scope="row"] time {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: 100%;
+  min-height: 112px;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 
-.plan-grid td:first-child {
-  border-left: 1px solid var(--line);
-  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+.slot .name {
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
-.plan-grid td:last-child {
-  border-right: 1px solid var(--line);
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+.slot-note {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.slot-servings,
+.slot-from {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.slot-leftover {
+  background: var(--beet-tint);
+  border-left: 3px solid var(--beet);
+}
+
+.slot-leftover::before {
+  content: "Leftovers" / "";
+  color: var(--beet);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.slot-empty {
+  justify-content: center;
+  border-style: dashed;
+  background: var(--surface-sunk);
+}
+
+.slot-empty-text {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--saffron-tint);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.chip::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--saffron);
 }
 
 .save-result {
@@ -385,37 +588,54 @@ th {
   color: var(--danger);
 }
 
-/* Swap / clear / candidate list under each slot: small and inline. */
+/* Swap / clear / options under each slot. */
 .slot-actions {
-  margin-top: var(--space-1);
-  font-size: 13px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: auto;
 }
 
 .slot-actions form {
-  display: inline;
   margin: 0;
 }
 
-.slot-actions button {
-  min-height: 0;
-  margin: 0 0 0 var(--space-2);
-  padding: var(--space-1) var(--space-3);
+.slot-actions .btn-quiet {
+  min-height: 32px;
+  padding: 0 var(--space-2);
   background: transparent;
-  border-color: var(--line);
   color: var(--basil);
 }
 
-.slot-actions button:hover {
+.slot-actions .btn-quiet:hover {
   background: var(--surface-sunk);
 }
 
-.slot-actions ul {
+.slot-options {
+  flex: 1 1 100%;
   margin: var(--space-1) 0 0;
-  padding-left: var(--space-4);
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
 }
 
-.slot-actions li {
-  list-style: disc;
+.slot-options li + li {
+  border-top: 1px solid var(--line);
+}
+
+.slot-options .btn-quiet {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.slot-options-empty {
+  padding: var(--space-2);
+  color: var(--ink-muted);
+  font-size: 13px;
 }
 
 /* Login and setup */
@@ -861,7 +1081,36 @@ button.pill:disabled {
     min-height: 44px;
   }
 
-  .slot-actions button {
+  #plan-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #plan-grid > .plan-head,
+  #plan-grid > .plan-actions {
+    grid-column: 1;
+  }
+
+  #plan-grid > .plan-actions {
+    position: sticky;
+    bottom: 0;
+    grid-row: auto;
+    order: 99;
+    align-self: auto;
+    padding: var(--space-3) 0;
+    background: var(--ground);
+    z-index: 1;
+  }
+
+  .plan-actions form:last-child {
+    flex: 1;
+  }
+
+  .plan-actions form:last-child .btn {
+    width: 100%;
+    min-height: 48px;
+  }
+
+  .slot-actions .btn-quiet {
     min-height: 44px;
   }
 
@@ -869,35 +1118,68 @@ button.pill:disabled {
     display: none;
   }
 
-  .plan-grid,
-  .plan-grid tbody,
-  .plan-grid tr,
-  .plan-grid th,
+  .plan-grid tbody tr {
+    display: block;
+    margin-bottom: var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    overflow: hidden;
+  }
+
+  .plan-grid th[scope="row"] {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: var(--space-3) var(--space-4);
+    background: var(--surface-sunk);
+  }
+
   .plan-grid td {
     display: block;
-  }
-
-  .plan-grid {
-    border-spacing: 0;
-  }
-
-  .plan-grid tr {
-    margin-bottom: var(--space-4);
-    padding: var(--space-2);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-  }
-
-  .plan-grid td,
-  .plan-grid td:first-child,
-  .plan-grid td:last-child {
-    border: 0;
-    border-radius: 0;
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--line);
   }
 
   .plan-grid td::before {
-    content: attr(data-label) ": ";
+    content: attr(data-label);
+    display: block;
+    margin-bottom: var(--space-1);
+    color: var(--ink-muted);
+    font-size: 11px;
+    line-height: 16px;
     font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .plan-grid td:has(.slot-leftover) {
+    background: var(--beet-tint);
+    box-shadow: inset 3px 0 0 var(--beet);
+  }
+
+  .plan-grid td:has(.slot-leftover)::before {
+    content: attr(data-label) " · leftovers";
+    color: var(--beet);
+  }
+
+  .plan-grid td:has(.slot-empty) {
+    background: var(--surface-sunk);
+  }
+
+  .plan-grid .slot {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .plan-grid .slot-leftover::before {
+    display: none;
+  }
+
+  .plan-grid .slot-empty {
+    border: 0;
   }
 }

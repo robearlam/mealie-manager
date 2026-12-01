@@ -53,6 +53,7 @@ class SlotView:
     id: int = 0
     servings: int | None = None
     shared: tuple[tuple[str, int], ...] = ()
+    leftover_from: tuple[dt.date, str] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -250,6 +251,7 @@ class PlanService:
             self._settings.get().staples,
         )
         counts = dict(insights.shared_counts)
+        targets = {row.id: (row.date, row.meal) for row in rows}
         slots = tuple(
             SlotView(
                 row.date,
@@ -263,10 +265,12 @@ class PlanService:
                 row.id,
                 servings.get(row.mealie_recipe_id) if row.mealie_recipe_id else None,
                 self._shared(row.kind, row.mealie_recipe_id, recipe_keys, counts),
+                targets.get(row.leftover_of_slot_id)
+                if row.kind == SlotKind.LEFTOVER.value and row.leftover_of_slot_id is not None
+                else None,
             )
             for row in rows
         )
-        targets = {row.id: (row.date, row.meal) for row in rows}
         return PlanView(
             id=plan.id,
             start=plan.start_date,
