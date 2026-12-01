@@ -412,7 +412,7 @@ class FakeMealie:
                 "recipeServings": float(r.servings) if r.servings is not None else 0.0,
                 "orgURL": r.org_url or "",
                 "tags": self._named(r.tags),
-                "categories": self._named(r.categories),
+                "recipeCategory": self._named(r.categories),
             }
             for r in self.recipes[start : start + per_page]
         ]
@@ -474,7 +474,7 @@ class FakeMealie:
             "recipeServings": float(recipe.servings) if recipe.servings is not None else 0.0,
             "orgURL": recipe.org_url or "",
             "tags": self._named(recipe.tags),
-            "categories": self._named(recipe.categories),
+            "recipeCategory": self._named(recipe.categories),
             "recipeIngredient": [
                 {
                     "food": {"name": recipe.foods[text]} if text in recipe.foods else None,

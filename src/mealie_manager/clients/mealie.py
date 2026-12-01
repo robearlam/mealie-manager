@@ -124,9 +124,9 @@ def _identity(item: object) -> tuple[str, str, str]:
 
 
 def _tag_names(body: dict[str, Any]) -> frozenset[str]:
-    """Lower-cased names from Mealie's ``tags`` and ``categories`` arrays, merged (C4)."""
+    """Lower-cased names from Mealie's ``tags`` and ``recipeCategory`` arrays, merged (C4)."""
     names: set[str] = set()
-    for field in ("tags", "categories"):
+    for field in ("tags", "recipeCategory"):
         entries = body.get(field)
         if not isinstance(entries, list):
             continue

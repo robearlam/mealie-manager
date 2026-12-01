@@ -37,8 +37,8 @@ def test_recipe_without_tags_has_an_empty_set() -> None:
     "extra",
     [
         {},
-        {"tags": None, "categories": None},
-        {"tags": "Breakfast", "categories": 3},
+        {"tags": None, "recipeCategory": None},
+        {"tags": "Breakfast", "recipeCategory": 3},
         {"tags": {"name": "Breakfast"}},
         {"tags": [None, 4, "Lunch", {"slug": "x"}, {"name": 5}, {"name": "  "}]},
     ],
@@ -49,7 +49,7 @@ def test_missing_or_malformed_tags_give_an_empty_set(extra: dict[str, object]) -
 
 def test_malformed_entries_are_skipped_but_valid_ones_kept() -> None:
     client = _detail_client(
-        {"tags": [None, {"name": "Dinner"}], "categories": ["x", {"name": "Lunch"}]}
+        {"tags": [None, {"name": "Dinner"}], "recipeCategory": ["x", {"name": "Lunch"}]}
     )
     assert client.get_recipe("a").tags == frozenset({"dinner", "lunch"})
 
