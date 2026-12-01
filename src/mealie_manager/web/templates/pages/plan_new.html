@@ -1,6 +1,21 @@
 {% extends "base.html" %}
 {% block title %}Plan{% endblock %}
 {% block content %}
-<h1>Plan</h1>
-{% include "partials/plan_form.html" %}
+<div class="plan-layout">
+  <div class="plan-main">
+    <h1>Plan your meals</h1>
+    <p class="lede">Recipes come from your Mealie library. Plans favour recipes that share ingredients, so the shopping list stays short.</p>
+    {% include "partials/plan_form.html" %}
+  </div>
+  <aside class="panel how-plans" aria-labelledby="how-heading">
+    <h2 id="how-heading">How plans are made</h2>
+    <ul>
+      <li>Fewest distinct ingredients to buy. Salt, pepper and oils don't count.</li>
+      <li>No recipe repeats within <span class="data">14 days</span> of when it was last cooked.</li>
+      <li>Recipes that serve more than you need fill the next day's lunch.</li>
+      <li>Web recipes are suggested, never invented. You approve each one.</li>
+    </ul>
+    <a href="/settings">Change planning settings</a>
+  </aside>
+</div>
 {% endblock %}

@@ -1,8 +1,13 @@
-<section id="denied-urls">
-  <h2>Denied URLs</h2>
-  <p data-testid="denied-urls-count">{{ denied.text }}</p>
-  <form method="post" action="/settings/denied-urls/clear" hx-post="/settings/denied-urls/clear" hx-target="#denied-urls" hx-swap="outerHTML" data-testid="denied-urls-form">
-    <button type="submit"{% if denied.count == 0 %} disabled{% endif %}>Clear denied URLs</button>
-  </form>
-  <p role="status" data-testid="denied-urls-status">{{ denied.status }}</p>
+<section id="denied-urls" class="sec" aria-labelledby="denied-heading">
+  <div class="sec-intro">
+    <h2 id="denied-heading">Denied URLs</h2>
+    <p>URLs you denied are never suggested again.</p>
+  </div>
+  <div class="panel">
+    <p data-testid="denied-urls-count">{{ denied.text }}</p>
+    <form method="post" action="/settings/denied-urls/clear" hx-post="/settings/denied-urls/clear" hx-target="#denied-urls" hx-swap="outerHTML" data-testid="denied-urls-form">
+      <button type="submit" class="btn-secondary"{% if denied.count == 0 %} disabled{% endif %}>Clear denied URLs</button>
+    </form>
+    <p role="status" data-testid="denied-urls-status"{% if denied.status %} data-status="success"{% endif %}>{{ denied.status }}</p>
+  </div>
 </section>

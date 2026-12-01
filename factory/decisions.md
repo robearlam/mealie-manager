@@ -447,3 +447,16 @@
 - T017 (RUN-2026-11-30-T017-PLAN): AT-009 and AT-010 are flipped to `enabled = true` in `acceptance.toml` along with the marker deletions — the manifest tracks what is on.
 - T017 (RUN-2026-11-30-T017-PLAN): The asked count is not capped beyond `suggestion_count + empty_slots` — the PRD and task define it; scrape time is recorded as a risk.
 - T017 (RUN-2026-11-30-T017-PLAN): The default Anthropic model (`claude-sonnet-4-5`, flagged past end of life in T011 QA) is not changed here — no key to confirm a replacement, and T020 owns confirmation.
+
+## T029 Plan (RUN-2026-12-01-T029-PLAN)
+
+- T029 (RUN-2026-12-01-T029-PLAN): Keep existing labels and headings ("People", "No leftovers", "Always deny", "Sites", "Denied URLs") instead of the mockup wording — no message changes are allowed, "Always deny" is PRD wording and tests locate controls by label.
+- T029 (RUN-2026-12-01-T029-PLAN): Adopt the mockup h1 "Plan your meals" and intro as static copy outside `#plan-form` — fixed text, no behaviour, and the HTMX swap stays small.
+- T029 (RUN-2026-12-01-T029-PLAN): Do not render the "10 slots · about 5 recipes to cook" hint — it needs planner figures, which are behaviour outside this restyle (ADR-010).
+- T029 (RUN-2026-12-01-T029-PLAN): The "How plans are made" panel shows "14 days" as fixed copy — the task calls it fixed copy with no behaviour.
+- T029 (RUN-2026-12-01-T029-PLAN): Option tiles are CSS-only (`:has(input:checked)`) with real inputs kept visible — no JS allowed beyond HTMX and hidden inputs would break keyboard and Playwright use.
+- T029 (RUN-2026-12-01-T029-PLAN): Each settings section partial's root `<section id>` becomes the two-column grid — the HTMX swap target is that section, so the layout must be inside it.
+- T029 (RUN-2026-12-01-T029-PLAN): The disabled "Active" provider button is styled as the Active pill and keeps its label — one control, same accessible name.
+- T029 (RUN-2026-12-01-T029-PLAN): Status success and error styling uses a `data-status` attribute derived from existing state, never from message text — messages are exact PRD wording.
+- T029 (RUN-2026-12-01-T029-PLAN): Control heights follow design.md (40px, 44px on phones), not the new-plan mockup's 44px — one rule for both pages.
+- T029 (RUN-2026-12-01-T029-PLAN): Structural literals the tokens lack (section and panel padding, layout gap, pill type) are allowed in `app.css` — same rule as T026; colours, radii and the 4px scale use tokens.

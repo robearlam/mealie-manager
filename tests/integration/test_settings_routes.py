@@ -315,3 +315,101 @@ def test_logged_in_client_has_saved_connection(
     doc = page(logged_in_client.get("/settings"))
     assert doc.named("input", "base_url")[0].attrs["value"] == fake_mealie.base_url
     assert doc.text("mealie-key-masked") == "Saved key: ••••-key"
+
+
+# -- Restyle (T029): sections, ids, status state ---------------------------------------------
+
+_HX = {"HX-Request": "true"}
+_PLANNING = {"no_repeat_days": "14", "suggestion_count": "3", "staples": "salt"}
+
+
+def test_settings_sections_keep_ids_and_test_ids(logged_in_client: TestClient) -> None:
+    doc = page(logged_in_client.get("/settings"))
+    ids = {e.attrs.get("id") for e in doc.elements}
+    assert {
+        "mealie-settings",
+        "ai-providers",
+        "planning-settings",
+        "site-settings",
+        "denied-urls",
+    } <= ids
+    for testid in (
+        "mealie-form",
+        "mealie-status",
+        "mealie-key-masked",
+        "active-provider",
+        "providers-status",
+        "provider-anthropic",
+        "provider-anthropic-form",
+        "provider-anthropic-status",
+        "planning-form",
+        "planning-status",
+        "site-form",
+        "sites-status",
+        "denied-urls-count",
+        "denied-urls-form",
+        "denied-urls-status",
+    ):
+        assert doc.has(testid), testid
+    assert {
+        doc.one("mealie-form").attrs["hx-target"],
+        doc.one("planning-form").attrs["hx-target"],
+        doc.one("site-form").attrs["hx-target"],
+        doc.one("denied-urls-form").attrs["hx-target"],
+        doc.one("provider-anthropic-form").attrs["hx-target"],
+    } == {
+        "#mealie-settings",
+        "#planning-settings",
+        "#site-settings",
+        "#denied-urls",
+        "#ai-providers",
+    }
+
+
+def test_htmx_section_responses_are_the_sec_section(
+    logged_in_client: TestClient, fake_mealie: FakeMealie
+) -> None:
+    cases = {
+        "mealie-settings": logged_in_client.post(
+            "/settings/mealie/test", data=_form(fake_mealie), headers=_HX
+        ),
+        "planning-settings": logged_in_client.post(
+            "/settings/planning", data=_PLANNING, headers=_HX
+        ),
+        "site-settings": logged_in_client.post(
+            "/settings/sites", data={"domain": "example.com", "rule": "allow"}, headers=_HX
+        ),
+        "denied-urls": logged_in_client.post("/settings/denied-urls/clear", headers=_HX),
+    }
+    for section_id, response in cases.items():
+        assert "<html" not in response.text
+        assert response.text.lstrip().startswith(f'<section id="{section_id}" class="sec"')
+
+
+def test_status_state_attribute_follows_the_result(
+    logged_in_client: TestClient, fake_mealie: FakeMealie
+) -> None:
+    ok = logged_in_client.post("/settings/mealie/test", data=_form(fake_mealie))
+    assert page(ok).one("mealie-status").attrs.get("data-status") == "success"
+    bad = logged_in_client.post("/settings/mealie/test", data=_form(fake_mealie, api_key="wrong"))
+    assert page(bad).one("mealie-status").attrs.get("data-status") == "error"
+    saved = logged_in_client.post("/settings/planning", data=_PLANNING)
+    assert page(saved).one("planning-status").attrs.get("data-status") == "success"
+
+
+def test_site_rows_show_rule_and_pill_text(logged_in_client: TestClient) -> None:
+    logged_in_client.post("/settings/sites", data={"domain": "a.example", "rule": "allow"})
+    logged_in_client.post("/settings/sites", data={"domain": "b.example", "rule": "deny"})
+    doc = page(logged_in_client.get("/settings"))
+    assert doc.one("site-rule-a.example").attrs["data-rule"] == "allow"
+    assert "Always allow" in doc.one("site-rule-a.example").text
+    assert doc.one("site-rule-b.example").attrs["data-rule"] == "deny"
+    assert "Always deny" in doc.one("site-rule-b.example").text
+
+
+def test_password_inputs_stay_empty_and_key_is_masked(logged_in_client: TestClient) -> None:
+    doc = page(logged_in_client.get("/settings"))
+    for element in doc.elements:
+        if element.tag == "input" and element.attrs.get("type") == "password":
+            assert not element.attrs.get("value")
+    assert doc.text("mealie-key-masked").startswith("Saved key: ••••")

@@ -495,3 +495,71 @@ def test_regenerate_reevaluates_the_flag(
     again = logged_in_client.post(f"/plans/{pid}/regenerate")
     _assert_approximate(page(again))
     _assert_approximate(page(logged_in_client.get(f"/plans/{pid}")))
+
+
+# -- Restyle (T029): structure, ids and static copy ------------------------------------------
+
+_HX = {"HX-Request": "true"}
+
+
+def test_plan_form_keeps_ids_names_and_test_ids(logged_in_client: TestClient) -> None:
+    doc = page(logged_in_client.get("/"))
+    ids = {e.attrs.get("id") for e in doc.elements}
+    assert {"plan-start", "plan-days", "plan-people"} <= ids
+    for meal in ("breakfast", "lunch", "dinner"):
+        assert f"plan-meal-{meal}" in ids
+    for value in ("none", "same_meal", "next_day_lunch"):
+        assert f"plan-leftovers-{value}" in ids
+    assert [doc.named("input", n)[0].attrs["id"] for n in ("start", "days", "people")] == [
+        "plan-start",
+        "plan-days",
+        "plan-people",
+    ]
+    form = doc.one("plan-form")
+    assert form.attrs["hx-get"] == "/"
+    assert form.attrs["hx-trigger"] == "change"
+    assert form.attrs["hx-target"] == "#plan-form"
+    assert form.attrs["hx-swap"] == "outerHTML"
+
+
+def test_static_panel_is_on_the_page_but_not_in_the_swapped_partial(
+    logged_in_client: TestClient,
+) -> None:
+    full = logged_in_client.get("/")
+    partial = logged_in_client.get("/", headers=_HX)
+    for text in (
+        "How plans are made",
+        "Fewest distinct ingredients to buy. Salt, pepper and oils don&#39;t count.",
+        "Web recipes are suggested, never invented. You approve each one.",
+        "Change planning settings",
+    ):
+        assert text.replace("&#39;", "'") in full.text.replace("&#39;", "'")
+        assert text.replace("&#39;", "'") not in partial.text.replace("&#39;", "'")
+    assert 'href="/settings"' in full.text
+
+
+def test_swapped_partial_disables_next_day_lunch_only_without_lunch(
+    logged_in_client: TestClient,
+) -> None:
+    dinner = page(logged_in_client.get("/", params={"meals": "dinner"}, headers=_HX))
+    assert "disabled" in _radio(dinner, "next_day_lunch").attrs
+    lunch = page(logged_in_client.get("/", params={"meals": "lunch"}, headers=_HX))
+    assert "disabled" not in _radio(lunch, "next_day_lunch").attrs
+
+
+def test_invalid_submit_marks_the_control_invalid(logged_in_client: TestClient) -> None:
+    response = logged_in_client.post(
+        "/plans",
+        data={
+            "start": "2026-12-03",
+            "days": "99",
+            "people": "2",
+            "meals": ["dinner"],
+            "leftovers": "none",
+            "seed": "",
+        },
+    )
+    doc = page(response)
+    assert doc.named("input", "days")[0].attrs.get("aria-invalid") == "true"
+    assert doc.named("input", "people")[0].attrs.get("aria-invalid") is None
+    assert doc.has("error-days")

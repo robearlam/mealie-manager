@@ -1,19 +1,26 @@
-<section id="mealie-settings">
-  <h2>Mealie connection</h2>
-  <form method="post" action="/settings/mealie" hx-post="/settings/mealie" hx-target="#mealie-settings" hx-swap="outerHTML" data-testid="mealie-form">
-    <p>
-      <label for="mealie-base-url">Mealie URL</label>
-      <input id="mealie-base-url" name="base_url" type="url" value="{{ mealie.base_url }}">
-      {% if mealie.errors.base_url %}<span role="alert" data-testid="error-base_url">{{ mealie.errors.base_url }}</span>{% endif %}
-    </p>
-    <p>
-      <label for="mealie-api-key">API key</label>
-      <input id="mealie-api-key" name="api_key" type="password" autocomplete="off" value="">
-      {% if mealie.errors.api_key %}<span role="alert" data-testid="error-api_key">{{ mealie.errors.api_key }}</span>{% endif %}
-    </p>
-    {% if mealie.masked_key %}<p data-testid="mealie-key-masked">Saved key: {{ mealie.masked_key }}</p>{% endif %}
-    <button type="submit">Save</button>
-    <button type="submit" formaction="/settings/mealie/test" hx-post="/settings/mealie/test">Test connection</button>
-    <p role="status" data-testid="mealie-status">{{ mealie.status }}</p>
-  </form>
+<section id="mealie-settings" class="sec" aria-labelledby="mealie-heading">
+  <div class="sec-intro">
+    <h2 id="mealie-heading">Mealie connection</h2>
+    <p>Where your recipes live. The API key is stored encrypted and only its last four characters are shown.</p>
+  </div>
+  <div class="panel">
+    <form method="post" action="/settings/mealie" hx-post="/settings/mealie" hx-target="#mealie-settings" hx-swap="outerHTML" data-testid="mealie-form">
+      <div class="field{% if mealie.errors.base_url %} has-error{% endif %}">
+        <label for="mealie-base-url">Mealie URL</label>
+        <input id="mealie-base-url" name="base_url" type="url" value="{{ mealie.base_url }}"{% if mealie.errors.base_url %} aria-invalid="true"{% endif %}>
+        {% if mealie.errors.base_url %}<span role="alert" data-testid="error-base_url">{{ mealie.errors.base_url }}</span>{% endif %}
+      </div>
+      <div class="field{% if mealie.errors.api_key %} has-error{% endif %}">
+        <label for="mealie-api-key">API key</label>
+        <input id="mealie-api-key" name="api_key" type="password" autocomplete="off" value=""{% if mealie.errors.api_key %} aria-invalid="true"{% endif %}>
+        {% if mealie.errors.api_key %}<span role="alert" data-testid="error-api_key">{{ mealie.errors.api_key }}</span>{% endif %}
+      </div>
+      {% if mealie.masked_key %}<p class="hint" data-testid="mealie-key-masked">Saved key: {{ mealie.masked_key }}</p>{% endif %}
+      <div class="actions">
+        <button type="submit">Save</button>
+        <button type="submit" class="btn-secondary" formaction="/settings/mealie/test" hx-post="/settings/mealie/test">Test connection</button>
+      </div>
+      <p role="status" data-testid="mealie-status"{% if mealie.status_state %} data-status="{{ mealie.status_state }}"{% endif %}>{{ mealie.status }}</p>
+    </form>
+  </div>
 </section>

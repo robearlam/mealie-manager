@@ -47,7 +47,7 @@ def test_clear_empties_the_table_and_reports_it(logged_in_client: TestClient, ap
 def test_clear_returns_the_partial_for_htmx(logged_in_client: TestClient, app: FastAPI) -> None:
     _deny(app, "https://a.test/x")
     response = logged_in_client.post("/settings/denied-urls/clear", headers=HX)
-    assert response.text.lstrip().startswith('<section id="denied-urls">')
+    assert response.text.lstrip().startswith('<section id="denied-urls"')
     assert "<html" not in response.text
     assert page(response).text("denied-urls-status") == "Cleared 1 denied URL"
 

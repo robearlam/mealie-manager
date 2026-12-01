@@ -1,9 +1,14 @@
-<section id="ai-providers">
-  <h2>AI providers</h2>
-  <p data-testid="active-provider">{{ providers.active_label }}</p>
-  <p role="status" data-testid="providers-status">{{ providers.status }}</p>
-  {% if providers.errors.provider %}<p role="alert" data-testid="error-provider">{{ providers.errors.provider }}</p>{% endif %}
-  {% for provider in providers.entries %}
-  {% include "partials/provider_section.html" %}
-  {% endfor %}
+<section id="ai-providers" class="sec" aria-labelledby="providers-heading">
+  <div class="sec-intro">
+    <h2 id="providers-heading">AI providers</h2>
+    <p>Optional. Used only to find real recipes on the web. Planning from your library works without one.</p>
+  </div>
+  <div class="panel">
+    <p class="hint" data-testid="active-provider">{{ providers.active_label }}</p>
+    <p role="status" data-testid="providers-status"{% if providers.status %} data-status="success"{% endif %}>{{ providers.status }}</p>
+    {% if providers.errors.provider %}<p role="alert" data-testid="error-provider">{{ providers.errors.provider }}</p>{% endif %}
+    {% for provider in providers.entries %}
+    {% include "partials/provider_section.html" %}
+    {% endfor %}
+  </div>
 </section>
