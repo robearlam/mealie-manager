@@ -117,6 +117,8 @@ def test_f22_untagged_library_without_ai_is_unchanged(logged_in_client, fake_mea
     """PRD C4: with no AI provider and no such tags, every recipe fits every meal, as today."""
     fake_mealie.add_recipe("Chicken stir-fry", ["chicken", "rice"])
     fake_mealie.add_recipe("Beef stew", ["beef", "carrot"])
+    fake_mealie.add_recipe("Fish pie", ["cod", "potato"])
+    fake_mealie.add_recipe("Veg curry", ["chickpea", "rice"])
 
     response = post_plan(logged_in_client, days=2, meals=["breakfast", "dinner"])
 
