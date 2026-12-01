@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted (RUN-2026-11-29-PROJECT-ARCH)
+Accepted (RUN-2026-11-29-PROJECT-ARCH). The Pico.css styling decision in "Front end" is
+Superseded by ADR-009; everything else here still holds.
 
 ## Context
 

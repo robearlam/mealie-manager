@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Web suggestions</title>
+</head>
+<body>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;family=IBM+Plex+Mono:wght@500&amp;family=Inter:wght@400;600&amp;display=swap">
+<style>
+body{margin:0;background:#f5f8f3;color:#17221b;font-family:"Inter",system-ui,sans-serif}
+a{color:#2d7a4e}a:hover{color:#1f5c3a}
+.mm{--ground:#f5f8f3;--surface:#ffffff;--sunk:#e9efe6;--line:#d3ddd0;--ink:#17221b;--muted:#56655b;--basil:#2d7a4e;--saffron:#e8a91f;--saffron-tint:#fbedc8;--success:#1f6e43;--success-tint:#e0f2e6}
+.nav{height:56px;display:flex;align-items:center;gap:24px;padding:0 32px;background:var(--surface);border-bottom:1px solid var(--line)}
+.brand{font:700 18px/24px "Bricolage Grotesque",sans-serif;margin-right:auto}
+.nav a{font:600 13px/18px "Inter",sans-serif;color:var(--ink);text-decoration:none;padding:18px 0}
+.nav a.on{color:var(--basil);box-shadow:inset 0 -2px var(--basil)}
+.quiet{background:none;border:0;color:var(--basil);font:600 13px/18px "Inter",sans-serif;padding:4px 8px;cursor:pointer}
+.btn{height:40px;padding:0 16px;border-radius:6px;font:600 13px/18px "Inter",sans-serif;letter-spacing:.02em;border:1px solid transparent;cursor:pointer}
+.primary{background:var(--basil);color:#fff}.secondary{background:var(--surface);color:var(--ink);border-color:var(--line)}
+.data{font:500 13px/18px "IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;background:var(--saffron-tint);color:var(--ink);font:400 13px/18px "Inter",sans-serif}
+.chip::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--saffron)}
+.plain{display:inline-flex;padding:2px 10px;border-radius:999px;border:1px solid var(--line);font:400 13px/18px "Inter",sans-serif;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.card h3{margin:0;font:650 18px/24px "Bricolage Grotesque",sans-serif}
+.site{font:500 13px/18px "IBM Plex Mono",monospace;color:var(--muted)}
+.place{font:400 14px/20px "Inter",sans-serif}
+</style>
+<div class="mm" style="min-height: 900px; background: var(--ground);">
+<nav class="nav" aria-label="Main"><span class="brand">Mealie Manager</span><a class="on" href="#" aria-current="page">Plan</a><a href="#">Settings</a><button class="quiet">Log out</button></nav>
+<main style="max-width: 1120px; margin: 0 auto; padding: 32px; display: flex; flex-direction: column; gap: 24px;">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px;">
+<div style="flex: 1 1 480px; display: flex; flex-direction: column; gap: 4px;">
+<a href="plan-review.html" style="font: 600 13px/18px Inter, sans-serif;">← Back to the plan</a>
+<h1 style="margin: 0; font: 700 32px/38px 'Bricolage Grotesque', sans-serif; letter-spacing: -0.01em;">Web suggestions</h1>
+<p style="margin: 0; font: 400 15px/22px Inter, sans-serif; color: var(--muted);">Real recipes found on the web that share ingredients with this plan. Nothing is added to Mealie until you approve it.</p>
+</div>
+<span class="data">3 waiting · found with Claude</span>
+</div>
+<div role="status" style="padding: 12px 16px; border-radius: 6px; background: var(--success-tint); color: var(--success); font: 400 15px/22px Inter, sans-serif;">bbcgoodfood.com is on your allow list: "Sweet potato curry" was imported to Mealie automatically.</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px;">
+<article class="card">
+<span class="site">seriouseats.com</span>
+<h3>Charred pepper and black bean tacos</h3>
+<span class="place">Would fill <b>Fri 04 Dec · dinner</b> (empty)</span>
+<span style="display: flex; flex-wrap: wrap; gap: 4px;"><span class="chip">peppers</span><span class="chip">onion</span><span class="plain">black beans</span><span class="plain">tortillas</span><span class="plain">lime</span></span>
+<span class="data">serves 4 · −1 ingredient to buy</span>
+<div style="display: flex; gap: 8px; margin-top: auto;"><button class="btn primary">Approve and import</button><button class="btn secondary">Deny</button></div>
+</article>
+<article class="card">
+<span class="site">www.budgetbytes.com</span>
+<h3>Egg fried rice with spring onions</h3>
+<span class="place">Swap for <b>Sat 05 Dec · lunch</b> (Greek salad)</span>
+<span style="display: flex; flex-wrap: wrap; gap: 4px;"><span class="chip">rice</span><span class="chip">soy sauce</span><span class="plain">eggs</span><span class="plain">spring onions</span></span>
+<span class="data">serves 2 · −2 ingredients to buy</span>
+<div style="display: flex; gap: 8px; margin-top: auto;"><button class="btn primary">Approve and import</button><button class="btn secondary">Deny</button></div>
+</article>
+<article class="card">
+<span class="site">www.example-recipes.net</span>
+<h3>Chicken and pepper traybake</h3>
+<span class="place">Shares ingredients · no slot to improve</span>
+<span style="display: flex; flex-wrap: wrap; gap: 4px;"><span class="chip">chicken</span><span class="chip">peppers</span><span class="plain">potatoes</span><span class="plain">paprika</span></span>
+<span class="data">serves 4 · keeps for later plans</span>
+<div style="display: flex; gap: 8px; margin-top: auto;"><button class="btn primary">Approve and import</button><button class="btn secondary">Deny</button></div>
+</article>
+</div>
+<p style="margin: 0; font: 400 13px/18px Inter, sans-serif; color: var(--muted);">Denied recipes are never suggested again. Manage allowed and blocked sites in <a href="settings.html">Settings</a>.</p>
+</main>
+</div>
+</body>
+</html>

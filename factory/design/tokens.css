@@ -1,0 +1,59 @@
+/* Mealie Manager — design tokens, generated from the design system's tokens.json.
+   Design system: https://claude.ai/artifact/RwujFSRnX7qDAu5FYdUsFJ
+   Fonts are self-hosted by the app (see design.md); this file declares no @font-face. */
+:root {
+  color-scheme: light dark;
+  --ground: #f5f8f3;
+  --surface: #ffffff;
+  --surface-sunk: #e9efe6;
+  --line: #d3ddd0;
+  --ink: #17221b;
+  --ink-muted: #56655b;
+  --basil: #2d7a4e;
+  --basil-deep: #1f5c3a;
+  --on-basil: #ffffff;
+  --saffron: #e8a91f;
+  --saffron-tint: #fbedc8;
+  --beet: #9a2d5b;
+  --beet-tint: #f5dfe8;
+  --danger: #b42318;
+  --danger-tint: #fde4e1;
+  --success: #1f6e43;
+  --success-tint: #e0f2e6;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-pill: 999px;
+  --font-display: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --shadow-card: 0 1px 2px rgba(23, 34, 27, 0.06), 0 2px 8px rgba(23, 34, 27, 0.05);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #0f1511;
+    --surface: #18211b;
+    --surface-sunk: #222d25;
+    --line: #33413a;
+    --ink: #e7eee8;
+    --ink-muted: #a3b2a8;
+    --basil: #62c08a;
+    --basil-deep: #8bd6a9;
+    --on-basil: #0f1511;
+    --saffron: #f2bf4f;
+    --saffron-tint: #3b3017;
+    --beet: #e07aa6;
+    --beet-tint: #3a1f2b;
+    --danger: #ff8a7a;
+    --danger-tint: #3d1b17;
+    --success: #7fd3a0;
+    --success-tint: #173225;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+  }
+}

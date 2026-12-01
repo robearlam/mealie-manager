@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plan review</title>
+</head>
+<body>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;family=IBM+Plex+Mono:wght@500&amp;family=Inter:wght@400;600&amp;display=swap">
+<style>
+body{margin:0;background:#f5f8f3;color:#17221b;font-family:"Inter",system-ui,sans-serif}
+a{color:#2d7a4e}a:hover{color:#1f5c3a}
+.mm{--ground:#f5f8f3;--surface:#ffffff;--sunk:#e9efe6;--line:#d3ddd0;--ink:#17221b;--muted:#56655b;--basil:#2d7a4e;--basil-deep:#1f5c3a;--saffron:#e8a91f;--saffron-tint:#fbedc8;--beet:#9a2d5b;--beet-tint:#f5dfe8;--success:#1f6e43;--success-tint:#e0f2e6}
+.nav{height:56px;display:flex;align-items:center;gap:24px;padding:0 32px;background:var(--surface);border-bottom:1px solid var(--line)}
+.brand{font:700 18px/24px "Bricolage Grotesque",sans-serif;margin-right:auto}
+.nav a{font:600 13px/18px "Inter",sans-serif;color:var(--ink);text-decoration:none;padding:18px 0}
+.nav a.on{color:var(--basil);box-shadow:inset 0 -2px var(--basil)}
+.quiet{background:none;border:0;color:var(--basil);font:600 13px/18px "Inter",sans-serif;padding:4px 8px;cursor:pointer}
+.btn{height:40px;padding:0 16px;border-radius:6px;font:600 13px/18px "Inter",sans-serif;letter-spacing:.02em;border:1px solid transparent;cursor:pointer}
+.primary{background:var(--basil);color:#fff}.secondary{background:var(--surface);color:var(--ink);border-color:var(--line)}
+.data{font:500 13px/18px "IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;background:var(--saffron-tint);color:var(--ink);font:400 13px/18px "Inter",sans-serif}
+.chip::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--saffron)}
+.slot{padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;gap:8px;min-height:112px;box-sizing:border-box}
+.slot .name{font:600 15px/22px "Inter",sans-serif}
+.left{background:var(--beet-tint);border-left:3px solid var(--beet)}
+.tag{align-self:flex-start;font:600 11px/16px "Inter",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--beet)}
+.empty{background:var(--sunk);border-style:dashed;color:var(--muted);font:400 13px/18px "Inter",sans-serif;justify-content:center}
+.row{display:grid;grid-template-columns:120px minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:stretch}
+.day{display:flex;flex-direction:column;justify-content:center;gap:2px}
+.day b{font:650 16px/22px "Bricolage Grotesque",sans-serif}
+</style>
+<div class="mm" style="min-height: 980px; background: var(--ground);">
+<nav class="nav" aria-label="Main"><span class="brand">Mealie Manager</span><a class="on" href="#" aria-current="page">Plan</a><a href="#">Settings</a><button class="quiet">Log out</button></nav>
+<main style="max-width: 1120px; margin: 0 auto; padding: 32px; display: flex; flex-direction: column; gap: 24px;">
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px;">
+<div style="flex: 1 1 420px; display: flex; flex-direction: column; gap: 4px;">
+<h1 style="margin: 0; font: 700 32px/38px 'Bricolage Grotesque', sans-serif; letter-spacing: -0.01em;">This week's plan</h1>
+<span class="data">Tue 01 Dec – Sat 05 Dec · 2 people · lunch and dinner · leftovers go to next day's lunch</span>
+</div>
+<div style="display: flex; gap: 8px;"><button class="btn secondary">Regenerate</button><button class="btn primary">Save to Mealie</button></div>
+</header>
+<section aria-label="Plan summary" style="display: flex; flex-wrap: wrap; gap: 32px; padding: 16px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 1px 2px rgba(23,34,27,.06), 0 2px 8px rgba(23,34,27,.05);">
+<div style="display: flex; flex-direction: column;"><span style="font: 700 28px/32px 'Bricolage Grotesque', sans-serif;">11</span><span style="font: 400 13px/18px Inter, sans-serif; color: var(--muted);">ingredients to buy</span></div>
+<div style="display: flex; flex-direction: column;"><span style="font: 700 28px/32px 'Bricolage Grotesque', sans-serif;">4</span><span style="font: 400 13px/18px Inter, sans-serif; color: var(--muted);">shared across meals</span></div>
+<div style="display: flex; flex-direction: column;"><span style="font: 700 28px/32px 'Bricolage Grotesque', sans-serif; color: var(--beet);">3</span><span style="font: 400 13px/18px Inter, sans-serif; color: var(--muted);">lunches from leftovers</span></div>
+<div style="margin-left: auto; align-self: center; display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--saffron-tint); border-radius: 6px;"><span style="font: 400 13px/18px Inter, sans-serif;">3 web suggestions share ingredients with this plan</span><a href="web-suggestions.html" style="font: 600 13px/18px Inter, sans-serif;">Review</a></div>
+</section>
+<section aria-label="Plan" style="display: flex; flex-direction: column; gap: 12px;">
+<div class="row" style="font: 600 13px/18px Inter, sans-serif; letter-spacing: .02em; color: var(--muted);"><span></span><span>Lunch</span><span>Dinner</span></div>
+<div class="row"><div class="day"><b>Tuesday</b><span class="data">01 Dec</span></div><div><div class="slot"><span class="name">Lentil soup</span><span class="data">serves 2 · cooking for 2</span><span style="display: flex; flex-wrap: wrap; gap: 4px;"><span class="chip">onion</span></span><span style="margin-top: auto;"><button class="quiet">Swap</button><button class="quiet">Clear</button></span></div></div><div><div class="slot"><span class="name">Chicken stir-fry</span><span class="data">serves 4 · cooking for 2</span><span style="display: flex; flex-wrap: wrap; gap: 4px;"><span class="chip">peppers ×3</span><span class="chip">rice ×2</span><span class="chip">chicken ×2</span></span><span style="margin-top: auto;"><button class="quiet">Swap</button><button class="quiet">Clear</button></span></div></div></div>
+<div class="row"><div class="day"><b>Wednesday</b><span class="data">02 Dec</span></div><div><div class="slot left"><span class="tag">Leftovers</span><span class="name">Chicken stir-fry</span><span class="data">from Tue dinner</span></div></div><div><div class="slot"><span class="name">Pepper fried rice</span><span class="data">serves 4 · cooking for 2</span><span style="display: flex; flex-wrap: wrap; gap: 4px;"><span class="chip">peppers ×3</span><span class="chip">rice ×2</span><span class="chip">soy sauce ×2</span></span><span style="margin-top: auto;"><button class="quiet">Swap</button><button class="quiet">Clear</button></span></div></div></div>
+<div class="row"><div class="day"><b>Thursday</b><span class="data">03 Dec</span></div><div><div class="slot left"><span class="tag">Leftovers</span><span class="name">Pepper fried rice</span><span class="data">from Wed dinner</span></div></div><div><div class="slot"><span class="name">Chicken fajitas</span><span class="data">serves 4 · cooking for 2</span><span style="display: flex; flex-wrap: wrap; gap: 4px;"><span class="chip">chicken ×2</span><span class="chip">peppers ×3</span><span class="chip">onion</span></span><span style="margin-top: auto;"><button class="quiet">Swap</button><button class="quiet">Clear</button></span></div></div></div>
+<div class="row"><div class="day"><b>Friday</b><span class="data">04 Dec</span></div><div><div class="slot left"><span class="tag">Leftovers</span><span class="name">Chicken fajitas</span><span class="data">from Thu dinner</span></div></div><div><div class="slot empty"><span>No recipe — find more or leave empty</span><span><button class="quiet">Choose a recipe</button><button class="quiet">Find on the web</button></span></div></div></div>
+<div class="row"><div class="day"><b>Saturday</b><span class="data">05 Dec</span></div><div><div class="slot"><span class="name">Greek salad</span><span class="data">serves 2 · cooking for 2</span><span style="display: flex; flex-wrap: wrap; gap: 4px;"></span><span style="margin-top: auto;"><button class="quiet">Swap</button><button class="quiet">Clear</button></span></div></div><div><div class="slot"><span class="name">Beef lasagne</span><span class="data">serves 6 · cooking for 2</span><span style="display: flex; flex-wrap: wrap; gap: 4px;"></span><span style="margin-top: auto;"><button class="quiet">Swap</button><button class="quiet">Clear</button></span></div></div></div>
+</section>
+</main>
+</div>
+</body>
+</html>

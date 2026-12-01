@@ -16,7 +16,21 @@ container's `uvicorn` command.
   plan, with the suggestion review queue as a section), `settings` (Mealie, AI providers,
   planning, sites, denied URLs). Every page extends `base.html` (nav: Plan, Settings, Log out).
 - Mobile first: one column below 640 px, semantic HTML (`<form>`, `<fieldset>`, `<label for>`,
-  `<table>` for the plan grid on desktop, stacked cards on mobile). No CSS framework.
+  `<table>` for the plan grid on desktop, stacked cards on mobile).
+- **Styling (ADR-009):** the binding design is `factory/design/` (`design.md`, `tokens.css`,
+  `screens/`). No CSS framework. `base.html` links `/static/tokens.css` (an identical copy of
+  `factory/design/tokens.css`), `/static/fonts.css` (self-hosted `@font-face`; fonts in
+  `static/fonts/*.woff2`, never a Google or CDN URL) and `/static/app.css`. `app.css` holds the
+  reset, typography, components and layout, and uses only token variables, never fixed colours,
+  sizes or radii. Dark mode comes from the tokens. Colour carries meaning: `--basil` brand and
+  action, `--saffron` shared ingredients only, `--beet` leftovers only, `--danger` errors.
+  Semantic HTML first, with classes for components (`btn`, `field`, `chip`, `slot`, `summary`).
+  Style every element that can appear, including `<small>`, `role="status"` and HTMX-swapped
+  partials. Every interactive element gets a 2px `--basil` focus outline (2px offset). Touch
+  targets are at least 44px on phones. Page chrome is `body > header > nav` and `body > main`.
+- **Plan displays (ADR-010):** summary figures, shared chips and suggestion savings come from
+  `domain/insights.py`, never from template logic. Servings line: `serves S · cooking for P`, or
+  `cooking for P` when Mealie has no servings; `slot-note` keeps its own text.
 - Forms post normally and are enhanced with HTMX (`hx-post`, `hx-target="#<section-id>"`,
   `hx-swap="outerHTML"`). Each settings section is its own form and partial so it saves alone.
 - Dependent controls are rendered disabled server-side and re-rendered on change via
@@ -33,6 +47,15 @@ container's `uvicorn` command.
 `data-status`, `data-placement`), `suggestion-title`, `suggestion-site`,
 `suggestion-ingredients`, `save-result-<YYYY-MM-DD>-<meal>`, `site-rule-<domain>` (with
 `data-rule`), `login-error`.
+Plan editing and saving (added by a human after M1; already used by T008 and T009):
+`swap-<YYYY-MM-DD>-<meal>`, `clear-<YYYY-MM-DD>-<meal>`, `slot-options` (the swap candidate
+list), `option-<recipe-id>` (one candidate), `regenerate`, `edit-status`, `save-status`,
+`save-warning`.
+Restyle (increment 2): `summary-to-buy`, `summary-shared`, `summary-leftovers`,
+`shared-<ingredient>` (normalised ingredient name, `×N` in the text), `suggestion-saving`
+(`+N ingredient(s) to buy`, `−N ingredient(s) to buy` with U+2212, or
+`no change to the shopping list`). Existing ids `suggestion-url`, `suggestion-servings`,
+`suggestion-state`, `plan-heading` and `suggestions` stay.
 
 ## HTTP routes
 
