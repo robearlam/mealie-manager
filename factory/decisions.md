@@ -577,3 +577,12 @@
 - T036 (RUN-2026-12-01-T036-PLAN): The branch-and-bound upper bound is the per-meal maximum recipe weight, summed over remaining slots, minus the bound of leftover-claimed slots — admissible and O(1) per node.
 - T036 (RUN-2026-12-01-T036-PLAN): `acceptance.toml` flips AT-024 to `enabled = true` with the marker removal — as T035 did for AT-023.
 - T036 (RUN-2026-12-01-T036-PLAN): The one-slot history tests in `test_planner.py` stop asserting a specific recipe and assert the blocked one is absent — with one slot reuse is 0, so every allowed recipe ties and the seed decides.
+
+## T037 Plan (RUN-2026-12-01-T037-PLAN)
+
+- T037 (RUN-2026-12-01-T037-PLAN): The avoid set is a keyword argument `avoid_recipe_ids` of `plan_meals`, not a `PlanRequest` field — Regenerate builds no `PlanRequest` and `create` never needs it.
+- T037 (RUN-2026-12-01-T037-PLAN): Only `recipe`-kind slots of the old plan feed the avoid set — leftovers repeat a recipe already counted and empty slots have none.
+- T037 (RUN-2026-12-01-T037-PLAN): `PlanOutcome` gains `avoided: int = 0` as its last field — existing constructors stay valid and unit tests can assert the count.
+- T037 (RUN-2026-12-01-T037-PLAN): The candidate loop's `break` becomes `continue` — the sort is now by (avoided, -gain), so a later candidate can still beat the best.
+- T037 (RUN-2026-12-01-T037-PLAN): No migration; the avoid set is derived from the old plan's stored slots at regenerate time, so pre-upgrade plans work unchanged.
+- T037 (RUN-2026-12-01-T037-PLAN): AT-026 is enabled in `acceptance.toml` with the marker removal, as T035 and T036 did.
