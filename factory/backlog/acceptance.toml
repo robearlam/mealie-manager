@@ -196,7 +196,7 @@ task = "T035"
 path = "tests/acceptance/test_f22_meal_fit.py"
 milestone = "M4"
 increment = 3
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-024"

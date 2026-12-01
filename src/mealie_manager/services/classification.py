@@ -57,6 +57,12 @@ class ClassificationService:
         failed = not self._run(classifier)
         return self._result(failed=failed)
 
+    def labels(self) -> ClassificationResult:
+        """The stored labels that are still valid, with no request; empty without a provider."""
+        if self._providers.linked_name() is None:
+            return ClassificationResult()
+        return self._result(failed=False)
+
     def _run(self, classifier: RecipeClassifier) -> bool:
         """Classify recipes, then keys, one transaction per batch; False after the first error."""
         recipes = self._cache.all()

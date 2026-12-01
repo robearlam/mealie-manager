@@ -67,6 +67,7 @@ class LibraryService:
                 org_url=detail.org_url,
                 date_updated=item.date_updated,
                 ingredient_keys=ingredient_keys(detail.ingredients),
+                tags=detail.tags,
             )
         present = {item.id for item in summaries}
         self._cache.delete_missing(present)
@@ -87,6 +88,7 @@ class LibraryService:
             org_url=detail.org_url,
             date_updated=detail.date_updated,
             ingredient_keys=ingredient_keys(detail.ingredients),
+            tags=detail.tags,
         )
 
     def cached(self) -> tuple[Recipe, ...]:
@@ -99,6 +101,7 @@ class LibraryService:
                 servings=row.servings,
                 org_url=row.org_url,
                 ingredient_keys=frozenset(row.ingredient_keys),
+                tags=frozenset(row.tags),
             )
             for row in self._cache.all()
         )

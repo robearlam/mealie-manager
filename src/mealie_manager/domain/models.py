@@ -80,6 +80,7 @@ class RecipeSummary:
     slug: str
     name: str
     date_updated: str | None
+    tags: frozenset[str] = frozenset()  # lower-cased tag and category names
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +118,7 @@ class RecipeDetail:
     org_url: str | None
     date_updated: str | None
     ingredients: tuple[IngredientLine, ...]
+    tags: frozenset[str] = frozenset()  # lower-cased tag and category names
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,6 +131,7 @@ class Recipe:
     servings: int | None
     org_url: str | None
     ingredient_keys: frozenset[str]
+    tags: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)

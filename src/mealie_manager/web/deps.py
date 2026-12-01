@@ -161,8 +161,15 @@ def set_denied_count(request: Request, denied: DeniedUrlsDep) -> None:
 def get_plan_edit_service(
     db: Annotated[Session, Depends(get_db)],
     client: Annotated[MealieClient | None, Depends(get_mealie_client)],
+    providers: Annotated[ProviderService, Depends(get_provider_service)],
+    clock: Annotated[Clock, Depends(get_clock)],
 ) -> PlanEditService:
-    return PlanEditService(db, LibraryService(db, client), client)
+    return PlanEditService(
+        db,
+        LibraryService(db, client),
+        client,
+        classification=ClassificationService(db, providers, clock),
+    )
 
 
 PlanEditServiceDep = Annotated[PlanEditService, Depends(get_plan_edit_service)]

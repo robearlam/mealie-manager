@@ -123,10 +123,27 @@ def _identity(item: object) -> tuple[str, str, str]:
     return recipe_id, slug, name
 
 
+def _tag_names(body: dict[str, Any]) -> frozenset[str]:
+    """Lower-cased names from Mealie's ``tags`` and ``recipeCategory`` arrays, merged (C4)."""
+    names: set[str] = set()
+    for field in ("tags", "recipeCategory"):
+        entries = body.get(field)
+        if not isinstance(entries, list):
+            continue
+        for entry in entries:
+            name = entry.get("name") if isinstance(entry, dict) else None
+            if isinstance(name, str) and name.strip():
+                names.add(name.strip().lower())
+    return frozenset(names)
+
+
 def _summary(item: object) -> RecipeSummary:
     recipe_id, slug, name = _identity(item)
-    updated = item.get("dateUpdated") if isinstance(item, dict) else None
-    return RecipeSummary(recipe_id, slug, name, _optional_str(updated))
+    if not isinstance(item, dict):  # pragma: no cover - _identity rejected it
+        raise MealieApiError(200, "unexpected recipe shape")
+    return RecipeSummary(
+        recipe_id, slug, name, _optional_str(item.get("dateUpdated")), _tag_names(item)
+    )
 
 
 def _ingredient_line(raw: object) -> IngredientLine:
@@ -276,6 +293,7 @@ class MealieClient:
             org_url=_optional_str(body.get("orgURL")),
             date_updated=_optional_str(body.get("dateUpdated")),
             ingredients=tuple(_ingredient_line(line) for line in lines),
+            tags=_tag_names(body),
         )
 
     def mealplans(self, start: date, end: date) -> tuple[MealplanEntry, ...]:

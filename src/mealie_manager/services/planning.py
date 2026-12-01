@@ -22,6 +22,7 @@ from mealie_manager.domain.insights import (
     plan_insights,
     suggestion_saving,
 )
+from mealie_manager.domain.mealfit import meal_fits
 from mealie_manager.domain.models import (
     MEAL_ORDER,
     LeftoverMode,
@@ -161,9 +162,8 @@ class PlanService:
     ) -> PlanOutcome:
         """Run the planner with the stored settings and Mealie's history (F04, F12).
 
-        ``classification`` is held for the meal-fit and reuse planning; planning ignores it yet.
+        ``classification`` gives the AI meal fit (C4); its ingredient labels are for reuse (T036).
         """
-        del classification  # used from T035 on
         settings = self._settings.get()
         no_repeat_days = settings.no_repeat_days
         return plan_meals(
@@ -177,6 +177,7 @@ class PlanService:
             last_cooked=history_for(self._client, start, no_repeat_days),
             people=people,
             leftovers=leftovers,
+            meal_fit=meal_fits(recipes, classification.meal_fit),
         )
 
     def regenerate(self, plan_id: int, seed: int | None = None) -> bool:

@@ -46,6 +46,7 @@ class RecipeCacheRepository:
         org_url: str | None,
         date_updated: str | None,
         ingredient_keys: Collection[str],
+        tags: Collection[str] = (),
     ) -> None:
         self._session.merge(
             RecipeCache(
@@ -56,6 +57,7 @@ class RecipeCacheRepository:
                 org_url=org_url,
                 date_updated=date_updated,
                 ingredient_keys=sorted(ingredient_keys),
+                tags=sorted(tags),
             )
         )
 

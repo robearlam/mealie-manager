@@ -546,3 +546,22 @@
 - T034 (RUN-2026-12-01-T034-QA): The correctness finding that a linked provider with an unreadable key shows the add form with no Remove contradicts no criterion but follows the plan's recorded decision (unreadable key renders the form). Spec question, non-blocking; a user with no key for that provider cannot unlink it, so a follow-up should offer Remove in the unreadable state (Mealie too).
 - T034 (RUN-2026-12-01-T034-QA): The slice-5 by-hand screenshot comparison was not done by Build and `factory/validate screens` is not configured in `factory.toml`, so QA could not run it either. Non-blocking: no mismatch is evidenced, and CSS uses tokens only. The visual pass moves to a follow-up or the milestone review.
 - T034 (RUN-2026-12-01-T034-QA): `PROVIDER_NOT_LINKED` is now unused (confirmed by grep); Remove and Cancel as styled anchors are real links to GET pages. Non-blocking nits.
+
+## T035 Plan (RUN-2026-12-01-T035-PLAN)
+
+- T035 (RUN-2026-12-01-T035-PLAN): The entry point `meal_fit(tags, classified_fit)` is composed from ADR-012's `tag_meal_fit` and `effective_meal_fit` — the task names one function, the ADR two; both are kept.
+- T035 (RUN-2026-12-01-T035-PLAN): The planner takes `meal_fit: Mapping[str, frozenset[Meal]] | None` rather than a `PlannerRecipe.meal_fit` field — avoids reshaping `Recipe` for insights and suggestions; T036 owns the planner-input redesign.
+- T035 (RUN-2026-12-01-T035-PLAN): `tags` is added with an empty default to `RecipeSummary`, `RecipeDetail` and `Recipe` — both client methods read them and the default keeps existing constructions valid.
+- T035 (RUN-2026-12-01-T035-PLAN): The cache takes tags from `get_recipe` detail only — detail is refetched whenever `dateUpdated` changes, and Mealie bumps it on tag edits.
+- T035 (RUN-2026-12-01-T035-PLAN): No backfill of tags for already-cached recipes — a forced refetch costs one request per recipe on upgrade; an edited recipe refreshes by itself.
+- T035 (RUN-2026-12-01-T035-PLAN): `ClassificationService.labels()` returns stored labels with no LLM request for swap options — the options route must not call the provider.
+- T035 (RUN-2026-12-01-T035-PLAN): Meal fit uses the slot's meal even when the slot being swapped is a leftover — a swap puts a cooked recipe there.
+- T035 (RUN-2026-12-01-T035-PLAN): `PlanEditService` takes `classification` as an optional keyword (None means tags only) — `SuggestionService`'s construction stays unchanged and T038 can wire it.
+- T035 (RUN-2026-12-01-T035-PLAN): Tag matching is case-insensitive with inner whitespace collapsed — the PRD says case-insensitive; collapsing stops `Not  a meal` slipping through.
+- T035 (RUN-2026-12-01-T035-PLAN): `acceptance.toml` flips AT-023 to `enabled = true` with the marker removal — as T017, T033 and T034 did.
+
+## T035 QA (RUN-2026-12-01-T035-QA)
+
+- T035 (RUN-2026-12-01-T035-QA): The correctness finding that already-cached recipes keep `tags = []` (never backfilled, so a `Not a meal` tag set before the upgrade is ignored) follows the plan's recorded no-backfill decision. Spec question, non-blocking. Follow-up: the list endpoint now parses `tags` into `RecipeSummary`, so refresh could refetch detail when the summary's tags differ from the cache, at no extra request cost for unchanged recipes (needs the real-Mealie list to be confirmed to carry tags).
+- T035 (RUN-2026-12-01-T035-QA): The findings that an approved web suggestion is refused with the "repeat" wording when its tags do not fit the slot, and that `SuggestionService` ignores AI labels, follow the plan's decision to leave suggestion meal fit to T038 (task Out of scope). Spec questions, non-blocking; T038 should add a distinct message and wire classification.
+- T035 (RUN-2026-12-01-T035-QA): Build's addition of two recipes to `test_f22_untagged_library_without_ai_is_unchanged` departs from "markers removed, nothing else changed", but the original setup (2 recipes, 4 cooked slots, no-repeat 14) could not satisfy its own assertion with or without this task. Accepted: assertion and docstring are unchanged, so it is not a weakening. The PRD example setup should be corrected at the source.

@@ -1,0 +1,105 @@
+=== run 46615241049 ===
+validate	factory/validate all	﻿2026-12-01T09:20:51.4352376Z ##[group]Run factory/validate all
+validate	factory/validate all	2026-12-01T09:20:51.4352887Z ^[[36;1mfactory/validate all^[[0m
+validate	factory/validate all	2026-12-01T09:20:51.4395233Z shell: /usr/bin/bash -e {0}
+validate	factory/validate all	2026-12-01T09:20:51.4395657Z env:
+validate	factory/validate all	2026-12-01T09:20:51.4396072Z   UV_CACHE_DIR: /home/runner/work/_temp/setup-uv-cache
+validate	factory/validate all	2026-12-01T09:20:51.4396748Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+validate	factory/validate all	2026-12-01T09:20:51.4397515Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+validate	factory/validate all	2026-12-01T09:20:51.4398257Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+validate	factory/validate all	2026-12-01T09:20:51.4399226Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+validate	factory/validate all	2026-12-01T09:20:51.4399926Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+validate	factory/validate all	2026-12-01T09:20:51.4400610Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+validate	factory/validate all	2026-12-01T09:20:51.4401261Z   MEALIE_TEST_URL: http://localhost:9000
+validate	factory/validate all	2026-12-01T09:20:51.4401749Z   MEALIE_TEST_REQUIRED: 1
+validate	factory/validate all	2026-12-01T09:20:51.4402310Z   MEALIE_TEST_FIXTURE_BASE_URL: http://host.docker.internal:8765
+validate	factory/validate all	2026-12-01T09:20:51.4402952Z ##[endgroup]
+validate	factory/validate all	2026-12-01T09:24:39.7933454Z PASS  lint: uv run --locked ruff check . && uv run --locked ruff format --check .  (0.3s, exit 0)
+validate	factory/validate all	2026-12-01T09:24:39.7947512Z       All checks passed!
+validate	factory/validate all	2026-12-01T09:24:39.7948328Z       194 files already formatted
+validate	factory/validate all	2026-12-01T09:24:39.7949334Z PASS  typecheck: uv run --locked mypy  (31.2s, exit 0)
+validate	factory/validate all	2026-12-01T09:24:39.7950093Z       Success: no issues found in 189 source files
+validate	factory/validate all	2026-12-01T09:24:39.7950830Z FAIL  test: uv run --locked pytest  (196.8s, exit 1)
+validate	factory/validate all	2026-12-01T09:24:39.7951723Z       …
+validate	factory/validate all	2026-12-01T09:24:39.7952299Z       mealie_url = 'http://localhost:9000'
+validate	factory/validate all	2026-12-01T09:24:39.7956220Z       mealie_token = '***'
+validate	factory/validate all	2026-12-01T09:24:39.7956977Z       mealie_http = <httpx.Client object at 0x7636edaf3f50>
+validate	factory/validate all	2026-12-01T09:24:39.7962004Z       
+validate	factory/validate all	2026-12-01T09:24:39.7962731Z           def test_tags_and_categories_read_back_merged_and_lower_cased(
+validate	factory/validate all	2026-12-01T09:24:39.7963712Z               mealie_url: str, mealie_token: str, mealie_http: httpx.Client
+validate	factory/validate all	2026-12-01T09:24:39.7964600Z           ) -> None:
+validate	factory/validate all	2026-12-01T09:24:39.7965230Z               name = f"{uuid.uuid4().hex[:8]} tagged"
+validate	factory/validate all	2026-12-01T09:24:39.7966211Z               slug = _create(mealie_http, name, ["salt"], 2)
+validate	factory/validate all	2026-12-01T09:24:39.7967064Z               recipe = mealie_http.get(f"/api/recipes/{slug}")
+validate	factory/validate all	2026-12-01T09:24:39.7967857Z               recipe.raise_for_status()
+validate	factory/validate all	2026-12-01T09:24:39.7968708Z               body = recipe.json()
+validate	factory/validate all	2026-12-01T09:24:39.7969343Z               tag = f"Breakfast{uuid.uuid4().hex[:6]}"
+validate	factory/validate all	2026-12-01T09:24:39.7970116Z               category = f"Not A Meal{uuid.uuid4().hex[:6]}"
+validate	factory/validate all	2026-12-01T09:24:39.7971005Z               for field, label in (("tags", tag), ("recipeCategory", category)):
+validate	factory/validate all	2026-12-01T09:24:39.7971925Z                   kind = "tags" if field == "tags" else "categories"
+validate	factory/validate all	2026-12-01T09:24:39.7972919Z                   made = mealie_http.post(f"/api/organizers/{kind}", json={"name": label})
+validate	factory/validate all	2026-12-01T09:24:39.7973815Z                   made.raise_for_status()
+validate	factory/validate all	2026-12-01T09:24:39.7974435Z                   body[field] = [made.json()]
+validate	factory/validate all	2026-12-01T09:24:39.7975294Z               mealie_http.put(f"/api/recipes/{slug}", json=body).raise_for_status()
+validate	factory/validate all	2026-12-01T09:24:39.7976262Z               expected = frozenset({tag.lower(), category.lower()})
+validate	factory/validate all	2026-12-01T09:24:39.7977137Z               with MealieClient(mealie_url, mealie_token) as client:
+validate	factory/validate all	2026-12-01T09:24:39.7977993Z       >           assert client.get_recipe(slug).tags == expected
+validate	factory/validate all	2026-12-01T09:24:39.7979345Z       E           AssertionError: assert frozenset({'breakfastacee2a'}) == frozenset({'b... mealcbdaed'})
+validate	factory/validate all	2026-12-01T09:24:39.7980348Z       E             
+validate	factory/validate all	2026-12-01T09:24:39.7980933Z       E             Extra items in the right set:
+validate	factory/validate all	2026-12-01T09:24:39.7981623Z       E             'not a mealcbdaed'
+validate	factory/validate all	2026-12-01T09:24:39.7982255Z       E             
+validate	factory/validate all	2026-12-01T09:24:39.7982965Z       E             Full diff: (-: missing in left side, +: extra in left side)
+validate	factory/validate all	2026-12-01T09:24:39.7983764Z       E               frozenset({
+validate	factory/validate all	2026-12-01T09:24:39.7985134Z       E                   'breakfastacee2a',
+validate	factory/validate all	2026-12-01T09:24:39.7985834Z       E             -     'not a mealcbdaed',
+validate	factory/validate all	2026-12-01T09:24:39.7986576Z       E               })
+validate	factory/validate all	2026-12-01T09:24:39.7987123Z       
+validate	factory/validate all	2026-12-01T09:24:39.7987745Z       tests/contract/test_mealie_recipes.py:72: AssertionError
+validate	factory/validate all	2026-12-01T09:24:39.7988905Z       =============================== warnings summary ===============================
+validate	factory/validate all	2026-12-01T09:24:39.7990102Z       tests/browser/test_plan_and_save.py::test_connect_mealie_generate_edit_and_save_a_plan[chromium]
+validate	factory/validate all	2026-12-01T09:24:39.7992288Z         /home/runner/work/mealie-manager/mealie-manager/.venv/lib/python3.12/site-packages/_pytest/fixtures.py:1392: PytestRemovedIn10Warning: Session-scoped fixtures defined as instance methods are deprecated.
+validate	factory/validate all	2026-12-01T09:24:39.7994335Z         Instance attributes set in the 'base_url' fixture will NOT be visible to test methods,
+validate	factory/validate all	2026-12-01T09:24:39.7995526Z         as each test gets a new instance while the fixture runs only once per class.
+validate	factory/validate all	2026-12-01T09:24:39.7996757Z         Use a @classmethod decorator below @pytest.fixture and set attributes on cls instead.
+validate	factory/validate all	2026-12-01T09:24:39.7998437Z         See https://docs.pytest.org/en/stable/deprecations.html#class-scoped-fixture-as-instance-method
+validate	factory/validate all	2026-12-01T09:24:39.7999933Z           fixturefunc = resolve_fixture_function(fixturedef, request)
+validate	factory/validate all	2026-12-01T09:24:39.8000748Z       
+validate	factory/validate all	2026-12-01T09:24:39.8001597Z       tests/integration/test_migrations.py::test_slot_unique_constraint_and_cascade
+validate	factory/validate all	2026-12-01T09:24:39.8002778Z       tests/integration/test_migrations.py::test_slot_unique_constraint_and_cascade
+validate	factory/validate all	2026-12-01T09:24:39.8005107Z         /home/runner/work/mealie-manager/mealie-manager/.venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py:1192: DeprecationWarning: The default date adapter is deprecated as of Python 3.12; see the sqlite3 documentation for suggested replacement recipes
+validate	factory/validate all	2026-12-01T09:24:39.8007202Z           cursor.execute(statement, parameters)
+validate	factory/validate all	2026-12-01T09:24:39.8007861Z       
+validate	factory/validate all	2026-12-01T09:24:39.8008804Z       -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+validate	factory/validate all	2026-12-01T09:24:39.8009856Z       =========================== short test summary info ============================
+validate	factory/validate all	2026-12-01T09:24:39.8010912Z       SKIPPED [6] tests/acceptance/test_f23_reuse_planning.py:40: pending: F23 reuse planning
+validate	factory/validate all	2026-12-01T09:24:39.8012106Z       SKIPPED [3] tests/acceptance/test_f23_reuse_planning.py:52: pending: F23 reuse planning
+validate	factory/validate all	2026-12-01T09:24:39.8013391Z       SKIPPED [3] tests/acceptance/test_f23_reuse_planning.py:63: pending: F23 reuse planning
+validate	factory/validate all	2026-12-01T09:24:39.8014604Z       SKIPPED [6] tests/acceptance/test_f23_reuse_planning.py:74: pending: F23 reuse planning
+validate	factory/validate all	2026-12-01T09:24:39.8015839Z       SKIPPED [3] tests/acceptance/test_f23_reuse_planning.py:91: pending: F23 reuse planning
+validate	factory/validate all	2026-12-01T09:24:39.8016972Z       SKIPPED [4] tests/acceptance/test_f23_reuse_planning.py:107: pending: F23 reuse planning
+validate	factory/validate all	2026-12-01T09:24:39.8018110Z       SKIPPED [3] tests/acceptance/test_f23_reuse_planning.py:127: pending: F23 reuse planning
+validate	factory/validate all	2026-12-01T09:24:39.8019458Z       SKIPPED [3] tests/acceptance/test_f23_reuse_planning.py:142: pending: F23 reuse planning
+validate	factory/validate all	2026-12-01T09:24:39.8020901Z       SKIPPED [1] tests/acceptance/test_f23_reuse_planning.py:164: pending: F23 reuse planning
+validate	factory/validate all	2026-12-01T09:24:39.8022176Z       SKIPPED [1] tests/acceptance/test_f24_reuse_suggestions.py:27: pending: F24 reuse suggestions
+validate	factory/validate all	2026-12-01T09:24:39.8023426Z       SKIPPED [1] tests/acceptance/test_f24_reuse_suggestions.py:50: pending: F24 reuse suggestions
+validate	factory/validate all	2026-12-01T09:24:39.8024696Z       SKIPPED [1] tests/acceptance/test_f24_reuse_suggestions.py:67: pending: F24 reuse suggestions
+validate	factory/validate all	2026-12-01T09:24:39.8025928Z       SKIPPED [1] tests/acceptance/test_f24_reuse_suggestions.py:85: pending: F24 reuse suggestions
+validate	factory/validate all	2026-12-01T09:24:39.8027132Z       SKIPPED [1] tests/acceptance/test_f24_reuse_suggestions.py:104: pending: F24 reuse suggestions
+validate	factory/validate all	2026-12-01T09:24:39.8029104Z       SKIPPED [3] tests/acceptance/test_f25_regenerate.py:28: pending: F25 regenerate
+validate	factory/validate all	2026-12-01T09:24:39.8032956Z       SKIPPED [3] tests/acceptance/test_f25_regenerate.py:43: pending: F25 regenerate
+validate	factory/validate all	2026-12-01T09:24:39.8037862Z       SKIPPED [1] tests/acceptance/test_f25_regenerate.py:64: pending: F25 regenerate
+validate	factory/validate all	2026-12-01T09:24:39.8039662Z       SKIPPED [1] tests/acceptance/test_f25_regenerate.py:77: pending: F25 regenerate
+validate	factory/validate all	2026-12-01T09:24:39.8040884Z       SKIPPED [1] tests/acceptance/test_f27_classification.py:42: pending: F27 classification
+validate	factory/validate all	2026-12-01T09:24:39.8042046Z       SKIPPED [1] tests/acceptance/test_f27_classification.py:60: pending: F27 classification
+validate	factory/validate all	2026-12-01T09:24:39.8043910Z       SKIPPED [1] tests/acceptance/test_f27_classification.py:78: pending: F27 classification
+validate	factory/validate all	2026-12-01T09:24:39.8045163Z       SKIPPED [1] tests/acceptance/test_f27_classification.py:95: pending: F27 classification
+validate	factory/validate all	2026-12-01T09:24:39.8046417Z       SKIPPED [1] tests/acceptance/test_f27_classification.py:115: pending: F27 classification
+validate	factory/validate all	2026-12-01T09:24:39.8047498Z       SKIPPED [1] tests/acceptance/test_f27_classification.py:133: pending: F27 classification
+validate	factory/validate all	2026-12-01T09:24:39.8050023Z       SKIPPED [1] tests/acceptance/test_f27_classification.py:150: pending: F27 classification
+validate	factory/validate all	2026-12-01T09:24:39.8051118Z       SKIPPED [1] tests/acceptance/test_f27_classification.py:167: pending: F27 classification
+validate	factory/validate all	2026-12-01T09:24:39.8052193Z       SKIPPED [1] tests/acceptance/test_f27_classification.py:186: pending: F27 classification
+validate	factory/validate all	2026-12-01T09:24:39.8053052Z       SKIPPED [1] tests/acceptance/test_f27_classification.py:220: pending: F27 classification
+validate	factory/validate all	2026-12-01T09:24:39.8053615Z       = 1 failed, 1341 passed, 55 skipped, 3 deselected, 3 warnings in 186.06s (0:03:06) =
+validate	factory/validate all	2026-12-01T09:24:39.8054035Z RESULT: FAIL (2/3 passed)
+validate	factory/validate all	2026-12-01T09:24:39.8064969Z ##[error]Process completed with exit code 1.

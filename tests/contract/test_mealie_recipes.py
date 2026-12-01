@@ -51,6 +51,30 @@ def test_get_recipe_maps_ingredients_and_servings(
     assert detail.date_updated is not None
 
 
+def test_tags_and_categories_read_back_merged_and_lower_cased(
+    mealie_url: str, mealie_token: str, mealie_http: httpx.Client
+) -> None:
+    name = f"{uuid.uuid4().hex[:8]} tagged"
+    slug = _create(mealie_http, name, ["salt"], 2)
+    recipe = mealie_http.get(f"/api/recipes/{slug}")
+    recipe.raise_for_status()
+    body = recipe.json()
+    tag = f"Breakfast{uuid.uuid4().hex[:6]}"
+    category = f"Not A Meal{uuid.uuid4().hex[:6]}"
+    for field, label in (("tags", tag), ("recipeCategory", category)):
+        kind = "tags" if field == "tags" else "categories"
+        made = mealie_http.post(f"/api/organizers/{kind}", json={"name": label})
+        made.raise_for_status()
+        body[field] = [made.json()]
+    mealie_http.put(f"/api/recipes/{slug}", json=body).raise_for_status()
+    expected = frozenset({tag.lower(), category.lower()})
+    with MealieClient(mealie_url, mealie_token) as client:
+        assert client.get_recipe(slug).tags == expected
+        seen = [item for n in range(1, 4) for item in client.list_recipes(n).items]
+    listed = next((item for item in seen if item.slug == slug), None)
+    assert listed is None or listed.tags == expected
+
+
 def test_get_recipe_unknown_slug_is_404(mealie_url: str, mealie_token: str) -> None:
     with MealieClient(mealie_url, mealie_token) as client, pytest.raises(MealieApiError) as info:
         client.get_recipe(f"no-such-recipe-{uuid.uuid4().hex}")
