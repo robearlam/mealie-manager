@@ -183,6 +183,26 @@ def _box(locator: Locator) -> dict[str, float]:
     return {"x": box["x"], "y": box["y"], "width": box["width"], "height": box["height"]}
 
 
+@pytest.mark.parametrize("width", [360, 320])
+def test_header_fits_narrow_phones(
+    page: Page, live_server: LiveServer, fake_mealie: FakeMealie, width: int
+) -> None:
+    page.set_viewport_size({"width": width, "height": 800})
+    _connect_and_open_form(page, live_server, fake_mealie)
+    expect(page.locator(tid("plan-form"))).to_be_visible()
+    assert_no_overflow(page)
+    page.screenshot(path=f"test-results/header-{width}.png")
+
+    brand = page.get_by_text("Mealie Manager", exact=True)
+    assert _box(brand)["height"] < 36
+    assert brand.evaluate("el => el.scrollWidth <= el.clientWidth"), "the brand is cut off"
+    for name in ("nav-plan", "nav-settings", "nav-logout"):
+        item = _box(page.locator(tid(name)))
+        assert item["height"] == 44, f"{name} wraps"
+        # 16 px is the phone page padding; the header must not spill into it.
+        assert item["x"] + item["width"] <= width - 16, f"{name} overflows the header"
+
+
 @pytest.mark.parametrize("width", WIDTHS)
 def test_new_plan_screen_matches_the_layout(
     page: Page, live_server: LiveServer, fake_mealie: FakeMealie, width: int
