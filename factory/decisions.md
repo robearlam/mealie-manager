@@ -669,3 +669,13 @@
 - T044 (RUN-2026-12-02-T044-PLAN): A web-search smoke request "completes" when it raises no `LlmError`; an empty URL list still passes — a live search may find nothing, and the T020 position stands.
 - T044 (RUN-2026-12-02-T044-PLAN): "44 px targets" covers selects and the key input as well as buttons and button links — the model dropdown is the new control.
 - T044 (RUN-2026-12-02-T044-PLAN): The settings mockup binds only for section layout, card, field and button styling — its provider rows are superseded by ADR-013 and ADR-014.
+
+## T049 Plan (RUN-2026-12-02-T049-PLAN)
+
+- T049 (RUN-2026-12-02-T049-PLAN): Check key moves into `provider_status.html` instead of being repositioned by CSS — document order, tab order and AT-038 then agree with the screen.
+- T049 (RUN-2026-12-02-T049-PLAN): The button gets `id="provider-check-key"` — htmx restores keyboard focus by id after the swap replaces it.
+- T049 (RUN-2026-12-02-T049-PLAN): Both provider button rows stay side by side on phones, overriding the stacked `.actions` rule — PRD C5 says one row, and two short buttons fit at 375px.
+- T049 (RUN-2026-12-02-T049-PLAN): On phones the two buttons share the row width equally — keeps large touch targets.
+- T049 (RUN-2026-12-02-T049-PLAN): The Change model form's desktop arrangement is unchanged — it already keeps dropdown, then Save and Cancel in one row.
+- T049 (RUN-2026-12-02-T049-PLAN): The Add form gets a `--space-4` gap between its blocks — matches the mockup and separates the row from the dropdown.
+- T049 (RUN-2026-12-02-T049-PLAN): A focused browser test is added here, not left to T052 — the typed-key and Enter criteria need JavaScript running to be proved.

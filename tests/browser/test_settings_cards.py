@@ -1,5 +1,6 @@
 """Settings cards in a real browser: Mealie and AI provider flows, widths, and request origins."""
 
+from collections.abc import Callable
 from urllib.parse import urlparse
 
 import pytest
@@ -232,6 +233,68 @@ def test_model_picker_flow(
     _expect_card_model(page, "gpt-9", width)
 
     _assert_same_origin(urls, live_server)
+
+
+def _assert_one_row(page: Page, first: str, second: str, width: int) -> None:
+    """``first`` is left of ``second`` at the same height; on a phone the dropdown is above."""
+    left = page.locator(tid(first)).bounding_box()
+    right = page.locator(tid(second)).bounding_box()
+    assert left is not None
+    assert right is not None
+    assert left["y"] == right["y"], f"{first} and {second} at {width} are not on one row"
+    assert left["x"] < right["x"]
+    select = page.locator(tid("provider-model-select"))
+    # The card on a wide screen puts the dropdown beside its buttons, not above them.
+    if select.count() and (width <= 375 or first == "provider-check"):
+        box = select.bounding_box()
+        assert box is not None
+        assert box["y"] + box["height"] <= left["y"]
+
+
+def _press_and_await_check(page: Page, press: Callable[[], None]) -> None:
+    """Run ``press`` and wait until htmx has swapped in and wired up the Check key reply."""
+    page.locator(tid("provider-check")).evaluate("e => e.setAttribute('data-stale', '1')")
+    with page.expect_response(lambda r: r.url.endswith("/settings/providers/openai/test")):
+        press()
+    # htmx binds the new button when the swap settles, slightly after it appears.
+    page.wait_for_function(
+        "document.querySelector('#provider-check-key:not([data-stale])')"
+        "?.['htmx-internal-data']?.listenerInfos?.length > 0"
+    )
+    expect(page.locator(tid("provider-picker"))).to_be_visible()
+
+
+@pytest.mark.parametrize("width", [1280, 375])
+def test_check_key_and_save_row(
+    page: Page, live_server: LiveServer, fake_finder: FakeUrlFinder, width: int
+) -> None:
+    page.set_viewport_size({"width": width, "height": 800})
+    setup_and_login(page, live_server)
+    page.goto(live_server.url + "/settings")
+    page.select_option("#provider-picker", "openai")
+    expect(page.locator(tid("provider-openai-form"))).to_be_visible()
+    _assert_one_row(page, "provider-check", "provider-save", width)
+    key = page.locator("#provider-openai-api-key")
+    check = page.locator(tid("provider-check"))
+    key.fill(PROVIDER_KEY)
+
+    _press_and_await_check(page, check.click)
+    expect(page.locator(tid("provider-model-select"))).to_be_visible()
+    expect(check).to_be_focused()
+    _assert_one_row(page, "provider-check", "provider-save", width)
+
+    _press_and_await_check(page, check.click)
+    assert fake_finder.key_checks == [PROVIDER_KEY] * 2
+    _press_and_await_check(page, lambda: key.press("Enter"))
+    assert fake_finder.key_checks == [PROVIDER_KEY] * 3
+    expect(page.locator(tid("provider-card"))).to_have_count(0)
+
+    page.locator(tid("provider-save")).click()
+    expect(page.locator(tid("provider-card"))).to_be_visible()
+    page.locator(tid("provider-change-model")).click()
+    expect(page.locator(tid("provider-model-select"))).to_be_visible()
+    _assert_one_row(page, "provider-model-save", "provider-model-cancel", width)
+    _check_fits(page, "provider-model-select", width)
 
 
 def _assert_same_origin(urls: list[str], live_server: LiveServer) -> None:

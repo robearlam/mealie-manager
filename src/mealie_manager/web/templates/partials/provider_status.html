@@ -3,7 +3,8 @@
   {% if entry.options %}
   {% include "partials/provider_model_field.html" %}
   {% endif %}
-  <div class="actions">
+  <div class="actions actions-row">
+    <button id="provider-check-key" type="submit" class="btn-secondary" formaction="/settings/providers/{{ entry.name }}/test" hx-post="/settings/providers/{{ entry.name }}/test" hx-target="#provider-test-result" hx-swap="outerHTML" data-testid="provider-check">Check key</button>
     <button type="submit" data-testid="provider-save"{% if not entry.save_enabled %} disabled{% endif %}>Save</button>
   </div>
 </div>

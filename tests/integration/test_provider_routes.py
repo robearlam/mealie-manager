@@ -377,8 +377,31 @@ def test_htmx_test_returns_only_the_result_wrapper(
     doc = page(response)
     assert doc.text("provider-anthropic-status") == PROVIDER_KEY_ACCEPTED
     assert selected_model(doc) == "m1"
+    assert doc.has("provider-check")
+    assert doc.has("provider-save")
     full = logged_in_client.post("/settings/providers/anthropic/test", data={"api_key": "k"})
     assert "<html" in full.text
+    check = page(full).one("provider-check")
+    for attribute in ("formaction", "hx-post"):
+        assert check.attrs[attribute] == "/settings/providers/anthropic/test"
+
+
+def test_htmx_rejected_key_wrapper_keeps_the_button_row(
+    logged_in_client: TestClient, fake_finder: FakeUrlFinder
+) -> None:
+    fake_finder.rejected_keys = {"sk-bad-1234"}
+    response = logged_in_client.post(
+        "/settings/providers/openai/test",
+        data={"api_key": "sk-bad-1234"},
+        headers={"HX-Request": "true"},
+    )
+    assert response.text.lstrip().startswith('<div id="provider-test-result">')
+    for forbidden in ("<input", "<form", "sk-bad-1234"):
+        assert forbidden not in response.text
+    doc = page(response)
+    assert doc.has("provider-check")
+    assert doc.one("provider-save").disabled
+    assert not doc.has("provider-model-select")
 
 
 def test_htmx_test_without_a_key_is_a_422_wrapper(logged_in_client: TestClient) -> None:
@@ -386,8 +409,14 @@ def test_htmx_test_without_a_key_is_a_422_wrapper(logged_in_client: TestClient) 
         "/settings/providers/openai/test", data={"api_key": ""}, headers={"HX-Request": "true"}
     )
     assert response.status_code == 422
+    assert response.text.lstrip().startswith('<div id="provider-test-result">')
     assert "<form" not in response.text
-    assert page(response).text("provider-openai-status") == ENTER_API_KEY
+    assert "<input" not in response.text
+    doc = page(response)
+    assert doc.text("provider-openai-status") == ENTER_API_KEY
+    assert doc.has("provider-check")
+    assert doc.one("provider-save").disabled
+    assert not doc.has("provider-model-select")
 
 
 def test_get_providers_preselects_the_requested_provider(logged_in_client: TestClient) -> None:

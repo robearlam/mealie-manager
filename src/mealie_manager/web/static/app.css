@@ -813,6 +813,17 @@ th {
   margin-bottom: var(--space-3);
 }
 
+/* A button row that stays side by side on phones. */
+.actions.actions-row {
+  flex-direction: row;
+  align-items: center;
+}
+
+/* The card's own gap already separates the row from the status line. */
+.summary-actions .actions-row {
+  margin-bottom: 0;
+}
+
 /* Plan form page */
 .plan-layout {
   display: flex;
@@ -1100,10 +1111,24 @@ button.pill:disabled {
   font-weight: 600;
 }
 
+/* Add AI provider: one gap between blocks, including those in the swapped result area. */
+.add-form,
+#provider-test-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
 .add-form h3 {
-  margin: 0 0 var(--space-3);
+  margin: 0;
   font-size: 15px;
   line-height: 22px;
+}
+
+/* No display here, so an empty status stays hidden. */
+#provider-test-result > *,
+.add-form .actions {
+  margin: 0;
 }
 
 @media (max-width: 639px) {
@@ -1163,6 +1188,11 @@ button.pill:disabled {
   .confirm-actions button {
     width: 100%;
     min-height: 44px;
+  }
+
+  /* The pair shares the width; the zero basis overrides the card's full-width buttons. */
+  .actions-row > * {
+    flex: 1 1 0;
   }
 
   textarea {
