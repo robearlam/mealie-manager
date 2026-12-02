@@ -679,3 +679,14 @@
 - T049 (RUN-2026-12-02-T049-PLAN): The Change model form's desktop arrangement is unchanged — it already keeps dropdown, then Save and Cancel in one row.
 - T049 (RUN-2026-12-02-T049-PLAN): The Add form gets a `--space-4` gap between its blocks — matches the mockup and separates the row from the dropdown.
 - T049 (RUN-2026-12-02-T049-PLAN): A focused browser test is added here, not left to T052 — the typed-key and Enter criteria need JavaScript running to be proved.
+
+## T048 Plan (RUN-2026-12-02-T048-PLAN)
+
+- T048 (RUN-2026-12-02-T048-PLAN): Remove `import pytest` from the AT-037 file along with the skip marker — it would be unused and fail lint; no assertion changes.
+- T048 (RUN-2026-12-02-T048-PLAN): Flip AT-037 to `enabled = true` in `acceptance.toml` in this task — earlier tasks did the same and the manifest tracks what is on.
+- T048 (RUN-2026-12-02-T048-PLAN): Keep `PlanView.exhaustive` — the task removes only the display, and the field mirrors the stored flag that stays.
+- T048 (RUN-2026-12-02-T048-PLAN): The mockup criterion covers only the absence of the notice and no leftover gap — other differences from the plan mockups are outside this task's scope.
+
+## T048 QA (RUN-2026-12-02-T048-QA)
+
+- T048 (RUN-2026-12-02-T048-QA): Keep `PlanView.exhaustive` although the correctness pass found it is now unread — keeping it was the plan's decision and it changes no behaviour (spec question, non-blocking).

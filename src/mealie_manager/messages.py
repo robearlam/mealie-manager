@@ -49,9 +49,6 @@ INVALID_DOMAIN = "Enter a domain such as bbcgoodfood.com"
 INVALID_SITE_RULE = "Choose Always allow or Always deny"
 SITE_SAVED = "Site list updated"
 
-# Planner cut-off (F04). The PRD names no wording.
-PLAN_APPROXIMATE = "Approximate plan: the search was cut short"
-
 # Plan editing (F10). The PRD names no wording; these follow its style.
 SWAP_NOT_ALLOWED = "That recipe can't be used in this slot"
 NO_SWAP_OPTIONS = "No other recipe is allowed here"

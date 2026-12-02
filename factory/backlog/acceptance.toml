@@ -331,7 +331,7 @@ task = "T048"
 path = "tests/acceptance/test_f36_no_approximate_notice.py"
 milestone = "M6"
 increment = 5
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-038"
