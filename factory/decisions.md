@@ -507,6 +507,19 @@
 - T030 (RUN-2026-12-01-T030-PLAN): The "extra option" tag is styled neutral (`--surface-sunk`) — saffron and beet are reserved by ADR-009.
 - T031 (RUN-2026-12-01-T031-PLAN): Check focus on `nav-logout` (button) and `nav-plan` (link) — they exist on every page with stable test ids.
 - T031 (RUN-2026-12-01-T031-PLAN): Check "cards stack" geometrically (same left edge, second below first) — tests must not assert CSS classes.
+
+## T040 Plan (RUN-2026-12-02-T040-PLAN)
+
+- T040 (RUN-2026-12-02-T040-PLAN): AT-029 is `test_f28_model_picker.py` and AT-030 is `test_f29_recommended_model.py` (per epics.md); `test_f30` is AT-031 and stays pending for T041.
+- T040 (RUN-2026-12-02-T040-PLAN): `provider-save` lives inside the swapped result wrapper (`#provider-test-result`) with the status and the model select — the Check key response must contain an enabled Save, and Save must be disabled server-side before a check.
+- T040 (RUN-2026-12-02-T040-PLAN): `provider-model` wraps the whole line "Model: <model>" / "Model: none chosen" — ADR-014 and AT-031 read it that way; tests that read the bare model text are updated.
+- T040 (RUN-2026-12-02-T040-PLAN): A new `ProviderService.active_name()` (linked and a model chosen) replaces `linked_name()` in classification, discovery and the plan page's AI flag — a model-less provider must make no calls and must not raise the classification-failed notice.
+- T040 (RUN-2026-12-02-T040-PLAN): A model not in the key's chat list gives 422 with `error-model` reading "Choose a model from the list" (the PRD names no wording); the add form re-renders with the provider still unlinked.
+- T040 (RUN-2026-12-02-T040-PLAN): `ModelChoices` and the selection rule live in `domain/modelchoice.py` (pure), and the service returns them — keeps the services free of family rules.
+- T040 (RUN-2026-12-02-T040-PLAN): Anthropic `created_at` converts with `int(created_at.timestamp())`; Gemini `created` is None and `generates_content` reads the SDK's `supported_actions` — the SDK exposes the REST `supportedGenerationMethods` under that name.
+- T040 (RUN-2026-12-02-T040-PLAN): The Choose model button renders as a link to `GET /settings/providers/<p>/model` (route is T041's); T040 adds no handler — the task puts its action out of scope.
+- T040 (RUN-2026-12-02-T040-PLAN): The settings mockup predates the picker, so the model area follows design.md components (`field`, `btn`, status chip) rather than a mockup frame — nothing in the mockup shows a dropdown.
+- T040 (RUN-2026-12-02-T040-PLAN): The `NONE_AVAILABLE`, `PROVIDER_VALID` and `MODEL_PICKED_LATER` messages are deleted and `PROVIDER_KEY_ACCEPTED`, `NO_CHAT_MODELS`, `MODEL_NOT_LISTED`, `MODEL_NOTICE` added — the old ones describe removed behaviour.
 - T031 (RUN-2026-12-01-T031-PLAN): Origin test also requires at least one `.woff2` request from the live server — otherwise it could pass with fonts never loading.
 - T031 (RUN-2026-12-01-T031-PLAN): Duplicate the short plan-creation flow in the new file rather than moving it to conftest — keeps the change small and existing tests untouched.
 - T030 (orchestrator, Build): `test_f17_extra_option_shows_no_change` used a web recipe sharing nothing with the plan, which ADR-007 step 6 (binding) drops before placement. Keep the ADR and `services/suggestion.py` unchanged; Build adds `chicken` to that test's suggestion ingredients (`["chicken", "beef", "carrot", "onion"]`, still more than the 2 it could replace, so placement stays `none`). This fixture edit is deliberate; QA should not treat it as weakening the test.
