@@ -17,7 +17,7 @@ from mealie_manager.clients.llm.base import (
     LlmUnavailableError,
 )
 from mealie_manager.domain.ingredients import IngredientLabel
-from mealie_manager.domain.models import Meal, RecipeToClassify
+from mealie_manager.domain.models import Meal, ModelInfo, RecipeToClassify
 
 KEY = "sk-ant-secret-key-1234"
 BODY_MARKER = "provider-body-secret"
@@ -103,19 +103,24 @@ def test_rejected_key_on_find(api: FakeAnthropicApi, status: int) -> None:
     assert len(api.requests) == 1
 
 
-def _model(model_id: str) -> dict[str, Any]:
+def _model(model_id: str, created_at: str = "2025-01-01T00:00:00Z") -> dict[str, Any]:
     return {
         "type": "model",
         "id": model_id,
         "display_name": model_id,
-        "created_at": "2025-01-01T00:00:00Z",
+        "created_at": created_at,
     }
 
 
-def test_list_models_returns_ids_from_one_request(api: FakeAnthropicApi) -> None:
-    body = {**MODELS_BODY, "data": [_model("m1"), _model("m2")]}
+def test_list_models_returns_ids_and_created_dates_from_one_request(
+    api: FakeAnthropicApi,
+) -> None:
+    body = {**MODELS_BODY, "data": [_model("m1"), _model("m2", "2025-01-02T00:00:00Z")]}
     api.respond("GET", "/v1/models", 200, body)
-    assert api.finder(None).list_models() == ["m1", "m2"]
+    assert api.finder(None).list_models() == [
+        ModelInfo("m1", 1735689600, True),
+        ModelInfo("m2", 1735776000, True),
+    ]
     assert [(r.method, r.url.path) for r in api.requests] == [("GET", "/v1/models")]
 
 

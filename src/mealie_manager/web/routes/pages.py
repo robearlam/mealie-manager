@@ -15,6 +15,7 @@ from mealie_manager.messages import (
     CLASSIFY_FAILED,
     DISCOVERY_NOTHING_NEW,
     MEALIE_NOT_CONNECTED,
+    MODEL_NOTICE,
     NO_RECIPE_SLOT,
     NO_SWAP_OPTIONS,
     PLAN_APPROXIMATE,
@@ -231,6 +232,7 @@ def _render_plan(
         if plan.classification_failed and provider_name
         else None
     )
+    missing_model_name = getattr(request.state, "ai_model_missing_name", None)
     return render(
         request,
         template or "pages/plan.html",
@@ -238,6 +240,9 @@ def _render_plan(
         plan=plan,
         ai_enabled=getattr(request.state, "ai_enabled", True),
         ai_disabled_text=AI_DISABLED_NOTICE,
+        model_notice_text=(
+            MODEL_NOTICE.format(name=missing_model_name) if missing_model_name else None
+        ),
         classify_text=classify_text,
         discovery_status=discovery_status,
         suggestion_status=suggestion_status,

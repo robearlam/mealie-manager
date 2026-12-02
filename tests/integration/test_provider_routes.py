@@ -8,19 +8,25 @@ from sqlalchemy import func, select
 
 from mealie_manager.clients.llm.base import LlmUnavailableError
 from mealie_manager.clients.llm.registry import PROVIDERS, create_finder
-from mealie_manager.config import PREFERRED_MODELS, Settings
+from mealie_manager.config import Settings
 from mealie_manager.db.models import LlmProvider
 from mealie_manager.main import Overrides, create_app
 from mealie_manager.messages import (
     ENTER_API_KEY,
-    MODEL_PICKED_LATER,
+    MODEL_NOT_LISTED,
+    PROVIDER_KEY_ACCEPTED,
     PROVIDER_REMOVED,
     PROVIDER_SAVED,
-    PROVIDER_VALID,
     STORED_KEY_UNREADABLE,
 )
 from mealie_manager.security import encrypt
-from tests.acceptance.helpers import link_provider, page
+from tests.acceptance.helpers import (
+    link_provider,
+    link_with_model,
+    model_info,
+    page,
+    selected_model,
+)
 from tests.conftest import TEST_SECRET_KEY
 from tests.fakes.fake_llm import FakeUrlFinder
 
@@ -95,7 +101,7 @@ def test_settings_page_offers_one_picker_without_model_or_active_fields(
     assert "Make active" not in logged_in_client.get("/settings").text
 
 
-def test_valid_key_shows_valid_and_the_model_and_writes_nothing(
+def test_good_key_lists_the_models_and_writes_nothing(
     logged_in_client: TestClient, app: FastAPI, fake_finder: FakeUrlFinder
 ) -> None:
     response = logged_in_client.post(
@@ -103,8 +109,9 @@ def test_valid_key_shows_valid_and_the_model_and_writes_nothing(
     )
     assert response.status_code == 200
     doc = page(response)
-    assert doc.text("provider-anthropic-status") == PROVIDER_VALID
-    assert doc.text("provider-model") == "m1"
+    assert doc.text("provider-anthropic-status") == PROVIDER_KEY_ACCEPTED
+    assert selected_model(doc) == "m1"
+    assert not doc.one("provider-save").disabled
     assert fake_finder.key_checks == ["sk-good-1234"]
     assert _row_count(app) == 0
 
@@ -126,7 +133,9 @@ def test_rejected_key_is_a_200_result(
     assert page(response).text("provider-openai-status") == "OpenAI rejected the API key"
 
 
-def test_unavailable_provider_is_a_200_result(app: FastAPI, authed_client: TestClient) -> None:
+def test_unavailable_provider_is_a_200_result_without_a_dropdown(
+    app: FastAPI, authed_client: TestClient
+) -> None:
     class Down:
         def list_models(self) -> list[str]:
             raise LlmUnavailableError("Gemini", 503)
@@ -134,7 +143,10 @@ def test_unavailable_provider_is_a_200_result(app: FastAPI, authed_client: TestC
     app.state.finder_factory = lambda *_: Down()
     response = authed_client.post("/settings/providers/gemini/test", data={"api_key": "k"})
     assert response.status_code == 200
-    assert page(response).text("provider-gemini-status") == "Gemini returned an error (503)"
+    doc = page(response)
+    assert doc.text("provider-gemini-status") == "Gemini returned an error (503)"
+    assert not doc.has("provider-model-select")
+    assert doc.one("provider-save").disabled
 
 
 def test_test_with_blank_key_uses_the_stored_key(
@@ -170,37 +182,65 @@ def test_test_with_unreadable_stored_key(
 
 
 def test_save_stores_key_and_the_chosen_model(logged_in_client: TestClient, app: FastAPI) -> None:
-    response = logged_in_client.post("/settings/providers/openai", data={"api_key": SECRET})
+    response = link_with_model(logged_in_client, "openai", "o2", SECRET)
     assert response.status_code == 200
     doc = page(response)
     assert doc.text("provider-openai-status") == PROVIDER_SAVED
-    assert doc.text("provider-model") == "o1"
-    assert _rows(app) == {"openai": "o1"}
-    assert page(logged_in_client.get("/settings")).text("provider-model") == "o1"
+    assert doc.text("provider-model") == "Model: o2"
+    assert doc.has("provider-change-model")
+    assert _rows(app) == {"openai": "o2"}
+    assert page(logged_in_client.get("/settings")).text("provider-model") == "Model: o2"
 
 
-def test_a_stray_model_field_is_ignored(logged_in_client: TestClient, app: FastAPI) -> None:
-    logged_in_client.post("/settings/providers/openai", data={"api_key": SECRET, "model": "gpt-x"})
-    assert _rows(app) == {"openai": "o1"}
-
-
-def test_save_with_no_preferred_model_available_stores_nothing(
+def test_save_with_no_model_stores_the_provider_with_no_model(
     logged_in_client: TestClient, app: FastAPI, fake_finder: FakeUrlFinder
 ) -> None:
-    fake_finder.available_models = ["other"]
-    response = logged_in_client.post("/settings/providers/anthropic", data={"api_key": SECRET})
-    assert response.status_code == 200
-    expected = "None of the models Mealie Manager uses are available to this Anthropic key"
-    assert page(response).text("provider-anthropic-status") == expected
+    link_with_model(logged_in_client, "openai", None, SECRET)
+    assert fake_finder.key_checks == [SECRET]
+    assert _rows(app) == {"openai": None}
+
+
+def test_a_blank_model_field_is_no_model(logged_in_client: TestClient, app: FastAPI) -> None:
+    link_with_model(logged_in_client, "openai", "", SECRET)
+    assert _rows(app) == {"openai": None}
+
+
+def test_save_with_an_unlisted_model_is_422_and_stores_nothing(
+    logged_in_client: TestClient, app: FastAPI
+) -> None:
+    response = link_with_model(logged_in_client, "openai", "gpt-x", SECRET)
+    assert response.status_code == 422
+    doc = page(response)
+    assert doc.text("error-model") == MODEL_NOT_LISTED
+    assert selected_model(doc) == "o1"
     assert _row_count(app) == 0
 
 
-def test_blank_key_keeps_stored_key_and_picks_again(
+def test_save_with_a_rejected_key_stores_nothing(
     logged_in_client: TestClient, app: FastAPI, fake_finder: FakeUrlFinder
 ) -> None:
-    logged_in_client.post("/settings/providers/openai", data={"api_key": SECRET})
-    fake_finder.available_models = ["o2"]
-    response = logged_in_client.post("/settings/providers/openai", data={"api_key": ""})
+    fake_finder.rejected_keys = {SECRET}
+    response = link_with_model(logged_in_client, "openai", "o1", SECRET)
+    assert response.status_code == 200
+    assert page(response).text("provider-openai-status") == "OpenAI rejected the API key"
+    assert _row_count(app) == 0
+
+
+def test_save_with_no_chat_models_stores_nothing(
+    logged_in_client: TestClient, app: FastAPI, fake_finder: FakeUrlFinder
+) -> None:
+    fake_finder.models = [model_info("text-embedding-3-large", created=1)]
+    response = link_with_model(logged_in_client, "openai", None, SECRET)
+    expected = "This OpenAI key can't use any chat models"
+    assert page(response).text("provider-openai-status") == expected
+    assert _row_count(app) == 0
+
+
+def test_blank_key_keeps_stored_key_and_takes_the_new_model(
+    logged_in_client: TestClient, app: FastAPI
+) -> None:
+    link_with_model(logged_in_client, "openai", "o1", SECRET)
+    response = link_with_model(logged_in_client, "openai", "o2", "")
     assert response.status_code == 200
     assert _rows(app) == {"openai": "o2"}
     assert page(logged_in_client.get("/settings")).text("provider-key-mask") == "••••1234"
@@ -232,13 +272,14 @@ def test_only_the_linked_provider_card_is_shown(logged_in_client: TestClient) ->
     assert not doc.has("provider-openai-status")
 
 
-def test_row_without_a_model_shows_a_plain_hint(logged_in_client: TestClient, app: FastAPI) -> None:
+def test_row_without_a_model_says_none_chosen(logged_in_client: TestClient, app: FastAPI) -> None:
     with app.state.session_factory() as db:
         db.add(LlmProvider(provider="openai", api_key_enc=encrypt(TEST_SECRET_KEY, "sk-live-1234")))
         db.commit()
-    response = logged_in_client.get("/settings")
-    assert not page(response).has("provider-model")
-    assert MODEL_PICKED_LATER in response.text
+    doc = page(logged_in_client.get("/settings"))
+    assert doc.text("provider-model") == "Model: none chosen"
+    assert doc.has("provider-choose-model")
+    assert not doc.has("provider-change-model")
 
 
 def test_saved_key_is_masked_everywhere(
@@ -334,8 +375,8 @@ def test_htmx_test_returns_only_the_result_wrapper(
     for forbidden in ("<input", "<form", "<html", "sk-good-1234"):
         assert forbidden not in response.text
     doc = page(response)
-    assert doc.text("provider-anthropic-status") == PROVIDER_VALID
-    assert doc.text("provider-model") == "m1"
+    assert doc.text("provider-anthropic-status") == PROVIDER_KEY_ACCEPTED
+    assert selected_model(doc) == "m1"
     full = logged_in_client.post("/settings/providers/anthropic/test", data={"api_key": "k"})
     assert "<html" in full.text
 
@@ -400,11 +441,10 @@ def test_guest_is_redirected_from_provider_get_routes(client: TestClient) -> Non
         assert response.headers["location"] in ("/login", "/setup")
 
 
-def test_app_uses_create_finder_and_preferred_models_without_an_override(tmp_path: Path) -> None:
+def test_app_uses_create_finder_without_an_override(tmp_path: Path) -> None:
     settings = Settings(secret_key=TEST_SECRET_KEY, data_dir=tmp_path / "data")
     app = create_app(settings)
     assert app.state.finder_factory is create_finder
-    assert app.state.preferred_models is PREFERRED_MODELS
 
 
 def test_app_uses_the_overridden_finder_factory(
@@ -417,4 +457,3 @@ def test_app_uses_the_overridden_finder_factory(
 
 def test_overrides_default_has_no_factory() -> None:
     assert Overrides().finder_factory is None
-    assert Overrides().preferred_models is None

@@ -22,7 +22,7 @@ from mealie_manager.services.classification import (
 )
 from mealie_manager.services.library import LibraryService
 from mealie_manager.services.providers import ProviderService
-from tests.fakes.fake_llm import FakeClassifier, FakeUrlFinder
+from tests.fakes.fake_llm import FakeClassifier
 from tests.fakes.fake_mealie import FakeMealie
 
 KEY = "sk-test-1234"
@@ -36,7 +36,6 @@ class Harness:
             session,
             self.secret,
             app.state.finder_factory,
-            app.state.preferred_models,
             app.state.classifier_factory,
         )
         client = MealieClient(fake_mealie.base_url, fake_mealie.api_key, fake_mealie.transport)
@@ -44,7 +43,7 @@ class Harness:
         self.service = ClassificationService(session, self.providers, clock)
 
     def link(self) -> None:
-        assert self.providers.save("anthropic", KEY).ok
+        assert self.providers.link("anthropic", KEY, "m1").ok
 
     def run(self) -> ClassificationResult:
         self.library.refresh()
@@ -224,15 +223,17 @@ def test_a_later_batch_failure_keeps_the_earlier_batches(
     assert len(ClassificationRepository(harness.session).recipe_rows()) == RECIPE_BATCH_SIZE
 
 
-def test_a_failed_first_use_pick_fails_without_raising(
-    harness: Harness, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+def test_a_provider_with_no_model_makes_no_calls_and_reads_no_cache(
+    harness: Harness, fake_mealie: FakeMealie, fake_classifier: FakeClassifier
 ) -> None:
     fake_mealie.add_recipe("Soup", ["leek"])
     LlmProviderRepository(harness.session).upsert("anthropic", encrypt(harness.secret, KEY), None)
     harness.session.commit()
-    fake_finder.available_models = ["something-else"]
     result = harness.run()
-    assert result.failed is True
+    assert result == ClassificationResult()
+    assert harness.service.labels() == ClassificationResult()
+    assert harness.service.classify_suggestion("Soup", ["leek"]).meals is None
+    assert fake_classifier.requests == []
 
 
 def test_an_unreadable_stored_key_fails_without_raising(

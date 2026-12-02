@@ -11,8 +11,10 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import ValidationError
 
+from mealie_manager.clients.llm.base import LlmError
 from mealie_manager.clients.llm.registry import PROVIDERS, UnknownProviderError, provider_spec
 from mealie_manager.domain.ingredients import parse_staples
+from mealie_manager.domain.modelchoice import ModelChoices
 from mealie_manager.domain.models import SiteRuleKind
 from mealie_manager.messages import (
     CONNECTION_SAVED,
@@ -23,9 +25,10 @@ from mealie_manager.messages import (
     INVALID_DOMAIN,
     INVALID_SITE_RULE,
     MEALIE_REMOVED,
-    MODEL_PICKED_LATER,
+    MODEL_NOT_LISTED,
     NO_CONNECTION_SAVED,
     PLANNING_SAVED,
+    PROVIDER_KEY_ACCEPTED,
     PROVIDER_KEY_SAVED,
     PROVIDER_REMOVED,
     REMOVE_MEALIE_PROMPT,
@@ -33,7 +36,12 @@ from mealie_manager.messages import (
     SITE_SAVED,
     STORED_KEY_UNREADABLE,
 )
-from mealie_manager.services.providers import ProviderResult, ProviderService, ProviderView
+from mealie_manager.services.providers import (
+    ApiKeyMissingError,
+    ProviderResult,
+    ProviderService,
+    ProviderView,
+)
 from mealie_manager.services.settings import (
     ConnectionResult,
     MealieSettingsService,
@@ -75,11 +83,11 @@ def _provider_entry(
     *,
     acted: str | None,
     status: str | None,
-    model: str | None,
+    choices: ModelChoices | None,
     errors: dict[str, str] | None,
     status_state: str = "",
 ) -> dict[str, Any]:
-    """One provider for the template; status, model and errors apply to the acted-on one."""
+    """One provider for the template; status, choices and errors apply to the acted-on one."""
     if view.key_unreadable:
         initial = STORED_KEY_UNREADABLE
     else:
@@ -89,9 +97,23 @@ def _provider_entry(
     entry["status"] = status if mine and status is not None else initial
     entry["status_state"] = status_state if mine and status is not None else ""
     entry["errors"] = (errors or {}) if mine else {}
-    entry["model"] = model if mine and model is not None else view.chosen_model
-    entry["model_hint"] = MODEL_PICKED_LATER
+    entry["model"] = view.chosen_model
+    shown = choices if mine else None
+    entry["options"] = [] if shown is None else _model_options(shown)
+    entry["save_enabled"] = shown is not None
     return entry
+
+
+def _model_options(choices: ModelChoices) -> list[dict[str, Any]]:
+    """The Model dropdown: bare id as value, "(recommended)" on the family pick (ADR-014)."""
+    return [
+        {
+            "id": model.id,
+            "label": f"{model.id} (recommended)" if model.id == choices.recommended else model.id,
+            "selected": model.id == choices.selected,
+        }
+        for model in choices.models
+    ]
 
 
 def _providers_context(
@@ -100,7 +122,7 @@ def _providers_context(
     acted: str | None,
     status: str,
     provider_status: str | None,
-    model: str | None,
+    choices: ModelChoices | None,
     errors: dict[str, str] | None,
     general_errors: dict[str, str] | None,
     status_state: str = "",
@@ -123,7 +145,7 @@ def _providers_context(
         shown,
         acted=acted,
         status=provider_status,
-        model=model,
+        choices=choices,
         errors=errors,
         status_state=status_state,
     )
@@ -160,7 +182,7 @@ def _settings_context(
     providers_errors: dict[str, str] | None = None,
     provider_acted: str | None = None,
     provider_status: str | None = None,
-    provider_model: str | None = None,
+    provider_choices: ModelChoices | None = None,
     provider_errors: dict[str, str] | None = None,
     status_state: str = "",
     confirm_mealie_remove: bool = False,
@@ -202,7 +224,7 @@ def _settings_context(
             acted=provider_acted,
             status=providers_status,
             provider_status=provider_status,
-            model=provider_model,
+            choices=provider_choices,
             errors=provider_errors,
             general_errors=providers_errors,
             status_state=status_state,
@@ -510,9 +532,10 @@ def _provider_response(
     result: ProviderResult,
     wrapper_only: bool = False,
 ) -> HTMLResponse:
-    """Render the providers section after a save or test of one provider.
+    """Render the providers section after a save or check of one provider.
 
-    ``wrapper_only`` answers an HTMX Test with just the result wrapper, so typed values stay (C1).
+    ``wrapper_only`` answers an HTMX Check key with just the result wrapper, so typed values
+    stay and the key is never echoed (C1).
     """
     if wrapper_only:
         view = next(view for view in providers.views() if view.name == provider)
@@ -520,11 +543,10 @@ def _provider_response(
             view,
             acted=provider,
             status=result.message,
-            model=result.model,
+            choices=result.choices,
             errors=None,
             status_state="success" if result.ok else "error",
         )
-        entry["model"] = result.model
         status_code = 422 if result.key_missing else 200
         return render(request, PROVIDER_STATUS_PARTIAL, status_code=status_code, entry=entry)
     if result.refused:
@@ -546,6 +568,19 @@ def _provider_response(
             provider_errors={"api_key": result.message},
         )
         return _render_section(request, 422, PROVIDERS_PARTIAL, **context)
+    if result.model_invalid:
+        context = _settings_context(
+            service,
+            planning,
+            sites,
+            providers=providers,
+            provider_acted=provider,
+            provider_status=PROVIDER_KEY_ACCEPTED,
+            status_state="success",
+            provider_choices=result.choices,
+            provider_errors={"model": MODEL_NOT_LISTED},
+        )
+        return _render_section(request, 422, PROVIDERS_PARTIAL, **context)
     context = _settings_context(
         service,
         planning,
@@ -554,9 +589,22 @@ def _provider_response(
         provider_acted=provider,
         provider_status=result.message,
         status_state="success" if result.ok else "error",
-        provider_model=result.model,
+        provider_choices=None if result.saved else result.choices,
     )
     return _render_section(request, 200, PROVIDERS_PARTIAL, **context)
+
+
+def _check(providers: ProviderService, provider: str, api_key: str) -> ProviderResult:
+    """Run Check key and turn the outcome into a result; an unknown provider raises."""
+    try:
+        found = providers.check_key(provider, api_key)
+    except UnknownProviderError:
+        raise
+    except ApiKeyMissingError as exc:
+        return ProviderResult(False, exc.user_message, key_missing=True)
+    except LlmError as exc:
+        return ProviderResult(False, exc.user_message)
+    return ProviderResult(True, PROVIDER_KEY_ACCEPTED, choices=found)
 
 
 @router.post("/settings/providers/{provider}/test")
@@ -569,9 +617,9 @@ def check_provider_key(
     providers: ProviderServiceDep,
     api_key: Annotated[str, Form()] = "",
 ) -> HTMLResponse:
-    """Check a typed or stored key and show the model that would be used; writes nothing (F02)."""
+    """Check a typed or stored key and list its chat models; writes nothing (F02, ADR-014)."""
     try:
-        result = providers.test(provider, api_key)
+        result = _check(providers, provider, api_key)
     except UnknownProviderError:
         raise HTTPException(status_code=404) from None
     return _provider_response(
@@ -657,10 +705,11 @@ def save_provider(
     sites: SiteRulesDep,
     providers: ProviderServiceDep,
     api_key: Annotated[str, Form()] = "",
+    model: Annotated[str, Form()] = "",
 ) -> HTMLResponse:
-    """Check the key, let the app pick the model, and link the provider (F02, F20)."""
+    """Check the key, then link the provider with the chosen model, if any (F02, F20)."""
     try:
-        result = providers.save(provider, api_key)
+        result = providers.link(provider, api_key, model)
     except UnknownProviderError:
         raise HTTPException(status_code=404) from None
     return _provider_response(

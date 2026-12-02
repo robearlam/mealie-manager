@@ -13,15 +13,6 @@ def _library_and_page(fake_mealie: Any, fake_finder: Any) -> None:
     fake_finder.urls = [url]
 
 
-def test_f02_valid_key_shows_valid(logged_in_client, fake_finder):
-    """PRD F02: adding an Anthropic API key and pressing "Test" → "Valid"."""
-    response = logged_in_client.post(
-        "/settings/providers/anthropic/test", data={"api_key": "sk-good-1234"}
-    )
-
-    assert page(response).text("provider-anthropic-status") == "Valid"
-
-
 def test_f02_invalid_key_is_rejected(logged_in_client, fake_finder):
     """PRD F02: an invalid key → "Anthropic rejected the API key"."""
     fake_finder.rejected_keys = {"sk-bad-0000"}

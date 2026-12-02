@@ -8,7 +8,7 @@ from collections.abc import Iterable, Sequence
 from typing import Protocol
 
 from mealie_manager.domain.ingredients import IngredientLabel
-from mealie_manager.domain.models import MEAL_ORDER, Meal, RecipeToClassify
+from mealie_manager.domain.models import MEAL_ORDER, Meal, ModelInfo, RecipeToClassify
 
 MAX_CANONICAL_NAME = 80
 
@@ -50,12 +50,6 @@ class LlmModelNotFoundError(LlmError):
         super().__init__(f"{provider_name} doesn't offer the model Mealie Manager uses ({model})")
 
 
-def pick_model(preferred: Sequence[str], available: Iterable[str]) -> str | None:
-    """The first preferred model name that is available, or None when none is (F21)."""
-    offered = set(available)
-    return next((name for name in preferred if name in offered), None)
-
-
 def require_model(provider_name: str, model: str | None) -> str:
     """The model to search with; an adapter built without one cannot search."""
     if model is None:
@@ -70,8 +64,8 @@ class RecipeUrlFinder(Protocol):
         """Raise ``LlmAuthError`` or ``LlmUnavailableError`` unless the key works (F02)."""
         ...
 
-    def list_models(self) -> list[str]:
-        """Names of the models the key can use (bare, no ``models/`` prefix) (F21)."""
+    def list_models(self) -> list[ModelInfo]:
+        """The models the key can list (ids bare, no ``models/`` prefix) (ADR-014)."""
         ...
 
     def find_recipe_urls(

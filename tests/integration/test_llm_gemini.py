@@ -16,7 +16,7 @@ from mealie_manager.clients.llm.base import (
 )
 from mealie_manager.clients.llm.gemini import GeminiUrlFinder
 from mealie_manager.domain.ingredients import IngredientLabel
-from mealie_manager.domain.models import Meal, RecipeToClassify
+from mealie_manager.domain.models import Meal, ModelInfo, RecipeToClassify
 
 KEY = "AIza-secret-key-1234"
 BODY_MARKER = "provider-body-secret"
@@ -143,10 +143,23 @@ def test_other_400_is_unavailable(api: FakeGeminiApi) -> None:
     assert str(info.value) == "Gemini returned an error (400)"
 
 
-def test_list_models_strips_the_prefix_from_one_request(api: FakeGeminiApi) -> None:
-    body = {"models": [{"name": "models/g1"}, {"name": "models/g2"}], "nextPageToken": "more"}
+def test_list_models_strips_the_prefix_and_reads_generate_content_from_one_request(
+    api: FakeGeminiApi,
+) -> None:
+    body = {
+        "models": [
+            {"name": "models/g1", "supportedGenerationMethods": ["generateContent", "countTokens"]},
+            {"name": "models/g2", "supportedGenerationMethods": ["embedContent"]},
+            {"name": "models/g3"},
+        ],
+        "nextPageToken": "more",
+    }
     api.respond("GET", MODELS_PATH, 200, body)
-    assert api.finder(None).list_models() == ["g1", "g2"]
+    assert api.finder(None).list_models() == [
+        ModelInfo("g1", None, True),
+        ModelInfo("g2", None, False),
+        ModelInfo("g3", None, False),
+    ]
     assert [(r.method, r.url.path) for r in api.requests] == [("GET", MODELS_PATH)]
 
 

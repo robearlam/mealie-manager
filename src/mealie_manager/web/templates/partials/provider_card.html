@@ -2,13 +2,14 @@
   <div class="summary-main">
     <p class="summary-title" data-testid="provider-name">{{ entry.display_name }}</p>
     <p class="hint">Key <span data-testid="provider-key-mask">{{ entry.masked_key }}</span></p>
-    {% if entry.model %}
-    <p class="hint">Model: <span data-testid="provider-model">{{ entry.model }}</span></p>
-    {% else %}
-    <p class="hint">{{ entry.model_hint }}</p>
-    {% endif %}
+    <p class="hint" data-testid="provider-model">Model: {% if entry.model %}{{ entry.model }}{% else %}none chosen{% endif %}</p>
   </div>
   <div class="summary-actions">
+    {% if entry.model %}
+    <a class="btn btn-quiet" href="/settings/providers/{{ entry.name }}/model" data-testid="provider-change-model">Change model</a>
+    {% else %}
+    <a class="btn btn-quiet" href="/settings/providers/{{ entry.name }}/model" data-testid="provider-choose-model">Choose model</a>
+    {% endif %}
     <a class="btn btn-quiet" href="/settings/providers/{{ entry.name }}/remove" hx-get="/settings/providers/{{ entry.name }}/remove" hx-target="#ai-providers" hx-swap="outerHTML" data-testid="provider-remove">Remove</a>
   </div>
   <p role="status" data-testid="provider-{{ entry.name }}-status"{% if entry.status_state %} data-status="{{ entry.status_state }}"{% endif %}>{{ entry.status }}</p>

@@ -52,7 +52,7 @@ def test_notice_is_absent_with_a_provider(
     assert len(suggestions(doc)) == 1
 
 
-def test_failed_first_use_pick_still_gives_a_plan_with_the_error_status(
+def test_a_provider_with_no_model_gives_a_plan_with_the_model_notice(
     logged_in_client: TestClient,
     app: FastAPI,
     fake_mealie: FakeMealie,
@@ -62,14 +62,16 @@ def test_failed_first_use_pick_still_gives_a_plan_with_the_error_status(
     with app.state.session_factory() as db:
         db.add(LlmProvider(provider="anthropic", api_key_enc=encrypt(TEST_SECRET_KEY, "sk-live")))
         db.commit()
-    fake_finder.available_models = ["x"]
 
     response = post_plan(logged_in_client, days=2)
 
     doc = page(response)
     assert response.status_code == 200
-    expected = "None of the models Mealie Manager uses are available to this Anthropic key"
-    assert doc.text("discovery-status") == expected
+    expected = "Choose a model for Anthropic in Settings to find recipes on the web"
+    assert doc.text("model-notice") == expected
+    assert not doc.has("ai-disabled-notice")
+    assert not doc.has("classify-notice")
+    assert not doc.has("discovery-status")
     assert suggestions(doc) == []
     assert fake_finder.calls == []
 

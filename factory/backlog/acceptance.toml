@@ -259,7 +259,7 @@ task = "T040"
 path = "tests/acceptance/test_f28_model_picker.py"
 milestone = "M5"
 increment = 4
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-030"
@@ -268,7 +268,7 @@ task = "T040"
 path = "tests/acceptance/test_f29_recommended_model.py"
 milestone = "M5"
 increment = 4
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-031"

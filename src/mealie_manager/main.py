@@ -1,6 +1,5 @@
 """Application factory."""
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -12,7 +11,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from mealie_manager.clients.llm.registry import create_classifier, create_finder
 from mealie_manager.clock import Clock, SystemClock
-from mealie_manager.config import PREFERRED_MODELS, Settings, load_settings
+from mealie_manager.config import Settings, load_settings
 from mealie_manager.db.session import make_engine, make_session_factory, run_migrations
 from mealie_manager.security import session_secret
 from mealie_manager.services.providers import ClassifierFactory, FinderFactory
@@ -48,7 +47,6 @@ class Overrides:
     mealie_transport: httpx.BaseTransport | None = None
     finder_factory: FinderFactory | None = None
     classifier_factory: ClassifierFactory | None = None
-    preferred_models: Mapping[str, tuple[str, ...]] | None = None
 
 
 def create_app(settings: Settings | None = None, overrides: Overrides | None = None) -> FastAPI:
@@ -74,9 +72,6 @@ def create_app(settings: Settings | None = None, overrides: Overrides | None = N
         overrides.classifier_factory
         if overrides.classifier_factory is not None
         else create_classifier
-    )
-    app.state.preferred_models = (
-        overrides.preferred_models if overrides.preferred_models is not None else PREFERRED_MODELS
     )
     app.state.save_guard = SaveGuard()
     app.state.templates = Environment(

@@ -29,11 +29,11 @@ def test_approve_one_suggestion_and_deny_another(
     expect(page.locator(tid("mealie-status"))).to_contain_text("Connected")
 
     page.fill("#provider-anthropic-api-key", "sk-test-1234")
-    page.locator(tid("provider-anthropic-form")).get_by_role(
-        "button", name="Save", exact=True
-    ).click()
+    page.locator(tid("provider-check")).click()
+    expect(page.locator(tid("provider-model-select"))).to_have_value("m1")
+    page.locator(tid("provider-save")).click()
     expect(page.locator(tid("provider-key-mask"))).to_be_visible()
-    expect(page.locator(tid("provider-model"))).to_contain_text("m1")
+    expect(page.locator(tid("provider-model"))).to_have_text("Model: m1")
 
     page.goto(live_server.url + "/")
     page.get_by_role("button", name="Make plan").click()

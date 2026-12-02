@@ -8,20 +8,18 @@ A provider's tests skip when its env var (``ANTHROPIC_API_KEY``, ``OPENAI_API_KE
 ``GEMINI_API_KEY``) is unset. Every test makes real, billed calls; ``factory/validate`` deselects
 them (``-m 'not smoke'``).
 
-``test_preferred_models_are_available`` expects every name in ``config.PREFERRED_MODELS[provider]``
-to appear in the provider's ``list_models()``. A wrong name is exactly the failure this check
-catches; the failure message names the missing entries, and the fix is to correct
-``config.PREFERRED_MODELS``. The other tests use the model the app would pick.
+``test_the_key_lists_chat_models`` checks that each key's ``list_models()`` holds a chat model. The
+other tests use the model the app would recommend, else the newest chat model (ADR-014). The full
+live check of the model lists is T044.
 """
 
 import os
 
 import pytest
 
-from mealie_manager.clients.llm.base import pick_model
 from mealie_manager.clients.llm.registry import create_classifier, create_finder
-from mealie_manager.config import PREFERRED_MODELS
 from mealie_manager.domain.ingredients import IngredientLabel
+from mealie_manager.domain.modelchoice import choices
 from mealie_manager.domain.models import Meal, RecipeToClassify
 
 pytestmark = pytest.mark.smoke
@@ -42,18 +40,15 @@ def _key(provider: str) -> str:
 
 
 def _chosen_model(provider: str, key: str) -> str:
-    available = create_finder(provider, key).list_models()
-    model = pick_model(PREFERRED_MODELS[provider], available)
-    assert model is not None, f"{provider}: none of {PREFERRED_MODELS[provider]} is available"
-    return model
+    found = choices(provider, create_finder(provider, key).list_models())
+    assert found is not None, f"{provider}: the key lists no chat models"
+    return found.selected
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)
-def test_preferred_models_are_available(provider: str) -> None:
+def test_the_key_lists_chat_models(provider: str) -> None:
     key = _key(provider)
-    available = set(create_finder(provider, key).list_models())
-    missing = [name for name in PREFERRED_MODELS[provider] if name not in available]
-    assert not missing, f"{provider}: PREFERRED_MODELS entries not listed: {missing}"
+    assert choices(provider, create_finder(provider, key).list_models()) is not None
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)

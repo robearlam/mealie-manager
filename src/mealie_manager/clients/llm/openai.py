@@ -14,6 +14,7 @@ from mealie_manager.clients.llm.base import (
     parse_recipe_urls,
     require_model,
 )
+from mealie_manager.domain.models import ModelInfo
 
 PROVIDER_NAME = "OpenAI"
 TIMEOUT_SECONDS = 60.0
@@ -41,13 +42,16 @@ class OpenAiUrlFinder(ClassifierMixin):
         """Make one cheap authenticated request; raise a typed error if it fails (F02)."""
         self.list_models()
 
-    def list_models(self) -> list[str]:
-        """Ids of the models the key can use; one request (F21)."""
+    def list_models(self) -> list[ModelInfo]:
+        """The models the key can use, with created times; one request (ADR-014)."""
         try:
             page = self._client.models.list()
         except openai.APIError as exc:
             raise _translate(exc, None) from exc
-        return [model.id for model in page.data]
+        return [
+            ModelInfo(id=model.id, created=model.created, generates_content=True)
+            for model in page.data
+        ]
 
     def find_recipe_urls(
         self, ingredients: Sequence[str], count: int, exclude_domains: Sequence[str]
