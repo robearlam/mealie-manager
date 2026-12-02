@@ -1,0 +1,16 @@
+{
+  "@context": "https://schema.org",
+  "@type": "Recipe",
+  "name": "Beef Stew",
+  "url": "https://www.recipetineats.com/beef-stew/",
+  "recipeYield": "6 servings",
+  "recipeIngredient": [
+    "1.2 kg / 2.4lb    chuck beef (, cut into 3.5 cm / 1.5\" cubes (Note 1))",
+    "1/2 tsp black pepper",
+    "3 tbsp olive oil (, divided)"
+  ],
+  "recipeInstructions": [
+    { "@type": "HowToStep", "text": "Season the beef and brown it in the oil." },
+    { "@type": "HowToStep", "text": "Add the remaining ingredients and simmer until tender." }
+  ]
+}

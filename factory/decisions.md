@@ -744,3 +744,11 @@
 - T051 (RUN-2026-12-02-T051-PLAN): `plans-link` sits below the plan form — it leaves the mockup layout above it unchanged.
 - T051 (RUN-2026-12-02-T051-PLAN): The plan list is not paginated or limited — the scope is date range and link only.
 - T051 (RUN-2026-12-02-T051-PLAN): A small browser layout test covers the Regenerate overlay and the list — QA needs screenshots; the full flows remain T052's.
+
+## T045 plan (RUN-2026-12-02-T045-PLAN)
+
+- T045 (RUN-2026-12-02-T045-PLAN): Plain strings are read by a scrape-only `_scrape_line` wrapper; `_ingredient_line` (also used by recipe detail) is unchanged — the task puts how recipe detail is read out of scope.
+- T045 (RUN-2026-12-02-T045-PLAN): Only string entries are trimmed; object entries keep today's text exactly — the task says objects are read as today.
+- T045 (RUN-2026-12-02-T045-PLAN): The fake's switch is a public attribute `FakeMealie.scrape_object_entries = False` — matches the fake's attribute-style helpers such as `pages`.
+- T045 (RUN-2026-12-02-T045-PLAN): The recorded reply is written by hand in schema.org shape (`@context`, `@type`, `name`, `url`, `recipeYield`, `recipeIngredient`, `recipeInstructions`, no `recipeServings`) from the intake's strings — no live capture is available to the factory.
+- T045 (RUN-2026-12-02-T045-PLAN): The fixture's first ingredient string matches AT-034's `LINES[0]` byte for byte — the fixture and the acceptance test describe the same reply.
