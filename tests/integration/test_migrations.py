@@ -42,6 +42,8 @@ EXPECTED = {
         "mealie_list_id",
         "stale_entry_ids",
         "classification_failed",
+        "ingredients_failed",
+        "discovery_status",
     },
     "plan_slots": {
         "id",
@@ -158,7 +160,7 @@ def test_existing_plans_read_as_exhaustive_after_0002(tmp_path: Path) -> None:
     run_migrations(path)
     with engine.connect() as conn:
         assert conn.execute(text("SELECT exhaustive FROM plans")).scalar_one() == 1
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0008"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0009"
 
 
 def test_m1_saved_plan_survives_0004(tmp_path: Path) -> None:
@@ -186,7 +188,7 @@ def test_m1_saved_plan_survives_0004(tmp_path: Path) -> None:
         assert conn.execute(text("SELECT count(*) FROM suggestions")).scalar_one() == 0
         assert conn.execute(text("SELECT count(*) FROM site_rules")).scalar_one() == 0
         assert conn.execute(text("SELECT count(*) FROM llm_providers")).scalar_one() == 0
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0008"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0009"
 
 
 def test_existing_saved_plans_get_empty_tracking_after_0003(tmp_path: Path) -> None:
@@ -299,6 +301,26 @@ def test_0008_adds_the_flag_false_and_keeps_settings(tmp_path: Path) -> None:
         assert (row.no_repeat_days, row.tags_reread_done) == (30, 0)
         with pytest.raises(IntegrityError):
             conn.execute(text("INSERT INTO app_settings (id) VALUES (2)"))
+
+
+def test_0009_keeps_plans_and_adds_the_new_columns_empty(tmp_path: Path) -> None:
+    path = tmp_path / "old.db"
+    command.upgrade(alembic_config(path), "0008")
+    engine = make_engine(path)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO plans (created_at, start_date, days, people, meals, leftovers, seed)"
+                " VALUES ('2026-11-30 00:00:00', '2026-12-01', 1, 2, '[\"dinner\"]', 'none', 1)"
+            )
+        )
+    run_migrations(path)
+    with engine.connect() as conn:
+        row = conn.execute(
+            text("SELECT days, ingredients_failed, discovery_status FROM plans")
+        ).one()
+        assert tuple(row) == (1, 0, None)
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0009"
 
 
 def test_foreign_key_check_is_clean(db_path: Path) -> None:

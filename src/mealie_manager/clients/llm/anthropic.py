@@ -11,6 +11,7 @@ from mealie_manager.clients.llm.base import (
     LlmAuthError,
     LlmModelNotFoundError,
     LlmModelRejectedError,
+    LlmTruncatedError,
     LlmUnavailableError,
     build_prompt,
     parse_recipe_urls,
@@ -102,6 +103,8 @@ class AnthropicUrlFinder(ClassifierMixin):
             )
         except anthropic.APIError as exc:
             raise _translate(exc, model) from exc
+        if response.stop_reason == "max_tokens":
+            raise LlmTruncatedError(PROVIDER_NAME)
         return "".join(block.text for block in response.content if block.type == "text")
 
 

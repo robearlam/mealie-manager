@@ -9,6 +9,7 @@ from mealie_manager.clients.llm.base import (
     LlmAuthError,
     LlmModelNotFoundError,
     LlmModelRejectedError,
+    LlmTruncatedError,
     LlmUnavailableError,
     parse_ingredient_labels,
     parse_recipe_labels,
@@ -130,6 +131,9 @@ class FakeClassifier:
     api_key: str = ""
     requests: list[ClassifyRequest] = field(default_factory=list)
     fail: bool = False
+    # Ingredient requests only: fail them all, or cut off those with more keys than this.
+    fail_ingredients: bool = False
+    cut_off_above: int | None = None
     hostile: bool = False
     hostile_text: str = HOSTILE_TEXT
     _meal_fit: dict[str, tuple[Meal, ...]] = field(default_factory=dict)
@@ -163,6 +167,12 @@ class FakeClassifier:
             self.finder.reject_model(self.model)
         if self.fail:
             raise LlmUnavailableError(self._display_name())
+        if kind != "ingredients":
+            return
+        if self.fail_ingredients:
+            raise LlmUnavailableError(self._display_name())
+        if self.cut_off_above is not None and len(items) > self.cut_off_above:
+            raise LlmTruncatedError(self._display_name())
 
     def _hostile_entry(self, extra: Mapping[str, object]) -> dict[str, object]:
         return {**extra, "notes": self.hostile_text}

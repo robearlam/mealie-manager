@@ -6,6 +6,7 @@ from mealie_manager.clients.llm.base import (
     LlmError,
     LlmModelNotFoundError,
     LlmModelRejectedError,
+    LlmTruncatedError,
     LlmUnavailableError,
 )
 from mealie_manager.domain.ingredients import IngredientLabel
@@ -54,6 +55,26 @@ def test_fail_logs_the_attempt_and_raises() -> None:
         fake.classify_ingredients(["leek"])
     assert str(info.value) == "Anthropic is unavailable"
     assert len(fake.requests) == 1
+
+
+def test_fail_ingredients_leaves_recipes_working() -> None:
+    fake = _fake()
+    fake.fail_ingredients = True
+    assert fake.classify_recipes([RecipeToClassify("a", "Soup", ())])
+    with pytest.raises(LlmUnavailableError):
+        fake.classify_ingredients(["leek"])
+    assert [r.kind for r in fake.requests] == ["recipes", "ingredients"]
+
+
+def test_cut_off_above_logs_then_raises_for_larger_ingredient_requests_only() -> None:
+    fake = _fake()
+    fake.cut_off_above = 1
+    recipes = [RecipeToClassify("a", "Soup", ()), RecipeToClassify("b", "Stew", ())]
+    assert len(fake.classify_recipes(recipes)) == 2
+    assert fake.classify_ingredients(["leek"])
+    with pytest.raises(LlmTruncatedError):
+        fake.classify_ingredients(["leek", "rice"])
+    assert fake.requests[-1].items == ("leek", "rice")
 
 
 @pytest.mark.parametrize(

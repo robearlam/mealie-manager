@@ -14,6 +14,7 @@ from mealie_manager.clients.llm.base import (
     LlmAuthError,
     LlmModelNotFoundError,
     LlmModelRejectedError,
+    LlmTruncatedError,
     LlmUnavailableError,
 )
 from mealie_manager.clients.llm.openai import OpenAiUrlFinder
@@ -339,6 +340,37 @@ def test_classification_without_a_model_or_items_makes_no_request(api: FakeOpenA
     assert api.finder().classify_recipes([]) == {}
     assert api.finder().classify_ingredients([]) == {}
     assert api.requests == []
+
+
+def incomplete(reason: str, value: str) -> dict[str, Any]:
+    return {
+        **response(message(value)),
+        "status": "incomplete",
+        "incomplete_details": {"reason": reason},
+    }
+
+
+@pytest.mark.parametrize(
+    ("method", "items", "valid"),
+    [
+        ("classify_recipes", TO_CLASSIFY, RECIPES_REPLY),
+        ("classify_ingredients", ["leek"], INGREDIENTS_REPLY),
+    ],
+)
+def test_a_cut_off_reply_raises_before_parsing(
+    api: FakeOpenAiApi, method: str, items: list[Any], valid: str
+) -> None:
+    api.respond("POST", "/v1/responses", 200, incomplete("max_output_tokens", valid))
+    with pytest.raises(LlmTruncatedError) as info:
+        getattr(api.finder(), method)(items)
+    assert str(info.value) == "OpenAI cut off its reply"
+    assert len(api.requests) == 1
+
+
+def test_another_incomplete_reason_is_still_parsed(api: FakeOpenAiApi) -> None:
+    body = incomplete("content_filter", INGREDIENTS_REPLY)
+    api.respond("POST", "/v1/responses", 200, body)
+    assert api.finder().classify_ingredients(["leek"]) == {"leek": IngredientLabel("leek", True)}
 
 
 def test_hostile_classification_reply_keeps_labels_only(api: FakeOpenAiApi) -> None:

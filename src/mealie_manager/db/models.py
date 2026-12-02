@@ -63,6 +63,10 @@ class Plan(Base):
     classification_failed: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=false()
     )
+    ingredients_failed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=false()
+    )
+    discovery_status: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 class PlanSlot(Base):

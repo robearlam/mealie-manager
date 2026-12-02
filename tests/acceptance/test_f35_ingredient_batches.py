@@ -32,7 +32,6 @@ def _ingredient_requests(fake_classifier: Any) -> list[Any]:
     return [r for r in fake_classifier.requests if r.kind == "ingredients"]
 
 
-@pytest.mark.skip(reason="pending: F35 ingredient batches")
 @pytest.mark.parametrize("limit", [100, 25])
 def test_f35_every_key_is_labelled_when_long_replies_are_cut_off(
     logged_in_client, fake_mealie, fake_classifier, limit
@@ -56,7 +55,6 @@ def test_f35_every_key_is_labelled_when_long_replies_are_cut_off(
     assert len(_ingredient_requests(fake_classifier)) == made
 
 
-@pytest.mark.skip(reason="pending: F35 ingredient batches")
 def test_f35_an_ingredient_failure_has_its_own_message(
     logged_in_client, fake_mealie, fake_classifier
 ):
@@ -76,7 +74,6 @@ def test_f35_an_ingredient_failure_has_its_own_message(
     assert len(slots(doc)) == 2
 
 
-@pytest.mark.skip(reason="pending: F35 ingredient batches")
 def test_f35_a_failure_is_logged_without_the_key(
     logged_in_client, fake_mealie, fake_classifier, caplog
 ):
