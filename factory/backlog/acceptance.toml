@@ -296,3 +296,66 @@ path = "tests/acceptance/test_f32_tags_reread.py"
 milestone = "M5"
 increment = 4
 enabled = true
+
+[[test]]
+id = "AT-034"
+title = "Run fixes C1 Plain-string ingredient lines: the beef stew preview becomes a suggestion, blank lines only is dropped"
+task = "T045"
+path = "tests/acceptance/test_f33_scrape_lines.py"
+milestone = "M6"
+increment = 5
+enabled = false
+
+[[test]]
+id = "AT-035"
+title = "Run fixes C2 Suggestion target: shortfall asked for again, three searches at most with a message, zero and empty slots"
+task = "T047"
+path = "tests/acceptance/test_f34_suggestion_target.py"
+milestone = "M6"
+increment = 5
+enabled = false
+
+[[test]]
+id = "AT-036"
+title = "Run fixes C3 Ingredient classification: cut-off batches are split, own failure message, failure logged without the key"
+task = "T046"
+path = "tests/acceptance/test_f35_ingredient_batches.py"
+milestone = "M6"
+increment = 5
+enabled = false
+
+[[test]]
+id = "AT-037"
+title = "Run fixes C4 No Approximate plan notice when the search budget runs out"
+task = "T048"
+path = "tests/acceptance/test_f36_no_approximate_notice.py"
+milestone = "M6"
+increment = 5
+enabled = false
+
+[[test]]
+id = "AT-038"
+title = "Run fixes C5 Button row: Check key then Save below status and model; Save then Cancel on Change model"
+task = "T049"
+path = "tests/acceptance/test_f37_button_row.py"
+milestone = "M6"
+increment = 5
+enabled = false
+
+[[test]]
+id = "AT-039"
+title = "Run fixes N1 Make plan overlay: five steps in turn, skips, classification warning, Mealie failure, no-JavaScript path"
+task = "T050"
+path = "tests/acceptance/test_f38_progress_overlay.py"
+milestone = "M6"
+increment = 5
+enabled = false
+
+[[test]]
+id = "AT-040"
+title = "Run fixes N1 Regenerate overlay and plan list: no step 1, a closed page still gets the plan and its message"
+task = "T051"
+path = "tests/acceptance/test_f39_regenerate_and_plan_list.py"
+milestone = "M6"
+increment = 5
+enabled = false
