@@ -13,6 +13,8 @@ from mealie_manager.db.models import RecipeCache
 from mealie_manager.db.repositories import ClassificationRepository, RecipeCacheRepository
 from mealie_manager.domain.ingredients import IngredientLabel
 from mealie_manager.domain.models import Meal, RecipeToClassify
+from mealie_manager.messages import CLASSIFY_FAILED, CLASSIFY_INGREDIENTS_FAILED
+from mealie_manager.services.progress import NO_PROGRESS, ProgressReporter, RunStep
 from mealie_manager.services.providers import ProviderService
 
 RECIPE_BATCH_SIZE = 50
@@ -44,6 +46,15 @@ class SuggestionLabels:
     ingredients: Mapping[str, IngredientLabel]
 
 
+def failure_message(result: ClassificationResult, provider_name: str | None) -> str | None:
+    """The notice for a failed step, the recipe one first; None when nothing failed (N2)."""
+    if result.recipes_failed:
+        return CLASSIFY_FAILED.format(name=provider_name)
+    if result.ingredients_failed:
+        return CLASSIFY_INGREDIENTS_FAILED.format(name=provider_name)
+    return None
+
+
 def _batches[T](items: Sequence[T], size: int) -> list[Sequence[T]]:
     return [items[start : start + size] for start in range(0, len(items), size)]
 
@@ -70,22 +81,45 @@ class ClassificationService:
         self._cache = RecipeCacheRepository(session)
         self._labels = ClassificationRepository(session)
 
-    def classify(self) -> ClassificationResult:
+    def classify(self, reporter: ProgressReporter = NO_PROGRESS) -> ClassificationResult:
         """Classify what is pending and return the valid labels (N2).
 
         Without a linked provider that has a model nothing is requested and the cache tables are
         not read. A cut-off batch is split and retried. A failure ends the run, keeps what was
-        already stored, and marks the failed step; it never raises.
+        already stored, and marks the failed step; it never raises. ``reporter`` gets the
+        ``sort`` step, skipped when there is nothing to do.
         """
         if self._providers.active_name() is None:
+            reporter.skip(RunStep.SORT)
             return ClassificationResult()
         classifier = self._classifier("recipes")
         if classifier is None:
-            return self._result(recipes_failed=True)
-        failed = self._run(classifier)
-        return self._result(
+            reporter.start(RunStep.SORT)
+            return self._reported(self._result(recipes_failed=True), reporter)
+        recipes, keys = self._pending()
+        if not recipes and not keys:
+            reporter.skip(RunStep.SORT)
+            return self._result()
+        reporter.start(RunStep.SORT)
+        failed = self._run(classifier, recipes, keys)
+        result = self._result(
             recipes_failed=failed == "recipes", ingredients_failed=failed == "ingredients"
         )
+        return self._reported(result, reporter)
+
+    def provider_name(self) -> str | None:
+        """Display name of the provider that classifies, or None when AI is off."""
+        return self._providers.active_display_name()
+
+    def _reported(
+        self, result: ClassificationResult, reporter: ProgressReporter
+    ) -> ClassificationResult:
+        message = failure_message(result, self.provider_name())
+        if message is None:
+            reporter.done(RunStep.SORT)
+        else:
+            reporter.warn(RunStep.SORT, message)
+        return result
 
     def labels(self) -> ClassificationResult:
         """The stored labels that are still valid, with no request; empty without a provider."""
@@ -151,8 +185,8 @@ class ClassificationService:
         stored = self._labels.ingredient_rows()
         return {key: stored[key] for key in keys if key in stored}
 
-    def _run(self, classifier: RecipeClassifier) -> Step | None:
-        """Classify recipes, then keys, one transaction per request; the step that failed."""
+    def _pending(self) -> tuple[list[RecipeCache], list[str]]:
+        """New or changed recipes, and ingredient keys with no label."""
         recipes = self._cache.all()
         done = self._labels.recipe_rows()
         pending = [
@@ -160,13 +194,19 @@ class ClassificationService:
             for row in recipes
             if row.mealie_id not in done or done[row.mealie_id][1] != row.date_updated
         ]
+        known = self._labels.ingredient_rows()
+        keys = sorted({key for row in recipes for key in row.ingredient_keys} - set(known))
+        return pending, keys
+
+    def _run(
+        self, classifier: RecipeClassifier, pending: Sequence[RecipeCache], keys: Sequence[str]
+    ) -> Step | None:
+        """Classify recipes, then keys, one transaction per request; the step that failed."""
         step: Step = "recipes"
         try:
             for batch in _batches(pending, RECIPE_BATCH_SIZE):
                 _split_on_cut_off(batch, lambda part: self._recipe_batch(classifier, part))
             step = "ingredients"
-            known = self._labels.ingredient_rows()
-            keys = sorted({key for row in recipes for key in row.ingredient_keys} - set(known))
             for key_batch in _batches(keys, INGREDIENT_BATCH_SIZE):
                 _split_on_cut_off(key_batch, lambda part: self._ingredient_batch(classifier, part))
         except LlmError as exc:

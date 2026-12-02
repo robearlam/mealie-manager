@@ -32,9 +32,9 @@ from mealie_manager.messages import (
     SWAP_NOT_ALLOWED,
 )
 from mealie_manager.services.plan_editing import SlotOptions, SwapResult
+from mealie_manager.services.plan_run import RunKind, create_work, run_create, run_regenerate
 from mealie_manager.services.planning import PlanService, PlanView
 from mealie_manager.services.save import SaveOutcome
-from mealie_manager.services.suggestion import MAX_SEARCH_REQUESTS, SuggestionService
 from mealie_manager.web.deps import (
     PlanEditServiceDep,
     PlanServiceDep,
@@ -53,10 +53,10 @@ from mealie_manager.web.forms import (
     parse_ascii_int,
 )
 from mealie_manager.web.rendering import render
+from mealie_manager.web.routes.runs import start_run
 
 router = APIRouter(dependencies=[Depends(set_ai_enabled)])
 
-FLASH_KEY = "discovery_status"
 PAGE = "pages/plan_new.html"
 FORM_PARTIAL = "partials/plan_form.html"
 DEFAULT_DAYS = 7
@@ -151,28 +151,30 @@ def create_plan(
         "leftovers": leftovers.strip(),
         "seed": seed.strip(),
     }
+    htmx = request.headers.get("hx-request") == "true"
     try:
         plan_form = PlanForm(
             start=start, days=days, people=people, meals=meals or [], leftovers=leftovers, seed=seed
         )
     except ValidationError as exc:
         context = _form_context(submitted, errors=field_errors(exc))
-        return render(request, PAGE, status_code=422, **context)
+        return _invalid_form(request, context, htmx)
+    if htmx:
+        return start_run(request, RunKind.CREATE, create_work(plan_form.to_request()))
     try:
-        plan_id = service.create(plan_form.to_request())
+        plan_id = run_create(service, finder, plan_form.to_request())
     except MealieError as exc:
         return render(request, PAGE, **_form_context(submitted, status=exc.user_message))
-    message = _discover(finder, plan_id)
-    if message is not None:
-        request.session[FLASH_KEY] = {"plan_id": plan_id, "message": message}
     return RedirectResponse(f"/plans/{plan_id}", status_code=303)
 
 
-def _discover(finder: SuggestionService | None, plan_id: int) -> str | None:
-    """Queue web suggestions for the plan; the text to show, or None (F06, F34)."""
-    if finder is None:
-        return None
-    return finder.discover(plan_id, max_requests=MAX_SEARCH_REQUESTS).status
+def _invalid_form(request: Request, context: dict[str, Any], htmx: bool) -> HTMLResponse:
+    """The 422 answer: the whole page, or just the form swapped over itself for HTMX."""
+    response = render(request, FORM_PARTIAL if htmx else PAGE, status_code=422, **context)
+    if htmx:
+        response.headers["HX-Retarget"] = "#plan-form"
+        response.headers["HX-Reswap"] = "outerHTML"
+    return response
 
 
 @router.get("/plans/{plan_id}")
@@ -180,13 +182,11 @@ def plan_view(request: Request, plan_id: int, service: PlanServiceDep) -> HTMLRe
     plan = service.get(plan_id)
     if plan is None:
         raise HTTPException(status_code=404, detail="Plan not found")
-    flash = request.session.get(FLASH_KEY)
-    message: str | None = None
-    if isinstance(flash, dict) and flash.get("plan_id") == plan_id:
-        message = str(flash.get("message") or "") or None
-        del request.session[FLASH_KEY]
     return _render_plan(
-        request, plan, warning=plan.status != PlanStatus.DRAFT.value, discovery_status=message
+        request,
+        plan,
+        warning=plan.status != PlanStatus.DRAFT.value,
+        discovery_status=service.take_discovery_status(plan_id),
     )
 
 
@@ -327,6 +327,7 @@ def find_suggestions(
     if finder is None:
         return _edited(request, plans, plan_id, edit_status=MEALIE_NOT_CONNECTED)
     found = finder.discover(plan_id)
+    plans.take_discovery_status(plan_id)  # this result replaces any message not yet shown
     status = found.status
     if status is None and found.asked > 0 and found.stored == 0:
         status = DISCOVERY_NOTHING_NEW
@@ -388,12 +389,13 @@ def regenerate_plan(
 ) -> HTMLResponse:
     """Replace all slots with a new planner result under a new seed (F10)."""
     try:
-        found = plans.regenerate(plan_id, _seed_or_none(seed))
+        found = run_regenerate(plans, finder, plan_id, _seed_or_none(seed))
     except MealieError as exc:
         return _edited(request, plans, plan_id, edit_status=exc.user_message)
     if not found:
         raise HTTPException(status_code=404, detail="Plan not found")
-    return _edited(request, plans, plan_id, discovery_status=_discover(finder, plan_id))
+    message = plans.take_discovery_status(plan_id)
+    return _edited(request, plans, plan_id, discovery_status=message)
 
 
 def _seed_or_none(raw: str) -> int | None:

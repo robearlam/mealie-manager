@@ -63,6 +63,9 @@ CLASSIFY_INGREDIENTS_FAILED = (
     "Couldn't sort some ingredients with {name}; shared ingredients may be missed for now."
 )
 
+# The plan-run overlay (PRD 005 N1). Its labels live in partials/run_overlay.html.
+RUN_FAILED = "Something went wrong"
+
 # Approving and denying suggestions (F07). The PRD names no wording; these follow its style.
 SUGGESTION_IMPORTED_PLACED = "Imported {title} and added it to {slot}"
 SUGGESTION_IMPORTED_SLOT_CHANGED = (

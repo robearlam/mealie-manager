@@ -232,6 +232,9 @@ class PlanRepository:
     def set_seed(self, plan_id: int, seed: int) -> None:
         self._session.execute(update(Plan).where(Plan.id == plan_id).values(seed=seed))
 
+    def set_discovery_status(self, plan_id: int, value: str | None) -> None:
+        self._session.execute(update(Plan).where(Plan.id == plan_id).values(discovery_status=value))
+
     def set_exhaustive(self, plan_id: int, exhaustive: bool) -> None:
         self._session.execute(update(Plan).where(Plan.id == plan_id).values(exhaustive=exhaustive))
 

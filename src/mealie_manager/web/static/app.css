@@ -1131,6 +1131,143 @@ button.pill:disabled {
   margin: 0;
 }
 
+/* Plan-run progress overlay (ADR-015); above the sticky plan actions. */
+.run-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  padding: var(--space-4);
+  background: color-mix(in srgb, var(--ground) 85%, transparent);
+}
+
+.run-panel {
+  width: 100%;
+  max-width: 440px;
+  margin: auto;
+  padding: var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.run-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.run-step {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.run-state {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.run-message,
+.run-found {
+  grid-column: 2 / -1;
+  margin: var(--space-1) 0 0;
+  font-size: 13px;
+}
+
+.run-found {
+  color: var(--ink-muted);
+}
+
+.run-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 700;
+}
+
+[data-state="waiting"] > .run-icon {
+  border-color: var(--line);
+}
+
+[data-state="running"] > .run-icon {
+  border-color: var(--line);
+  border-top-color: var(--basil);
+  animation: run-spin 0.8s linear infinite;
+}
+
+[data-state="done"] > .run-icon {
+  background: var(--success-tint);
+  color: var(--success);
+}
+
+[data-state="done"] > .run-icon::before {
+  content: "✓";
+}
+
+[data-state="skipped"] > .run-icon,
+[data-state="skipped"] > .run-label {
+  color: var(--ink-muted);
+}
+
+[data-state="skipped"] > .run-icon::before {
+  content: "–";
+}
+
+[data-state="warning"] > .run-icon {
+  border-color: var(--saffron);
+  background: var(--saffron-tint);
+  color: var(--ink);
+}
+
+[data-state="warning"] > .run-icon::before {
+  content: "!";
+}
+
+[data-state="failed"] > .run-icon {
+  background: var(--danger-tint);
+  color: var(--danger);
+}
+
+[data-state="failed"] > .run-icon::before {
+  content: "✕";
+}
+
+[data-state="failed"] > .run-message {
+  color: var(--danger);
+}
+
+.run-panel > button {
+  margin-top: var(--space-4);
+}
+
+@keyframes run-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-state="running"] > .run-icon {
+    animation: none;
+  }
+}
+
 @media (max-width: 639px) {
   .plan-layout {
     gap: var(--space-6);

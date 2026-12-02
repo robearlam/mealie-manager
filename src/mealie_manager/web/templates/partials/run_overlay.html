@@ -1,0 +1,21 @@
+{% set labels = {"read": "Reading recipes from Mealie", "sort": "Sorting recipes into meals", "build": "Building the plan", "search": "Searching the web for new recipes", "check": "Checking web recipes with Mealie"} %}
+{% set words = {"waiting": "Waiting", "running": "Running", "done": "Done", "skipped": "Skipped", "warning": "Warning", "failed": "Failed"} %}
+<div class="run-overlay" data-testid="run-overlay" role="dialog" aria-modal="true" aria-labelledby="run-title"{% if run.status == "running" %} hx-get="/runs/{{ run.id }}" hx-trigger="load delay:700ms" hx-target="this" hx-swap="outerHTML"{% endif %}>
+  <div class="run-panel">
+    <h2 id="run-title">{% if run.kind == "create" %}Making your plan{% else %}Regenerating your plan{% endif %}</h2>
+    <ol class="run-steps">
+      {% for item in run.steps %}
+      <li class="run-step" data-testid="run-step-{{ item.step }}" data-state="{{ item.state }}">
+        <span class="run-icon" aria-hidden="true"></span>
+        <span class="run-label">{{ labels[item.step] }}</span>
+        <span class="run-state">{{ words[item.state] }}</span>
+        {% if item.message %}<p class="run-message" data-testid="run-step-message">{{ item.message }}</p>{% endif %}
+        {% if item.step == "check" and run.target is not none and item.state != "skipped" %}<span class="run-found" data-testid="run-found">{{ run.found }} of {{ run.target }} found</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% if run.status == "failed" %}
+    <button type="button" class="btn-secondary" data-testid="run-back" hx-get="/runs/{{ run.id }}/dismiss" hx-target="#run-overlay" hx-swap="innerHTML">{% if run.kind == "create" %}Back to the form{% else %}Close{% endif %}</button>
+    {% endif %}
+  </div>
+</div>
