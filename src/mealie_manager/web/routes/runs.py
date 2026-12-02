@@ -21,7 +21,7 @@ OVERLAY = "partials/run_overlay.html"
 router = APIRouter()
 
 
-def _registry(request: Request) -> PlanRunRegistry:
+def run_registry(request: Request) -> PlanRunRegistry:
     registry: PlanRunRegistry = request.app.state.runs
     return registry
 
@@ -30,10 +30,12 @@ def _overlay(request: Request, run: RunView) -> HTMLResponse:
     return render(request, OVERLAY, run=run)
 
 
-def start_run(request: Request, kind: RunKind, work: RunWork) -> HTMLResponse:
+def start_run(
+    request: Request, kind: RunKind, work: RunWork, plan_id: int | None = None
+) -> HTMLResponse:
     """Launch ``work`` unless a run is active, and show whichever run that is."""
-    registry = _registry(request)
-    run, new = registry.start(kind)
+    registry = run_registry(request)
+    run, new = registry.start(kind, plan_id)
     if new:
         state = request.app.state
         env = RunEnvironment(
@@ -54,7 +56,7 @@ def _redirect(location: str) -> Response:
 
 @router.get("/runs/{run_id}")
 def run_progress(request: Request, run_id: str) -> Response:
-    run = _registry(request).get(run_id)
+    run = run_registry(request).get(run_id)
     if run is None:
         return _redirect("/plans")
     if run.status is RunStatus.FINISHED:

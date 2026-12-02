@@ -137,3 +137,54 @@ def test_the_overlay_covers_the_page_and_fits_the_screen(
     assert callable(job)
     job()
     expect(page.locator(tid("plan-grid"))).to_be_visible()
+
+
+@pytest.mark.parametrize(("width", "scheme"), [(1280, "light"), (375, "dark")])
+def test_regenerate_overlay_and_plan_list_fit_the_screen(
+    page: Page,
+    app: FastAPI,
+    live_server: LiveServer,
+    fake_mealie: FakeMealie,
+    width: int,
+    scheme: str,
+) -> None:
+    held: list[object] = []
+    app.state.run_launcher = held.append
+    page.set_viewport_size({"width": width, "height": 800})
+    page.emulate_media(color_scheme="dark" if scheme == "dark" else "light")
+    _connect_and_open_form(page, live_server, fake_mealie)
+    page.get_by_role("button", name="Make plan").click()
+    expect(page.locator(tid("run-overlay"))).to_be_visible()
+    job = held.pop()
+    assert callable(job)
+    job()
+    expect(page.locator(tid("plan-grid"))).to_be_visible()
+    plan_url = page.url
+
+    page.get_by_role("button", name="Regenerate").click()
+    expect(page.locator(tid("run-overlay"))).to_be_visible()
+    expect(page.locator(tid("run-step-read"))).to_have_count(0)
+    expect(page.locator(tid("run-step-sort"))).to_have_attribute("data-state", "skipped")
+    expect(page.locator(tid("plan-grid"))).to_have_count(1)
+    assert page.evaluate("document.documentElement.scrollWidth") <= width
+    page.screenshot(path=f"test-results/regenerate-overlay-{width}-{scheme}.png")
+    job = held.pop()
+    assert callable(job)
+    job()
+    expect(page.locator(tid("run-overlay"))).to_have_count(0)
+    expect(page).to_have_url(plan_url)
+
+    page.goto(live_server.url + "/")
+    link = page.locator(tid("plans-link"))
+    box = link.bounding_box()
+    assert box is not None
+    assert width > 375 or box["height"] >= 44
+    page.screenshot(path=f"test-results/plan-form-link-{width}-{scheme}.png", full_page=True)
+    link.click()
+    expect(page.locator(tid("plan-list"))).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth") <= width
+    for item in page.locator(f"{tid('plan-list')} a").all():
+        box = item.bounding_box()
+        assert box is not None
+        assert box["height"] >= 44
+    page.screenshot(path=f"test-results/plan-list-{width}-{scheme}.png")

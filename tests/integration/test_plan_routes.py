@@ -609,7 +609,12 @@ def test_page_and_swapped_partial_keep_the_same_test_ids(
     fake_mealie.add_recipe("Soup", ["leek"])
     pid = plan_id(post_plan(logged_in_client, days=2))
     full = page(logged_in_client.get(f"/plans/{pid}"))
-    partial_response = logged_in_client.post(f"/plans/{pid}/regenerate", headers=_HX)
+    href = next(
+        str(e.attrs["hx-get"])
+        for e in full.elements
+        if str(e.attrs.get("hx-get")).endswith("/options")
+    )
+    partial_response = logged_in_client.get(href, headers=_HX)
     assert partial_response.text.lstrip().startswith('<section id="plan-grid"')
     partial = page(partial_response)
     for doc in (full, partial):

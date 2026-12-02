@@ -32,7 +32,13 @@ from mealie_manager.messages import (
     SWAP_NOT_ALLOWED,
 )
 from mealie_manager.services.plan_editing import SlotOptions, SwapResult
-from mealie_manager.services.plan_run import RunKind, create_work, run_create, run_regenerate
+from mealie_manager.services.plan_run import (
+    RunKind,
+    create_work,
+    regenerate_work,
+    run_create,
+    run_regenerate,
+)
 from mealie_manager.services.planning import PlanService, PlanView
 from mealie_manager.services.save import SaveOutcome
 from mealie_manager.web.deps import (
@@ -53,7 +59,7 @@ from mealie_manager.web.forms import (
     parse_ascii_int,
 )
 from mealie_manager.web.rendering import render
-from mealie_manager.web.routes.runs import start_run
+from mealie_manager.web.routes.runs import run_registry, start_run
 
 router = APIRouter(dependencies=[Depends(set_ai_enabled)])
 
@@ -175,6 +181,13 @@ def _invalid_form(request: Request, context: dict[str, Any], htmx: bool) -> HTML
         response.headers["HX-Retarget"] = "#plan-form"
         response.headers["HX-Reswap"] = "outerHTML"
     return response
+
+
+@router.get("/plans")
+def plan_list(request: Request, service: PlanServiceDep) -> HTMLResponse:
+    """The stored plans, so one whose page was closed can be found (N1)."""
+    plans = service.summaries(run_registry(request).active_create_plan_id)
+    return render(request, "pages/plan_list.html", plans=plans)
 
 
 @router.get("/plans/{plan_id}")
@@ -388,6 +401,11 @@ def regenerate_plan(
     seed: Annotated[str, Form()] = "",
 ) -> HTMLResponse:
     """Replace all slots with a new planner result under a new seed (F10)."""
+    if request.headers.get("hx-request") == "true":
+        if plans.get(plan_id) is None:
+            raise HTTPException(status_code=404, detail="Plan not found")
+        work = regenerate_work(plan_id, _seed_or_none(seed))
+        return start_run(request, RunKind.REGENERATE, work, plan_id)
     try:
         found = run_regenerate(plans, finder, plan_id, _seed_or_none(seed))
     except MealieError as exc:

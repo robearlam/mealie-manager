@@ -99,6 +99,17 @@ def create_work(request: PlanRequest) -> RunWork:
     return work
 
 
+def regenerate_work(plan_id: int, seed: int | None) -> RunWork:
+    """The work of a Regenerate run."""
+
+    def work(
+        plans: PlanService, finder: SuggestionService | None, reporter: ProgressReporter
+    ) -> None:
+        run_regenerate(plans, finder, plan_id, seed, reporter)
+
+    return work
+
+
 class RunKind(StrEnum):
     CREATE = "create"
     REGENERATE = "regenerate"
@@ -210,6 +221,9 @@ class PlanRunRegistry:
                 for step in RunStep
                 if kind is RunKind.CREATE or step is not RunStep.READ
             }
+            if kind is RunKind.REGENERATE:
+                # Regenerate never sorts as a step of its own; the first overlay says so.
+                steps[RunStep.SORT] = StepView(RunStep.SORT, StepState.SKIPPED)
             run = _Run(secrets.token_urlsafe(), kind, plan_id, steps, lock=self._lock)
             self._runs[run.id] = run
             return run.view(), True
@@ -218,6 +232,14 @@ class PlanRunRegistry:
         with self._lock:
             run = self._runs.get(run_id)
             return None if run is None else run.view()
+
+    def active_create_plan_id(self) -> int | None:
+        """The plan of the Make plan run still running, once it has stored one."""
+        with self._lock:
+            for run in self._runs.values():
+                if run.status is RunStatus.RUNNING and run.kind is RunKind.CREATE:
+                    return run.plan_id
+            return None
 
     def reporter(self, run_id: str) -> ProgressReporter:
         with self._lock:

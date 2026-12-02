@@ -2,7 +2,7 @@
 
 import datetime as dt
 import secrets
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from sqlalchemy.orm import Session
@@ -126,6 +126,15 @@ class PlanView:
             if item.date == day and item.meal == meal:
                 return item
         return None
+
+
+@dataclass(frozen=True, slots=True)
+class PlanSummary:
+    """One line of the plan list."""
+
+    id: int
+    start: dt.date
+    end: dt.date
 
 
 class PlanService:
@@ -328,6 +337,19 @@ class PlanService:
             return ()
         keys = recipe_keys.get(recipe_id, ())
         return tuple(sorted((key, counts[key]) for key in keys if key in counts))
+
+    def summaries(self, hidden: Callable[[], int | None]) -> tuple[PlanSummary, ...]:
+        """The stored plans, newest first, without the one ``hidden`` names (N1)."""
+        plans = self._plans.newest_first()
+        # Asked after the read: the other order could list a plan stored by a run still active.
+        skip = hidden()
+        return tuple(
+            PlanSummary(
+                plan.id, plan.start_date, plan.start_date + dt.timedelta(days=plan.days - 1)
+            )
+            for plan in plans
+            if plan.id != skip
+        )
 
     def get(self, plan_id: int) -> PlanView | None:
         """The plan and its slots, or None when it does not exist."""

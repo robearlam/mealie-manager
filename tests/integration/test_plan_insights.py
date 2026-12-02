@@ -48,7 +48,7 @@ def test_regenerate_keeps_the_summary_consistent(logged_in_client: Any, fake_mea
     _library(fake_mealie)
     pid = plan_id(post_plan(logged_in_client, days=2))
 
-    response = logged_in_client.post(f"/plans/{pid}/regenerate", headers=HX)
+    response = logged_in_client.post(f"/plans/{pid}/regenerate")
 
     doc = page(response)
     assert _figures(doc) == ("5", "3", "0")
