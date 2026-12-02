@@ -29,15 +29,19 @@ class LibraryService:
         self._cache = RecipeCacheRepository(session)
         self._classifications = ClassificationRepository(session)
         self.problems: tuple[str, ...] = ()
+        self.detail_failed = False
 
-    def refresh(self) -> tuple[Recipe, ...]:
+    def refresh(self, full_detail: bool = False) -> tuple[Recipe, ...]:
         """Sync the cache with Mealie and return it (F03).
 
         Nothing is committed until every call has succeeded, so a failure keeps the old cache.
         A recipe Mealie cannot describe is skipped and named in ``problems``; an auth or
-        unreachable error still fails the whole refresh.
+        unreachable error still fails the whole refresh. ``full_detail`` reads every recipe's
+        detail, changed or not; ``detail_failed`` says whether any detail read failed.
         """
         self.problems = ()
+        self.detail_failed = False
+        detail_failed = False
         client = self._client
         if client is None:
             raise MealieNotConnectedError(MEALIE_NOT_CONNECTED)
@@ -46,18 +50,13 @@ class LibraryService:
         if skipped:
             problems.append(f"Skipped {skipped} recipe(s) the list could not read")
         cached = {row.mealie_id: row.date_updated for row in self._cache.all()}
-        changed = [
-            item
-            for item in summaries
-            if item.id not in cached
-            or item.date_updated is None
-            or cached[item.id] != item.date_updated
-        ]
+        changed = list(summaries) if full_detail else self._changed(summaries, cached)
         with ThreadPoolExecutor(max_workers=DETAIL_WORKERS) as pool:
             details = list(pool.map(lambda item: self._fetch_detail(client, item), changed))
         for item, detail in zip(changed, details, strict=True):
             if isinstance(detail, MealieApiError):
                 problems.append(f"Skipped {item.name}: Mealie returned an error ({detail.status})")
+                detail_failed = True
                 continue
             self._cache.upsert(
                 mealie_id=item.id,
@@ -76,6 +75,7 @@ class LibraryService:
         for problem in problems:
             logger.warning("Library refresh: %s", problem)
         self.problems = tuple(problems)
+        self.detail_failed = detail_failed
         return self.cached()
 
     def add(self, detail: RecipeDetail) -> None:
@@ -105,6 +105,19 @@ class LibraryService:
             )
             for row in self._cache.all()
         )
+
+    @staticmethod
+    def _changed(
+        summaries: list[RecipeSummary], cached: dict[str, str | None]
+    ) -> list[RecipeSummary]:
+        """Summaries that are new or whose ``date_updated`` differs from the cached one."""
+        return [
+            item
+            for item in summaries
+            if item.id not in cached
+            or item.date_updated is None
+            or cached[item.id] != item.date_updated
+        ]
 
     @staticmethod
     def _fetch_detail(client: MealieClient, item: RecipeSummary) -> RecipeDetail | MealieApiError:

@@ -1,7 +1,7 @@
 import socket
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -10,9 +10,11 @@ import pytest
 import uvicorn
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import update
 
 from mealie_manager.clock import FixedClock
 from mealie_manager.config import Settings
+from mealie_manager.db.models import AppSettings, RecipeCache
 from mealie_manager.main import Overrides, create_app
 from tests.acceptance.helpers import set_password
 from tests.fakes.fake_llm import FakeClassifier, FakeUrlFinder
@@ -108,6 +110,19 @@ def live_server(app: FastAPI) -> Iterator[LiveServer]:
 @pytest.fixture
 def client(app: FastAPI) -> TestClient:
     return TestClient(app)
+
+
+@pytest.fixture
+def reset_tags_reread(app: FastAPI) -> Callable[[], None]:
+    """Put the app in the state the previous release left: flag false, saved copies untagged."""
+
+    def reset() -> None:
+        with app.state.session_factory() as session:
+            session.execute(update(AppSettings).values(tags_reread_done=False))
+            session.execute(update(RecipeCache).values(tags=[]))
+            session.commit()
+
+    return reset
 
 
 @pytest.fixture

@@ -143,6 +143,15 @@ class PlanService:
         self._settings = SettingsRepository(session)
         self._suggestions = SuggestionRepository(session)
 
+    def _refresh_library(self) -> tuple[Recipe, ...]:
+        """Refresh the cache; until one clean full read is done, read every recipe's detail (N2)."""
+        done = self._settings.get().tags_reread_done
+        recipes = self._library.refresh(full_detail=not done)
+        if not done and not self._library.detail_failed:
+            self._settings.mark_tags_reread_done()
+            self._session.commit()
+        return recipes
+
     def _classify(self) -> ClassificationResult:
         """Label new and changed recipes first; empty without a service or a provider (N2)."""
         if self._classification is None:
@@ -192,7 +201,7 @@ class PlanService:
         plan = self._plans.get(plan_id)
         if plan is None:
             return False
-        recipes = self._library.refresh()
+        recipes = self._refresh_library()
         labels = self._classify()
         old_seed = plan.seed
         new_seed = seed if seed is not None else secrets.randbits(32)
@@ -225,7 +234,7 @@ class PlanService:
 
     def create(self, request: PlanRequest) -> int:
         """Refresh the recipe cache, then store the plan and return its id (F03, F12)."""
-        recipes = self._library.refresh()
+        recipes = self._refresh_library()
         labels = self._classify()
         seed = request.seed if request.seed is not None else secrets.randbits(32)
         chosen = set(request.meals)

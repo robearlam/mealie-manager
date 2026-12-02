@@ -295,4 +295,4 @@ task = "T043"
 path = "tests/acceptance/test_f32_tags_reread.py"
 milestone = "M5"
 increment = 4
-enabled = false
+enabled = true

@@ -153,6 +153,51 @@ def test_problems_reset_on_a_clean_refresh(app: FastAPI, fake_mealie: FakeMealie
         assert service.problems == ()
 
 
+def test_full_detail_reads_every_recipe_and_refreshes_tags(
+    app: FastAPI, fake_mealie: FakeMealie
+) -> None:
+    soup = fake_mealie.add_recipe("Soup", ["leek"])
+    fake_mealie.add_recipe("Stew", ["beef"])
+    with _session(app) as session:
+        service = _service(session, fake_mealie)
+        service.refresh()
+        soup.tags = ["Not a meal"]
+        soup.categories = ["Side"]
+        fake_mealie.requests.clear()
+        recipes = {recipe.name: recipe for recipe in service.refresh(full_detail=True)}
+    assert sorted(_detail_gets(fake_mealie)) == ["/api/recipes/soup", "/api/recipes/stew"]
+    assert recipes["Soup"].tags == frozenset({"not a meal", "side"})
+    assert not service.detail_failed
+
+
+def test_detail_failed_is_reported_and_resets(app: FastAPI, fake_mealie: FakeMealie) -> None:
+    fake_mealie.add_recipe("Soup", ["leek"])
+    stew = fake_mealie.add_recipe("Stew", ["beef"])
+    fake_mealie.fail_detail_on("stew")
+    with _session(app) as session:
+        service = _service(session, fake_mealie)
+        service.refresh(full_detail=True)
+        assert service.detail_failed
+        assert len(service.problems) == 1
+        fake_mealie.allow_detail_on("stew")
+        service.refresh(full_detail=True)
+        assert not service.detail_failed
+        fake_mealie.update_recipe(stew, ingredients=["lamb"])
+        fake_mealie.fail_detail_on("stew")
+        service.refresh()
+        assert service.detail_failed
+
+
+def test_auth_error_on_full_detail_fails_the_refresh(app: FastAPI, fake_mealie: FakeMealie) -> None:
+    fake_mealie.add_recipe("Soup", ["leek"])
+    fake_mealie.fail_detail_on("soup", status=401)
+    with _session(app) as session:
+        service = _service(session, fake_mealie)
+        with pytest.raises(MealieAuthError):
+            service.refresh(full_detail=True)
+        assert not service.detail_failed
+
+
 def test_auth_error_on_detail_fails_the_refresh(app: FastAPI, fake_mealie: FakeMealie) -> None:
     fake_mealie.add_recipe("Soup", ["leek"])
     fake_mealie.fail_detail_on("soup", status=401)
