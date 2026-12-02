@@ -75,6 +75,11 @@ A change is tested when:
 - No real clock or randomness: inject `FixedClock`; pass `seed` to the planner and the plan
   form. Tie cases assert the set of allowed outcomes, or a specific outcome for a fixed seed.
 - Each test gets its own `tmp_path` database. No test depends on another's order.
+- Background plan runs (ADR-015): replace the launcher through `create_app(overrides=...)`, or hold
+  a fake with a `threading.Event` to keep a step running. Never sleep to wait for a step, and let
+  every run finish before the test ends.
+- Mealie reply shapes the fake cannot be checked against in CI come from `tests/fakes/recorded/`
+  (ADR-017).
 
 ## Contract tests
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (RUN-2026-11-29-PROJECT-ARCH); settings UI amended by ADR-013 (RUN-2026-12-01-PROJECT-ARCHREV)
+Accepted (RUN-2026-11-29-PROJECT-ARCH); settings UI amended by ADR-013 (RUN-2026-12-01-PROJECT-ARCHREV); "Long operations ... no background jobs" no longer holds for Make plan and Regenerate (ADR-015, RUN-2026-12-02-PROJECT-ARCHREV)
 
 ## Context
 

@@ -89,3 +89,21 @@ still passing (AT-019, AT-022 and AT-027 minus their superseded tests), the migr
 runs them with real keys before release).
 
 Size: M (5 tasks, T040 to T044).
+
+## M6 — Make plan works end to end and shows its progress (increment 5)
+
+Goal: on a real library, web suggestions appear and the app works towards the chosen number,
+ingredient classification finishes (or says what failed), the useless "Approximate plan" notice is
+gone, Make plan and Regenerate show their progress, and Check key and Save sit together. Follows
+the change PRD's single milestone unchanged (no change to its Delivery Milestones).
+
+PRD features (change PRD 005): C1 (plain-string ingredient lines), C2 (suggestion target), C3
+(classification batches, failure message, logging), C4 (no approximate notice), C5 (button row),
+N1 (progress overlay and plan list).
+
+Exit criteria: AT-034 to AT-040 enabled and passing, AT-001 to AT-033 still passing as before, the
+migration test for revision `0009`, the browser flows (Make plan through the overlay, button row),
+the contract tests in CI as they are, and the live smoke test that a Make plan run adds a web
+suggestion (written; a human runs it with real keys).
+
+Size: L (8 tasks, T045 to T052).

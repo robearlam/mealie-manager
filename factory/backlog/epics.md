@@ -32,6 +32,11 @@ list), then T041 (Change model on the card) and T042 (model errors), T043 (tag r
 of the others) at any point after T040, then T044 (browser flow and smoke tests). E13 to E15 are the
 M5 epics.
 
+Task order M6 (increment 5): T045 (scrape lines), T046 (classification, revision `0009`), T047
+(suggestion target), then T048 and T049 (small, independent), then T050 (Make plan overlay), T051
+(Regenerate overlay and plan list) and T052 (browser and smoke tests). E16 to E18 are the M6 epics;
+see `factory/increments/5/plan.md`.
+
 Acceptance tests are written as pending files under `tests/acceptance/`, one file per PRD feature.
 `tests/acceptance/helpers.py` documents the fixtures and test-visible contracts that T001 and the
 feature tasks must provide.
@@ -73,6 +78,13 @@ feature tasks must provide.
 | AT-031 | M5 | C2: card shows the model, Change model, Save, Cancel, rejected stored key, Choose model | `test_f30_change_model.py` | T041 |
 | AT-032 | M5 | C3: 404 and 400 say to choose another model, plan still shows (supersedes the 404 test of AT-027) | `test_f31_model_errors.py` | T042 |
 | AT-033 | M5 | N2: one-time tag re-read on the first plan, none on the second, retried after a failure | `test_f32_tags_reread.py` | T043 |
+| AT-034 | M6 | C1: plain-string ingredient lines make a suggestion, blank lines only is dropped | `test_f33_scrape_lines.py` | T045 |
+| AT-035 | M6 | C2: shortfall asked again, three searches at most with "Found n of target", zero, empty slots | `test_f34_suggestion_target.py` | T047 |
+| AT-036 | M6 | C3: cut-off batches split, ingredient failure message, log without the key | `test_f35_ingredient_batches.py` | T046 |
+| AT-037 | M6 | C4: no "Approximate plan" text | `test_f36_no_approximate_notice.py` | T048 |
+| AT-038 | M6 | C5: Check key then Save below status and model; Save then Cancel | `test_f37_button_row.py` | T049 |
+| AT-039 | M6 | N1: Make plan overlay steps, skips, warning, Mealie failure, no-JavaScript path | `test_f38_progress_overlay.py` | T050 |
+| AT-040 | M6 | N1: Regenerate overlay, plan list, closed page keeps the message | `test_f39_regenerate_and_plan_list.py` | T051 |
 
 ## E1 — Foundation and access
 
@@ -187,6 +199,28 @@ Tasks: T043 One-time tag re-read.
 Goal: prove the picker in a real browser and the recommended models against the real providers.
 
 Tasks: T044 Model picker browser flow and smoke tests.
+
+## E16 — Real-library fixes
+
+Goal: web suggestions and ingredient classification work against a real Mealie and a real library,
+and the notices tell the truth (ADR-016, ADR-017).
+
+Tasks: T045 Plain-string ingredient lines; T046 Classification batches, failure message and
+logging; T047 Web suggestion target; T048 Remove the approximate notice; T049 Check key and Save
+row.
+
+## E17 — Progress overlay
+
+Goal: Make plan and Regenerate run in the background behind a progress overlay, and finished plans
+are listed (ADR-015).
+
+Tasks: T050 Make plan progress overlay; T051 Regenerate overlay and plan list.
+
+## E18 — Run verification
+
+Goal: prove the overlay and button row in a real browser and a web suggestion against real services.
+
+Tasks: T052 Browser flows and live smoke test.
 
 ## E7 — Web suggestions verification
 
