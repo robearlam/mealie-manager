@@ -5,13 +5,22 @@ from urllib.parse import urlparse
 import pytest
 from playwright.sync_api import Page, expect
 
+from mealie_manager.domain.models import ModelInfo
 from tests.browser.conftest import setup_and_login, tid
 from tests.conftest import LiveServer
+from tests.fakes.fake_llm import FakeUrlFinder
 from tests.fakes.fake_mealie import FakeMealie
 
 pytestmark = pytest.mark.browser
 
 PROVIDER_KEY = "sk-test-9876"
+# Invented ids: the recommended (mini) one is not the newest, and is long enough to stress a phone.
+RECOMMENDED_MODEL = "gpt-9-mini-2099-01-01-preview"
+PICKER_MODELS = (
+    ModelInfo("gpt-9", 30, True),
+    ModelInfo(RECOMMENDED_MODEL, 20, True),
+    ModelInfo("gpt-8", 10, True),
+)
 
 
 def _mealie_test(page: Page, fake_mealie: FakeMealie) -> None:
@@ -110,9 +119,15 @@ def _check_fits(page: Page, testid: str, width: int) -> None:
         ".map(e => e.tagName + ' ' + (e.dataset.testid || e.className)).slice(0, 8)"
     )
     assert scroll <= client, f"{testid} at {width}: {scroll} > {client}: {wide}"
+    spilled = page.evaluate(
+        "[...document.querySelectorAll('.summary-card [role=status]')].filter(e =>"
+        " e.getBoundingClientRect().bottom >"
+        " e.closest('.summary-card').getBoundingClientRect().bottom).length"
+    )
+    assert spilled == 0, f"{testid} at {width}: a status line spills out of its card"
     if width > 375:
         return
-    controls = page.locator("main button, main a.btn")
+    controls = page.locator("main button, main a.btn, main select, #ai-providers input")
     for index in range(controls.count()):
         control = controls.nth(index)
         if not control.is_visible():
@@ -147,6 +162,85 @@ def test_settings_card_states_fit_at_width(
     _check_fits(page, "provider-remove-prompt", width)
 
 
+def _check_picker_key(page: Page, width: int) -> None:
+    """Save waits for a check; the check selects the recommended model, not the newest."""
+    page.select_option("#provider-picker", "openai")
+    expect(page.locator(tid("provider-openai-form"))).to_be_visible()
+    page.fill("#provider-openai-api-key", PROVIDER_KEY)
+    select = page.locator(tid("provider-model-select"))
+    expect(page.locator(tid("provider-save"))).to_be_disabled()
+    expect(select).to_have_count(0)
+    _check_fits(page, "provider-openai-form", width)
+
+    page.locator(tid("provider-check")).click()
+    expect(page.locator(tid("provider-openai-status"))).to_have_text(
+        "Key accepted — choose a model"
+    )
+    expect(select).to_have_value(RECOMMENDED_MODEL)
+    expect(select.locator("option:checked")).to_have_text(f"{RECOMMENDED_MODEL} (recommended)")
+    expect(page.locator(tid("provider-save"))).to_be_enabled()
+    _check_fits(page, "provider-openai-form", width)
+
+
+def _choose_and_save(page: Page, model: str, width: int) -> None:
+    page.locator(tid("provider-model-select")).select_option(model)
+    page.locator(tid("provider-save")).click()
+    expect(page.locator(tid("provider-model"))).to_have_text(f"Model: {model}")
+    _check_fits(page, "provider-card", width)
+
+
+def _open_change_model(page: Page, current: str, width: int) -> None:
+    page.locator(tid("provider-change-model")).click()
+    expect(page.locator(tid("provider-model-select"))).to_have_value(current)
+    expect(page.locator(tid("provider-model-save"))).to_be_visible()
+    expect(page.locator(tid("provider-model-cancel"))).to_be_visible()
+    _check_fits(page, "provider-model-select", width)
+
+
+def _expect_card_model(page: Page, model: str, width: int) -> None:
+    """The card shows ``model`` with no dropdown, both now and after a reload."""
+    for reload in (False, True):
+        if reload:
+            page.reload()
+        expect(page.locator(tid("provider-model-select"))).to_have_count(0)
+        expect(page.locator(tid("provider-model"))).to_have_text(f"Model: {model}")
+        _check_fits(page, "provider-card", width)
+
+
+@pytest.mark.parametrize("width", [1280, 375])
+def test_model_picker_flow(
+    page: Page, live_server: LiveServer, fake_finder: FakeUrlFinder, width: int
+) -> None:
+    fake_finder.models = list(PICKER_MODELS)
+    urls: list[str] = []
+    page.on("request", lambda request: urls.append(request.url))
+    page.set_viewport_size({"width": width, "height": 800})
+    setup_and_login(page, live_server)
+    page.goto(live_server.url + "/settings")
+
+    _check_picker_key(page, width)
+    _choose_and_save(page, "gpt-8", width)
+
+    _open_change_model(page, "gpt-8", width)
+    page.locator(tid("provider-model-select")).select_option("gpt-9")
+    page.locator(tid("provider-model-cancel")).click()
+    _expect_card_model(page, "gpt-8", width)
+
+    _open_change_model(page, "gpt-8", width)
+    page.locator(tid("provider-model-select")).select_option("gpt-9")
+    page.locator(tid("provider-model-save")).click()
+    _expect_card_model(page, "gpt-9", width)
+
+    _assert_same_origin(urls, live_server)
+
+
+def _assert_same_origin(urls: list[str], live_server: LiveServer) -> None:
+    origin = urlparse(live_server.url).netloc
+    checked = [u for u in urls if not u.startswith(("data:", "blob:"))]
+    assert checked
+    assert [u for u in checked if urlparse(u).netloc != origin] == []
+
+
 def test_settings_flows_make_no_external_requests(
     page: Page, live_server: LiveServer, fake_mealie: FakeMealie
 ) -> None:
@@ -165,6 +259,4 @@ def test_settings_flows_make_no_external_requests(
     page.locator(tid("provider-remove-confirm")).get_by_role("button").click()
     expect(page.locator(tid("provider-picker"))).to_be_visible()
     page.evaluate("document.fonts.ready.then(() => true)")
-    origin = urlparse(live_server.url).netloc
-    checked = [u for u in urls if not u.startswith(("data:", "blob:"))]
-    assert [u for u in checked if urlparse(u).netloc != origin] == []
+    _assert_same_origin(urls, live_server)

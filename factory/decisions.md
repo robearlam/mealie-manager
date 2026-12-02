@@ -660,3 +660,12 @@
 ## T042 QA (RUN-2026-12-02-T042-QA)
 
 - T042 (RUN-2026-12-02-T042-QA): Every 400 on a web-search or classification request keeps mapping to `LlmModelRejectedError`, including 400s unrelated to the model (such as low credit) — PRD C3 and ADR-014 require it; the correctness-pass finding is not sent back to Build.
+
+## T044 Plan (RUN-2026-12-02-T044-PLAN)
+
+- T044 (RUN-2026-12-02-T044-PLAN): The browser flow is a new test in `tests/browser/test_settings_cards.py` with its own fake model list — the default fake has no family marker, so it cannot show a recommendation being selected.
+- T044 (RUN-2026-12-02-T044-PLAN): The browser flow uses the `openai` provider with invented ids, the recommended one not newest — this separates "recommended selected" from "first selected".
+- T044 (RUN-2026-12-02-T044-PLAN): The smoke tests fail when a provider has no recommended model, with no fallback to the newest — the task asks to confirm the recommended model, and a fallback would hide that none exists.
+- T044 (RUN-2026-12-02-T044-PLAN): A web-search smoke request "completes" when it raises no `LlmError`; an empty URL list still passes — a live search may find nothing, and the T020 position stands.
+- T044 (RUN-2026-12-02-T044-PLAN): "44 px targets" covers selects and the key input as well as buttons and button links — the model dropdown is the new control.
+- T044 (RUN-2026-12-02-T044-PLAN): The settings mockup binds only for section layout, card, field and button styling — its provider rows are superseded by ADR-013 and ADR-014.

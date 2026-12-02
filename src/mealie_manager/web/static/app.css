@@ -1150,6 +1150,13 @@ button.pill:disabled {
     align-items: stretch;
   }
 
+  /* In a column, the row layout's flex bases would become heights. */
+  .summary-main,
+  .confirm-prompt p,
+  .summary-card [role="status"] {
+    flex: none;
+  }
+
   .summary-actions .btn,
   .summary-actions button,
   .confirm-actions .btn,
