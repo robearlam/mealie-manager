@@ -67,6 +67,15 @@ Model picker (increment 4, ADR-014): `provider-model-select` (the `model` select
 recommended model reads "<id> (recommended)"), `provider-save`, `provider-check`,
 `provider-change-model`, `provider-choose-model`, `provider-model-save`, `provider-model-cancel`,
 `error-model`, `model-notice`. `provider-model` reads "Model: <model>" or "Model: none chosen".
+Plan runs (increment 5, ADR-015): `run-overlay`, `run-step-<read|sort|build|search|check>` (with
+`data-state="waiting|running|done|skipped|warning|failed"`), `run-step-message`, `run-found`
+("<n> of <target> found"), `run-back`, `plans-link`, `plan-list`, `plan-list-item-<id>`.
+
+- **Progress overlay (ADR-015):** a fixed full-page layer with `role="dialog"` and
+  `aria-modal="true"`; no close control while running. Each step shows its state in text as well as
+  colour and icon. Spinner and ticks are CSS only, using tokens.
+- **Provider forms:** status line and Model dropdown first, then one button row: **Check key** then
+  **Save** (Add form); **Save** then **Cancel** (Change model).
 
 ## HTTP routes
 
@@ -79,7 +88,9 @@ Validation failure → 422 re-render. Guarded by `require_login` unless marked p
 | `GET/POST /login` (public), `POST /logout` | session |
 | `GET /healthz` (public) | `{"status":"ok"}` for Docker healthcheck |
 | `GET /` | plan form |
-| `POST /plans` | create + generate (fields: `start`, `days`, `people`, `meals`, `leftovers`, optional `seed`) |
+| `POST /plans` | create + generate (fields: `start`, `days`, `people`, `meals`, `leftovers`, optional `seed`); with `HX-Request`, start a run and return the overlay (also for regenerate) |
+| `GET /plans` | plan list |
+| `GET /runs/{run_id}`, `/runs/{run_id}/dismiss` | run progress (polled) / clear a failed overlay; `run_id` is an opaque token |
 | `GET /plans/{plan_id}` | plan review page |
 | `POST /plans/{plan_id}/regenerate` | new seed, plan again preferring recipes not in this plan (ADR-012) |
 | `POST /plans/{plan_id}/slots/{slot_id}/swap` (`recipe_id`), `/clear` | edit |

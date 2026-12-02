@@ -57,7 +57,9 @@ Binding decisions: `factory/adr/ADR-001` to `ADR-008`. This file is how to apply
   `raise MealieUnreachableError(url) from exc`.
 - Services let typed errors propagate or convert them into result objects (e.g. save results
   per slot). Never `except Exception:` except at the one top-level handler in `main.py`, which
-  logs and renders a 500 page.
+  logs and renders a 500 page, and at the top of the plan-run worker thread (ADR-015).
+- A background thread builds its own session and clients. Never hold a SQLite write transaction
+  across a network call.
 - User-facing message strings live in the exception's `user_message` property or in
   `web/messages.py`; tests assert on the exact PRD text.
 - Never log or render API keys, the secret key, the password or its hash. Use

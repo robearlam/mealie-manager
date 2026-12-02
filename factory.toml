@@ -5,4 +5,6 @@ project = "mealie-manager"
 commit = "3823965ca88fc07a7ac958cf033a2aa9c3e6c712"
 
 [checkpoints]
-after_intake = true      # pause after Intake for the human's review
+after_intake = false
+after_decomposition = false
+per_milestone = false

@@ -68,6 +68,9 @@ New migration: `uv run alembic revision --autogenerate -m "<what>"`.
   `domain/reuse.py`; the planner, insights and suggestions must not re-implement them.
 - Secrets: encrypted with keys derived from `MEALIE_MANAGER_SECRET_KEY`; never log or render
   them (show `••••` + last 4).
+- Make plan and Regenerate run in a background thread behind HTMX, and synchronously without it;
+  both go through `services/plan_run.py` (ADR-015). The thread builds its own session and clients,
+  and no SQLite write transaction is held across a network call.
 - Schema changes only through new Alembic revisions.
 - Tests read HTML via `data-testid` attributes listed in the design standard.
 - Add dependencies with `uv add`; commit `uv.lock`.

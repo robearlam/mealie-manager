@@ -39,6 +39,7 @@ No acceptance test is to be superseded in this increment.
 4. **Find more.** C2 describes the target for "each new plan" and does not mention the **Find more** button, which uses the same discovery code. Reading chosen: Find more keeps today's single request, its "nothing new" message and no shortfall message or overlay. Regenerate produces a new set of slots and suggestions, so the target and the 3-request limit apply to it.
 5. **Mealie errors after step 1.** N1 names only step 1 as stopping the plan. Today a Mealie error while reading meal-plan history (during building) also stops it. Reading chosen: keep that. Step 3 turns red with today's message and no plan is stored (for Regenerate, the old plan is unchanged). A Mealie error during step 5 keeps today's behaviour (the plan is kept and the message shown), so that step turns amber.
 6. **Web-search messages are not stored.** N1 says the plan appears later if the page is closed, but the discovery message reaches the plan page only through a one-time session flash, which a background thread cannot write. Reading chosen: when the overlay opens the plan, the message shows as it does today. If the page was closed, the message may be lost. The architecture may store it with the plan.
+   **Resolved at the checkpoint (human decision):** store the discovery message (and the shortfall message) with the plan, so the plan page shows it even when the overlay page was closed. Conflicts 1 to 5 are accepted with the readings above.
 
 ## Assumptions
 
@@ -56,6 +57,7 @@ No acceptance test is to be superseded in this increment.
 ## Risks
 
 - **The contract tests may not catch C1.** Real Mealie v2.8.0 refuses to fetch private and local addresses, so `tests/contract/test_mealie_scrape.py` asserts only a 500 for the local fixture server. Starting a container in CI does not by itself check the preview's shape. That needs a fixture page Mealie will fetch (a public address or a container network it accepts), or another source of the scraper's output. The architecture must settle this, or the PRD's aim "a mismatch with real Mealie, like C1, fails CI" is not met.
+  **Resolved at the checkpoint (human decision):** keep the Mealie v2.8.0 container in CI for the contract tests of the other endpoints. Cover C1 with a recorded real Mealie v2.8.0 `test-scrape-url` reply as a test fixture: schema.org shape with `recipeIngredient` as plain strings, for example "Beef Stew" with `["1.2 kg / 2.4lb    chuck beef (, cut into 3.5 cm / 1.5\" cubes (Note 1))", "1/2 tsp black pepper", "3 tbsp olive oil (, divided)"]`. `FakeMealie`'s test-scrape returns that shape by default. Don't depend on a live public website in CI.
 - **CI workflow files are under `.github/`**, which the factory guard restricts. The workflow was not inspected during intake, and the delivering task may need a human or a permitted route.
 - **Background work and SQLite:** the worker needs its own session and Mealie and provider clients; concurrent writes, double-clicks and two runs at once need handling.
 - **Overlay tests** must be deterministic ("steps slowed in tests") without real clock waits.
