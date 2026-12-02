@@ -215,6 +215,12 @@ def test_request_carries_model_and_web_search_tool(api: FakeAnthropicApi) -> Non
     assert "bad.test" in prompt
 
 
+def test_request_prompt_lists_the_excluded_pages(api: FakeAnthropicApi) -> None:
+    api.respond("POST", "/v1/messages", 200, message(text('{"urls": []}')))
+    api.finder().find_recipe_urls(["leek"], 3, [], ["https://a.test/seen"])
+    assert "- https://a.test/seen" in api.body()["messages"][0]["content"]
+
+
 def test_no_blocked_domains_without_exclusions(api: FakeAnthropicApi) -> None:
     api.respond("POST", "/v1/messages", 200, message(text('{"urls": []}')))
     api.finder().find_recipe_urls(["leek"], 3, [])

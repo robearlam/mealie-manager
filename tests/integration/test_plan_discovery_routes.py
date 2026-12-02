@@ -159,7 +159,8 @@ def test_regenerate_clears_and_reruns_discovery(
     assert len(suggestions(page(first))) == 1
     response = logged_in_client.post(f"/plans/{plan_id(first)}/regenerate", headers=HX)
     assert len(suggestions(page(response))) == 1
-    assert len(fake_finder.calls) == 2
+    assert page(response).text("discovery-status") == "Found 1 of 3 web recipes"
+    assert len(fake_finder.calls) == 6  # three searches each for create and regenerate
     with app.state.session_factory() as session:
         assert len(session.scalars(select(Suggestion)).all()) == 1
 

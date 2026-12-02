@@ -1,7 +1,8 @@
 """Web discovery for a generated plan: drops, placement, outages (F06)."""
 
 import datetime as dt
-from collections.abc import Iterator
+import sqlite3
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 import httpx
@@ -20,6 +21,7 @@ from mealie_manager.domain.models import (
     Meal,
     MealplanEntry,
     PlanRequest,
+    RecipeToClassify,
     ScrapePreview,
 )
 from mealie_manager.services.classification import ClassificationService
@@ -53,7 +55,7 @@ class Flaky(MealieClient):
 
 class Down(FakeUrlFinder):
     def find_recipe_urls(
-        self, ingredients: object, count: int, exclude_domains: object
+        self, ingredients: object, count: int, exclude_domains: object, exclude_urls: object = ()
     ) -> list[str]:
         raise LlmUnavailableError("Anthropic")
 
@@ -842,6 +844,180 @@ def test_rerun_skips_stored_urls_and_pending_targets(env: Env) -> None:
     again = env.service().discover(plan_id)
     assert (again.stored, again.status) == (0, None)
     assert again.asked > 0
+
+
+# -- the suggestion target (F34) -----------------------------------------------------------------
+
+ABOUT = "https://example.com/about"
+
+
+class DownAfterOne(FakeUrlFinder):
+    """The first search works; every later one fails."""
+
+    def find_recipe_urls(
+        self,
+        ingredients: Sequence[str],
+        count: int,
+        exclude_domains: Sequence[str],
+        exclude_urls: Sequence[str] = (),
+    ) -> list[str]:
+        found = super().find_recipe_urls(ingredients, count, exclude_domains, exclude_urls)
+        if len(self.calls) > 1:
+            raise LlmUnavailableError("Anthropic")
+        return found
+
+
+def _pages(env: Env) -> None:
+    _chicken(env)
+    add_page(env.mealie, URL, "One", ["chicken", "rice"])
+    add_page(env.mealie, URL2, "Two", ["chicken", "peppers"])
+    add_page(env.mealie, URL3, "Three", ["rice", "peppers"])
+
+
+def test_follow_ups_ask_for_the_shortfall_and_stop_at_the_target(env: Env) -> None:
+    _pages(env)
+    env.finder.replies = [[URL], [URL2, URL3], [ABOUT]]
+    result = env.service().discover(env.plan(), max_requests=3)
+    assert (result.asked, result.stored, result.status) == (3, 3, None)
+    assert [call.count for call in env.finder.calls] == [3, 2]
+
+
+def test_every_survivor_is_stored_even_past_the_target(env: Env) -> None:
+    _pages(env)
+    env.count(1)
+    env.finder.urls = [URL, URL2, URL3]
+    result = env.service().discover(env.plan(), max_requests=3)
+    assert (result.asked, result.stored, result.status) == (1, 3, None)
+    assert len(env.finder.calls) == 1
+
+
+def test_later_searches_exclude_every_url_seen_and_never_scrape_one_twice(env: Env) -> None:
+    _pages(env)
+    env.sites.add("seriouseats.com", "deny")
+    env.sites.add("bbcgoodfood.com", "allow")
+    env.mealie.fail_detail_on("one")
+    env.finder.replies = [[URL3, URL2, ABOUT, URL], [URL3 + "/", ABOUT, URL]]
+    result = env.service().discover(env.plan(), max_requests=3)
+    assert env.finder.calls[0].excluded_urls == ()
+    assert env.finder.calls[1].excluded_urls == tuple(sorted([URL, URL2, URL3, ABOUT]))
+    assert len(env.scrapes()) == 3  # the denied site is never fetched
+    assert (result.stored, result.status) == (1, "Found 1 of 3 web recipes")
+    assert len(env.finder.calls) == 3  # empty replies count
+
+
+def test_a_single_search_sends_the_stored_urls_and_reports_no_shortfall(env: Env) -> None:
+    _pages(env)
+    env.finder.urls = [URL]
+    plan_id = env.plan()
+    first = env.service().discover(plan_id)
+    assert (first.stored, first.status) == (1, None)
+    env.service().discover(plan_id)
+    assert env.finder.calls[1].excluded_urls == (URL,)
+
+
+def test_auto_imports_count_towards_the_number_found(env: Env) -> None:
+    _pages(env)
+    env.count(2)
+    env.sites.add("bbcgoodfood.com", "allow")
+    env.finder.replies = [[URL]]
+    result = env.service().discover(env.plan(2), max_requests=3)
+    assert env.rows()[0].status == "auto_imported"
+    assert (result.stored, result.status) == (1, "Found 1 of 3 web recipes")
+
+
+def test_auto_import_notes_come_before_the_shortfall(env: Env) -> None:
+    _chicken(env)
+    add_page(env.mealie, URL, "Tofu", ["tofu"])
+    env.sites.add("bbcgoodfood.com", "allow")
+    env.finder.replies = [[URL]]
+    result = env.service().discover(env.plan(), max_requests=3)
+    assert result.status == (
+        "Imported Tofu. Pick it from a slot's options. Found 1 of 3 web recipes"
+    )
+
+
+def test_a_failing_follow_up_keeps_rows_and_shows_only_the_error(
+    env: Env, caplog: pytest.LogCaptureFixture
+) -> None:
+    _chicken(env)
+    add_page(env.mealie, URL, "Tofu", ["tofu"])
+    env.sites.add("bbcgoodfood.com", "allow")  # leaves a note that must not be shown
+    env.finder = DownAfterOne(urls=[URL])
+    with caplog.at_level("WARNING"):
+        result = env.service().discover(env.plan(), max_requests=3)
+    assert (result.asked, result.stored, result.status) == (3, 1, "Anthropic is unavailable")
+    assert len(env.rows()) == 1
+    assert len(env.finder.calls) == 2
+    (record,) = [r for r in caplog.records if r.name.endswith("services.suggestion")]
+    text = record.getMessage()
+    for expected in ("anthropic", "m1", "web_search", "LlmUnavailableError"):
+        assert expected in text
+    assert "sk-test" not in text
+    assert "is unavailable" not in text
+    assert record.exc_info is None
+
+
+def test_a_mealie_error_ends_the_searches_with_only_its_message(env: Env) -> None:
+    _pages(env)
+    env.finder.urls = [URL, URL2]
+    flaky = Flaky(env.mealie.base_url, env.mealie.api_key, env.mealie.transport)
+    result = env.service(flaky).discover(env.plan(), max_requests=3)
+    assert (result.stored, result.status) == (1, "Mealie rejected the API key (401)")
+    assert len(env.finder.calls) == 1
+
+
+def test_no_write_transaction_is_open_during_network_calls(cenv: ClassifiedEnv) -> None:
+    database = cenv.session.get_bind().engine.url.database
+    assert database is not None
+    checked: list[str] = []
+
+    def unlocked(step: str) -> None:
+        other = sqlite3.connect(database, timeout=0, isolation_level=None)
+        try:
+            other.execute("BEGIN IMMEDIATE")  # raises "database is locked" if a write is open
+            other.execute("ROLLBACK")
+        finally:
+            other.close()
+        checked.append(step)
+
+    class Finder(FakeUrlFinder):
+        def find_recipe_urls(
+            self,
+            ingredients: Sequence[str],
+            count: int,
+            exclude_domains: Sequence[str],
+            exclude_urls: Sequence[str] = (),
+        ) -> list[str]:
+            unlocked("search")
+            return super().find_recipe_urls(ingredients, count, exclude_domains, exclude_urls)
+
+    class Classifier(FakeClassifier):
+        def classify_recipes(
+            self, recipes: Sequence[RecipeToClassify]
+        ) -> dict[str, frozenset[Meal]]:
+            unlocked("classify")
+            return super().classify_recipes(recipes)
+
+    class Client(MealieClient):
+        def test_scrape(self, url: str) -> ScrapePreview:
+            unlocked("scrape")
+            return super().test_scrape(url)
+
+        def create_from_url(self, url: str) -> str:
+            unlocked("create")
+            return super().create_from_url(url)
+
+    _pages(cenv)
+    cenv.attach(Classifier())
+    cenv.finder = Finder(replies=[[URL, URL2, URL3]])
+    cenv.sites.add("bbcgoodfood.com", "allow")
+    cenv.sites.add("seriouseats.com", "allow")
+    cenv.mealie.fail_detail_on("two")
+    client = Client(cenv.mealie.base_url, cenv.mealie.api_key, cenv.mealie.transport)
+    result = cenv.service(client).discover(cenv.plan(), max_requests=3)
+    assert result.stored == 2
+    assert {"search", "classify", "scrape", "create"} <= set(checked)
+    assert (checked.count("scrape"), checked.count("create")) == (3, 2)
 
 
 def test_reply_text_is_never_stored_or_sent_to_mealie(env: Env) -> None:

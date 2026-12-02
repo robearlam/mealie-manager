@@ -55,11 +55,15 @@ class OpenAiUrlFinder(ClassifierMixin):
         ]
 
     def find_recipe_urls(
-        self, ingredients: Sequence[str], count: int, exclude_domains: Sequence[str]
+        self,
+        ingredients: Sequence[str],
+        count: int,
+        exclude_domains: Sequence[str],
+        exclude_urls: Sequence[str] = (),
     ) -> list[str]:
         """Ask for recipe page URLs and keep only the URLs from the reply (F06)."""
         # The web_search tool only has an allow-list, so excluded domains go in the prompt.
-        prompt = build_prompt(ingredients, count, exclude_domains)
+        prompt = build_prompt(ingredients, count, exclude_domains, exclude_urls)
         model = require_model(PROVIDER_NAME, self.model)
         try:
             response = self._client.responses.create(

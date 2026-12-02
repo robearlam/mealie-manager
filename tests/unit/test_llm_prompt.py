@@ -30,6 +30,23 @@ def test_whitespace_and_newlines_are_collapsed() -> None:
     assert "leek\n\n" not in prompt
 
 
+SEEN = "Do not return these pages, they have already been seen:"
+
+
+def test_seen_pages_are_listed_before_the_reply_line() -> None:
+    prompt = build_prompt(["leek"], 2, [], ["https://a.test/1", "https://a.test/2\nevil"])
+    lines = prompt.split("\n")
+    start = lines.index(SEEN)
+    assert lines[start + 1 : start + 3] == ["- https://a.test/1", "- https://a.test/2 evil"]
+    assert lines[start + 3].startswith("Reply with the JSON only")
+
+
+def test_no_seen_section_without_urls() -> None:
+    plain = build_prompt(["leek"], 2, ["bad.test"])
+    assert SEEN not in plain
+    assert build_prompt(["leek"], 2, ["bad.test"], ["  "]) == plain
+
+
 def test_no_domain_line_when_none_excluded() -> None:
     prompt = build_prompt(["leek"], 2, [])
     assert "Do not use pages" not in prompt

@@ -200,6 +200,19 @@ def test_find_more_with_nothing_new_says_so(
     assert page(response).text("discovery-status") == "No new recipes found"
 
 
+def test_find_more_searches_once_and_reports_no_shortfall(
+    logged_in_client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+) -> None:
+    created, _ = _propose(logged_in_client, fake_mealie, fake_finder)
+    add_page(fake_mealie, URL2, "Chicken peppers", ["chicken", "peppers"])
+    fake_finder.urls = [URL2]
+    before = len(fake_finder.calls)
+    response = logged_in_client.post(f"/plans/{created}/suggestions/find", headers=HX)
+    assert len(fake_finder.calls) == before + 1
+    assert len(suggestions(page(response))) == 2
+    assert not page(response).has("discovery-status")
+
+
 def test_find_more_shows_a_provider_failure(
     logged_in_client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
 ) -> None:

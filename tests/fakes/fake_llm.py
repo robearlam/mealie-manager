@@ -34,11 +34,14 @@ class FinderCall:
     excluded_domains: tuple[str, ...]
     ingredients: tuple[str, ...] = ()
     count: int = 0
+    excluded_urls: tuple[str, ...] = ()
 
 
 @dataclass
 class FakeUrlFinder:
     urls: list[str] = field(default_factory=list)
+    # One URL list per search, in call order; empty means every search returns ``urls``.
+    replies: list[list[str]] = field(default_factory=list)
     reply_text: str | None = None
     provider: str = "anthropic"
     model: str | None = None
@@ -82,10 +85,15 @@ class FakeUrlFinder:
         return list(_DEFAULT_MODELS.get(self.provider, ()))
 
     def find_recipe_urls(
-        self, ingredients: Sequence[str], count: int, exclude_domains: Sequence[str]
+        self,
+        ingredients: Sequence[str],
+        count: int,
+        exclude_domains: Sequence[str],
+        exclude_urls: Sequence[str] = (),
     ) -> list[str]:
         self._reject_if_bad()
         self.reject_model(self.model)
+        index = len(self.calls)
         self.calls.append(
             FinderCall(
                 provider=self.provider,
@@ -93,9 +101,12 @@ class FakeUrlFinder:
                 excluded_domains=tuple(exclude_domains),
                 ingredients=tuple(ingredients),
                 count=count,
+                excluded_urls=tuple(exclude_urls),
             )
         )
-        return list(self.urls)
+        if not self.replies:
+            return list(self.urls)
+        return list(self.replies[index]) if index < len(self.replies) else []
 
 
 @dataclass(frozen=True)

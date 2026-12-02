@@ -313,7 +313,7 @@ task = "T047"
 path = "tests/acceptance/test_f34_suggestion_target.py"
 milestone = "M6"
 increment = 5
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-036"

@@ -41,6 +41,14 @@ def test_records_calls_and_returns_urls() -> None:
     assert call.count == 3
 
 
+def test_replies_are_returned_in_call_order_then_empty() -> None:
+    finder = FakeUrlFinder(urls=["https://a.test/u"], replies=[["https://a.test/1"], []])
+    assert finder.find_recipe_urls([], 1, []) == ["https://a.test/1"]
+    assert finder.find_recipe_urls([], 1, [], ["https://a.test/1"]) == []
+    assert finder.find_recipe_urls([], 1, []) == []
+    assert [call.excluded_urls for call in finder.calls] == [(), ("https://a.test/1",), ()]
+
+
 def test_defaults_are_empty() -> None:
     finder = FakeUrlFinder()
     assert finder.urls == []

@@ -80,7 +80,11 @@ class RecipeUrlFinder(Protocol):
         ...
 
     def find_recipe_urls(
-        self, ingredients: Sequence[str], count: int, exclude_domains: Sequence[str]
+        self,
+        ingredients: Sequence[str],
+        count: int,
+        exclude_domains: Sequence[str],
+        exclude_urls: Sequence[str] = (),
     ) -> list[str]:
         """Return recipe page URLs only, in reply order, de-duplicated."""
         ...
@@ -90,7 +94,12 @@ def _collapse(text: str) -> str:
     return " ".join(text.split())
 
 
-def build_prompt(ingredients: Sequence[str], count: int, exclude_domains: Sequence[str]) -> str:
+def build_prompt(
+    ingredients: Sequence[str],
+    count: int,
+    exclude_domains: Sequence[str],
+    exclude_urls: Sequence[str] = (),
+) -> str:
     """Prompt that asks only for URLs of existing recipe pages (F06)."""
     lines = [
         f"Use web search to find {count} existing recipe web pages that use these ingredients:",
@@ -100,6 +109,10 @@ def build_prompt(ingredients: Sequence[str], count: int, exclude_domains: Sequen
     if domains:
         lines.append("Do not use pages from these domains:")
         lines.extend(f"- {domain}" for domain in domains)
+    pages = [cleaned for url in exclude_urls if (cleaned := _collapse(url))]
+    if pages:
+        lines.append("Do not return these pages, they have already been seen:")
+        lines.extend(f"- {page}" for page in pages)
     lines.append(
         'Reply with the JSON only, in this shape: {"urls": ["https://..."]}. '
         "Each entry must be the address of a real page found by search."

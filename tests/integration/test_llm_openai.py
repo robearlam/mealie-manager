@@ -213,6 +213,12 @@ def test_request_carries_model_and_web_search_tool(api: FakeOpenAiApi) -> None:
     assert "bad.test" in body["input"]
 
 
+def test_request_prompt_lists_the_excluded_pages(api: FakeOpenAiApi) -> None:
+    reply(api, message('{"urls": []}'))
+    api.finder().find_recipe_urls(["leek"], 3, [], ["https://a.test/seen"])
+    assert "- https://a.test/seen" in api.body()["input"]
+
+
 def test_request_uses_the_configured_timeout(api: FakeOpenAiApi) -> None:
     reply(api, message('{"urls": []}'))
     api.finder().find_recipe_urls(["leek"], 1, [])

@@ -72,11 +72,15 @@ class GeminiUrlFinder(ClassifierMixin):
         ]
 
     def find_recipe_urls(
-        self, ingredients: Sequence[str], count: int, exclude_domains: Sequence[str]
+        self,
+        ingredients: Sequence[str],
+        count: int,
+        exclude_domains: Sequence[str],
+        exclude_urls: Sequence[str] = (),
     ) -> list[str]:
         """Ask for recipe page URLs and keep only the URLs from the reply (F06)."""
         # Gemini's GoogleSearch tool has no domain filter, so excluded domains go in the prompt.
-        prompt = build_prompt(ingredients, count, exclude_domains)
+        prompt = build_prompt(ingredients, count, exclude_domains, exclude_urls)
         config = types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())])
         model = require_model(PROVIDER_NAME, self.model)
         try:
