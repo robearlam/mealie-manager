@@ -690,3 +690,12 @@
 ## T048 QA (RUN-2026-12-02-T048-QA)
 
 - T048 (RUN-2026-12-02-T048-QA): Keep `PlanView.exhaustive` although the correctness pass found it is now unread — keeping it was the plan's decision and it changes no behaviour (spec question, non-blocking).
+
+## T047 plan (RUN-2026-12-02-T047-PLAN)
+
+- T047 (RUN-2026-12-02-T047-PLAN): `run.seen` is the excluded-URL list, filled before the drop rules in normalised form; unnormalisable URLs are left out — one set, same drop behaviour, and such URLs can never be stored.
+- T047 (RUN-2026-12-02-T047-PLAN): On a search or Mealie error, auto-import notes are not shown, only the error — the task says "shows only the error", matching today's Mealie-error behaviour.
+- T047 (RUN-2026-12-02-T047-PLAN): Find more also sends the plan's stored suggestion URLs as excluded — ADR-016 says every URL seen for the plan; URLs dropped earlier are not stored, so not resent.
+- T047 (RUN-2026-12-02-T047-PLAN): The log names the provider id and a model from a new `ProviderService.active_model()` — no other way to name the model without handling the key.
+- T047 (RUN-2026-12-02-T047-PLAN): The shortfall uses the existing neutral status style with no markup change — neither success nor failure; other mockup differences predate this task.
+- T047 (RUN-2026-12-02-T047-PLAN): Remove the unused `import pytest` with the AT-035 skip markers and set AT-035 `enabled = true` — lint would fail otherwise, and the manifest tracks what is on.
