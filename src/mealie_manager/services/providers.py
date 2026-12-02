@@ -111,6 +111,11 @@ class ProviderService:
         row = self._linked_row()
         return row.provider if row is not None and row.chosen_model else None
 
+    def active_model(self) -> str | None:
+        """The linked provider's chosen model, or None; the key is not read."""
+        row = self._linked_row()
+        return None if row is None else row.chosen_model
+
     def active_display_name(self) -> str | None:
         """Display name of the provider AI uses, or None when AI is off."""
         name = self.active_name()

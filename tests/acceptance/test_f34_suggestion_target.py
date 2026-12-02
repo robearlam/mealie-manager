@@ -9,8 +9,6 @@ Contract for the delivering task (ADR-016):
 
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import (
     add_page,
     link_provider,
@@ -32,7 +30,6 @@ def _setup(fake_mealie: Any) -> None:
         add_page(fake_mealie, url, f"Good web recipe {index}", ["chicken", "rice"])
 
 
-@pytest.mark.skip(reason="pending: F34 web suggestion target")
 def test_f34_the_shortfall_is_asked_for_again(
     logged_in_client, fake_mealie, fake_finder, fake_classifier
 ):
@@ -54,7 +51,6 @@ def test_f34_the_shortfall_is_asked_for_again(
     assert set(first) <= set(fake_finder.calls[1].excluded_urls)
 
 
-@pytest.mark.skip(reason="pending: F34 web suggestion target")
 def test_f34_three_searches_at_most_then_the_shortfall_is_shown(
     logged_in_client, fake_mealie, fake_finder
 ):
@@ -72,7 +68,6 @@ def test_f34_three_searches_at_most_then_the_shortfall_is_shown(
     assert len(fake_finder.calls) == 3
 
 
-@pytest.mark.skip(reason="pending: F34 web suggestion target")
 def test_f34_zero_makes_no_request(logged_in_client, fake_mealie, fake_finder):
     """PRD C2: 0 still turns web suggestions off, and makes no request."""
     _setup(fake_mealie)
@@ -86,7 +81,6 @@ def test_f34_zero_makes_no_request(logged_in_client, fake_mealie, fake_finder):
     assert fake_finder.calls == []
 
 
-@pytest.mark.skip(reason="pending: F34 web suggestion target")
 def test_f34_empty_slots_add_to_the_target(logged_in_client, fake_mealie, fake_finder):
     """PRD C2: the target is the setting plus one per empty slot (intake: also when the setting
     is 0)."""

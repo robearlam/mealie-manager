@@ -251,6 +251,12 @@ def test_request_carries_model_and_search_tool(api: FakeGeminiApi) -> None:
     assert "bad.test" in prompt
 
 
+def test_request_prompt_lists_the_excluded_pages(api: FakeGeminiApi) -> None:
+    api.reply(text('{"urls": []}'))
+    api.finder().find_recipe_urls(["leek"], 3, [], ["https://a.test/seen"])
+    assert "- https://a.test/seen" in api.body()["contents"][0]["parts"][0]["text"]
+
+
 def test_request_uses_the_configured_timeout(api: FakeGeminiApi) -> None:
     api.reply(text('{"urls": []}'))
     api.finder().find_recipe_urls(["leek"], 1, [])

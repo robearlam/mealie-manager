@@ -1,8 +1,9 @@
 """Web recipe discovery for a generated plan (F06).
 
 The linked provider's finder returns URLs; each one goes through a fixed pipeline of drops and
-Mealie's ``test_scrape``. Survivors are stored as ``pending`` suggestions. Nothing is written to
-Mealie here, and nothing from the LLM reply is kept except URLs.
+Mealie's ``test_scrape``. Survivors are stored as ``pending`` suggestions, each committed at once
+so no write transaction is open across a network call (ADR-015). Only allow-listed sites are
+imported into Mealie here, and nothing from the LLM reply is kept except URLs.
 """
 
 import logging
@@ -28,6 +29,7 @@ from mealie_manager.domain.ingredients import IngredientLabel, ingredient_keys, 
 from mealie_manager.domain.models import Meal, Placement, ScrapePreview, SiteRuleKind, SlotKind
 from mealie_manager.domain.suggestions import SuggestionFit, place, placement_fits
 from mealie_manager.messages import (
+    DISCOVERY_SHORTFALL,
     SUGGESTION_ALREADY_APPROVED,
     SUGGESTION_ALREADY_DENIED,
     SUGGESTION_DENIED,
@@ -46,6 +48,8 @@ from mealie_manager.services.providers import ProviderService
 from mealie_manager.services.site_rules import SiteRulesService
 
 logger = logging.getLogger(__name__)
+
+MAX_SEARCH_REQUESTS = 3  # searches per Make plan or Regenerate (ADR-016)
 
 
 class ReviewOutcome(StrEnum):
@@ -68,7 +72,8 @@ class ReviewResult:
 
 @dataclass(frozen=True, slots=True)
 class DiscoveryResult:
-    """``asked`` is the count given to the finder (0 = not called); ``status`` is a failure text."""
+    """``asked`` is the target, the first search's count (0 = not called); ``stored`` is the total
+    over all searches; ``status`` is a failure, note or shortfall text."""
 
     asked: int
     stored: int
@@ -138,27 +143,53 @@ class SuggestionService:
         self._suggestions = SuggestionRepository(session)
         self._denied = DeniedUrlRepository(session)
 
-    def discover(self, plan_id: int) -> DiscoveryResult:
-        """Ask the linked provider for recipe URLs and queue the ones that survive (F06)."""
+    def discover(self, plan_id: int, max_requests: int = 1) -> DiscoveryResult:
+        """Search until the target is met or ``max_requests`` is used up, queueing the URLs that
+        survive (F06, F34). A shortfall is reported only when more than one search is allowed."""
         if self._providers.active_name() is None:
             return DiscoveryResult(0, 0, None)
         run = self._start(plan_id)
         if run is None:
             return DiscoveryResult(0, 0, None)
         empties = sum(1 for state in run.states.values() if state.kind is SlotKind.EMPTY)
-        asked = self._settings.get().suggestion_count + empties
-        if asked == 0:
+        target = self._settings.get().suggestion_count + empties  # before the run edits states
+        if target == 0:
             return DiscoveryResult(0, 0, None)
         try:
             finder = self._providers.finder()
             if finder is None:
                 return DiscoveryResult(0, 0, None)
-            urls = self._ask(finder, run, asked)
+            error = self._search(finder, run, target, max_requests)
         except LlmError as exc:
-            return DiscoveryResult(asked, 0, exc.user_message)
-        status = self._process(run, urls) or ". ".join(run.notes) or None
-        self._session.commit()
-        return DiscoveryResult(asked, run.stored, status)
+            self._log_search_failure(exc)
+            error = exc.user_message
+        if error is not None:
+            return DiscoveryResult(target, run.stored, error)
+        notes = list(run.notes)
+        if max_requests > 1 and run.stored < target:
+            notes.append(DISCOVERY_SHORTFALL.format(found=run.stored, target=target))
+        return DiscoveryResult(target, run.stored, ". ".join(notes) or None)
+
+    def _search(
+        self, finder: RecipeUrlFinder, run: _Run, target: int, max_requests: int
+    ) -> str | None:
+        """Ask for what is still missing; the text of a Mealie error that stops the run."""
+        for _ in range(max_requests):
+            if run.stored >= target:
+                break
+            error = self._process(run, self._ask(finder, run, target - run.stored))
+            if error is not None:
+                return error
+        return None
+
+    def _log_search_failure(self, exc: LlmError) -> None:
+        """Provider, model, step and error class only: no key, message or traceback."""
+        logger.warning(
+            "Web search failed: provider=%s model=%s step=web_search error=%s",
+            self._providers.active_name(),
+            self._providers.active_model(),
+            type(exc).__name__,
+        )
 
     def approve(self, suggestion_id: int) -> ReviewResult | None:
         """Import a pending suggestion into Mealie and place it if it still fits (F07).
@@ -231,9 +262,9 @@ class SuggestionService:
         text = SUGGESTION_DENIED.format(title=row.title)
         return ReviewResult(row.plan_id, ReviewOutcome.DENIED, text)
 
-    def _ask(self, finder: RecipeUrlFinder, run: _Run, asked: int) -> list[str]:
+    def _ask(self, finder: RecipeUrlFinder, run: _Run, count: int) -> list[str]:
         exclude = sorted(e.domain for e in self._sites.list() if e.rule is SiteRuleKind.DENY)
-        return finder.find_recipe_urls(sorted(run.plan_keys), asked, exclude)
+        return finder.find_recipe_urls(sorted(run.plan_keys), count, exclude, sorted(run.seen))
 
     def _start(self, plan_id: int) -> _Run | None:
         plan = self._plans.get(plan_id)
@@ -285,10 +316,12 @@ class SuggestionService:
         return None
 
     def _consider(self, run: _Run, raw: str) -> None:
-        url = self._acceptable(run, raw)
-        if url is None:
+        url = normalise_url(raw)
+        if url is None or url in run.seen:
             return
-        run.seen.add(url)  # a repeat in the same reply is never fetched twice
+        run.seen.add(url)  # never fetched twice, and excluded from later searches even if dropped
+        if not self._acceptable(run, url):
+            return
         preview = self._scrape(url)
         if preview is None:
             return
@@ -320,6 +353,7 @@ class SuggestionService:
             placement=choice.kind.value,
             target_slot_id=target,
         )
+        self._session.commit()  # before any further call to Mealie or the classifier (ADR-015)
         placed = True
         if self._sites.rule_for(host) is SiteRuleKind.ALLOW:
             row = self._suggestions.get(suggestion_id)
@@ -328,6 +362,7 @@ class SuggestionService:
             result, placed = self._import_and_apply(row, "auto_imported")
             if result.outcome is ReviewOutcome.FAILED:
                 self._suggestions.delete(suggestion_id)
+                self._session.commit()
                 logger.warning("Auto-import dropped %s: %s", url, result.message)
                 return
             if not placed:
@@ -359,17 +394,12 @@ class SuggestionService:
             return None
         return SuggestionFit(names, meals)
 
-    def _acceptable(self, run: _Run, raw: str) -> str | None:
-        """The normalised URL when no drop rule applies before fetching, else None."""
-        url = normalise_url(raw)
-        host = url_host(url) if url is not None else None
-        if url is None or host is None:
-            return None
-        if self._sites.rule_for(host) is SiteRuleKind.DENY:
-            return None
-        if self._denied.is_denied(url) or url in run.seen or url in run.library_urls:
-            return None
-        return url
+    def _acceptable(self, run: _Run, url: str) -> bool:
+        """Whether no drop rule applies to the normalised URL before fetching."""
+        host = url_host(url)
+        if host is None or self._sites.rule_for(host) is SiteRuleKind.DENY:
+            return False
+        return not (self._denied.is_denied(url) or url in run.library_urls)
 
     def _scrape(self, url: str) -> ScrapePreview | None:
         """Mealie's preview, or None when the page is no recipe; other errors propagate."""

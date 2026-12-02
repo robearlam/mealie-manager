@@ -33,7 +33,7 @@ from mealie_manager.messages import (
 from mealie_manager.services.plan_editing import SlotOptions, SwapResult
 from mealie_manager.services.planning import PlanService, PlanView
 from mealie_manager.services.save import SaveOutcome
-from mealie_manager.services.suggestion import SuggestionService
+from mealie_manager.services.suggestion import MAX_SEARCH_REQUESTS, SuggestionService
 from mealie_manager.web.deps import (
     PlanEditServiceDep,
     PlanServiceDep,
@@ -168,10 +168,10 @@ def create_plan(
 
 
 def _discover(finder: SuggestionService | None, plan_id: int) -> str | None:
-    """Queue web suggestions for the plan; the failure text, or None (F06)."""
+    """Queue web suggestions for the plan; the text to show, or None (F06, F34)."""
     if finder is None:
         return None
-    return finder.discover(plan_id).status
+    return finder.discover(plan_id, max_requests=MAX_SEARCH_REQUESTS).status
 
 
 @router.get("/plans/{plan_id}")
