@@ -1,13 +1,12 @@
 """Settings cards in a real browser: Mealie and AI provider flows, widths, and request origins."""
 
 from collections.abc import Callable
-from urllib.parse import urlparse
 
 import pytest
 from playwright.sync_api import Page, expect
 
 from mealie_manager.domain.models import ModelInfo
-from tests.browser.conftest import setup_and_login, tid
+from tests.browser.conftest import assert_same_origin, setup_and_login, tid
 from tests.conftest import LiveServer
 from tests.fakes.fake_llm import FakeUrlFinder
 from tests.fakes.fake_mealie import FakeMealie
@@ -232,7 +231,7 @@ def test_model_picker_flow(
     page.locator(tid("provider-model-save")).click()
     _expect_card_model(page, "gpt-9", width)
 
-    _assert_same_origin(urls, live_server)
+    assert_same_origin(urls, live_server)
 
 
 def _assert_one_row(page: Page, first: str, second: str, width: int) -> None:
@@ -268,6 +267,8 @@ def _press_and_await_check(page: Page, press: Callable[[], None]) -> None:
 def test_check_key_and_save_row(
     page: Page, live_server: LiveServer, fake_finder: FakeUrlFinder, width: int
 ) -> None:
+    urls: list[str] = []
+    page.on("request", lambda request: urls.append(request.url))
     page.set_viewport_size({"width": width, "height": 800})
     setup_and_login(page, live_server)
     page.goto(live_server.url + "/settings")
@@ -276,12 +277,17 @@ def test_check_key_and_save_row(
     _assert_one_row(page, "provider-check", "provider-save", width)
     key = page.locator("#provider-openai-api-key")
     check = page.locator(tid("provider-check"))
+    save = page.locator(tid("provider-save"))
     key.fill(PROVIDER_KEY)
+    expect(save).to_be_disabled()
+    _check_fits(page, "provider-openai-form", width)
 
     _press_and_await_check(page, check.click)
     expect(page.locator(tid("provider-model-select"))).to_be_visible()
     expect(check).to_be_focused()
+    expect(save).to_be_enabled()
     _assert_one_row(page, "provider-check", "provider-save", width)
+    _check_fits(page, "provider-openai-form", width)
 
     _press_and_await_check(page, check.click)
     assert fake_finder.key_checks == [PROVIDER_KEY] * 2
@@ -295,13 +301,7 @@ def test_check_key_and_save_row(
     expect(page.locator(tid("provider-model-select"))).to_be_visible()
     _assert_one_row(page, "provider-model-save", "provider-model-cancel", width)
     _check_fits(page, "provider-model-select", width)
-
-
-def _assert_same_origin(urls: list[str], live_server: LiveServer) -> None:
-    origin = urlparse(live_server.url).netloc
-    checked = [u for u in urls if not u.startswith(("data:", "blob:"))]
-    assert checked
-    assert [u for u in checked if urlparse(u).netloc != origin] == []
+    assert_same_origin(urls, live_server)
 
 
 def test_settings_flows_make_no_external_requests(
@@ -322,4 +322,4 @@ def test_settings_flows_make_no_external_requests(
     page.locator(tid("provider-remove-confirm")).get_by_role("button").click()
     expect(page.locator(tid("provider-picker"))).to_be_visible()
     page.evaluate("document.fonts.ready.then(() => true)")
-    _assert_same_origin(urls, live_server)
+    assert_same_origin(urls, live_server)

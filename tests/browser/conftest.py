@@ -1,5 +1,7 @@
 """Browser-test helpers: every test here is a Playwright flow against ``live_server``."""
 
+from urllib.parse import urlparse
+
 import pytest
 from playwright.sync_api import Page, expect
 
@@ -33,6 +35,23 @@ def commit_plan_field(page: Page, selector: str, value: str) -> None:
         page.keyboard.press("Tab")
     expect(page.locator("#plan-form[data-stale]")).to_have_count(0)
     expect(page.locator(selector)).to_have_value(value)
+
+
+def assert_same_origin(urls: list[str], live_server: LiveServer) -> None:
+    """Every recorded request went to the live server (inline data and blobs aside)."""
+    origin = urlparse(live_server.url).netloc
+    checked = [u for u in urls if not u.startswith(("data:", "blob:"))]
+    assert checked
+    assert [u for u in checked if urlparse(u).netloc != origin] == []
+
+
+def assert_no_overflow(page: Page) -> None:
+    """The page does not scroll sideways."""
+    page.evaluate("document.fonts.ready.then(() => true)")
+    scroll, client = page.evaluate(
+        "[document.documentElement.scrollWidth, document.documentElement.clientWidth]"
+    )
+    assert scroll <= client, f"{page.url}: {scroll} > {client}"
 
 
 def setup_and_login(page: Page, live_server: LiveServer) -> None:

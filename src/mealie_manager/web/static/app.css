@@ -1376,6 +1376,16 @@ button.pill:disabled {
     padding-right: var(--space-4);
   }
 
+  /* The brand and every nav item stay on one line each. */
+  body > header nav,
+  body > header nav ul {
+    gap: var(--space-3);
+  }
+
+  body > header nav {
+    white-space: nowrap;
+  }
+
   button,
   .btn,
   input[type="text"],
@@ -1497,5 +1507,25 @@ button.pill:disabled {
 
   .plan-grid .slot-empty {
     border: 0;
+  }
+}
+
+/* Narrow phones: a tighter header keeps it on one line down to 320px. */
+@media (max-width: 399px) {
+  body > header nav,
+  body > header nav ul {
+    gap: var(--space-2);
+  }
+
+  body > header nav .btn {
+    padding: 0 var(--space-2);
+  }
+
+  /* The ellipsis only shows if a wider fallback font leaves too little room. */
+  .brand {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 15px;
   }
 }
