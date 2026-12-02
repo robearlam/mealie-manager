@@ -14,6 +14,7 @@ from mealie_manager.services.classification import ClassificationService
 from mealie_manager.services.denied_urls import DeniedUrlsService
 from mealie_manager.services.library import LibraryService
 from mealie_manager.services.plan_editing import PlanEditService
+from mealie_manager.services.plan_run import build_plan_service, build_suggestion_service
 from mealie_manager.services.planning import PlanService
 from mealie_manager.services.providers import ProviderService
 from mealie_manager.services.save import SaveService
@@ -107,13 +108,7 @@ def get_plan_service(
     clock: Annotated[Clock, Depends(get_clock)],
     providers: Annotated[ProviderService, Depends(get_provider_service)],
 ) -> PlanService:
-    return PlanService(
-        db,
-        LibraryService(db, client),
-        clock,
-        client,
-        classification=ClassificationService(db, providers, clock),
-    )
+    return build_plan_service(db, client, providers, clock)
 
 
 PlanServiceDep = Annotated[PlanService, Depends(get_plan_service)]
@@ -126,17 +121,7 @@ def get_suggestion_service(
     clock: Annotated[Clock, Depends(get_clock)],
 ) -> SuggestionService | None:
     """The discovery and review service, or None when Mealie is not connected."""
-    if client is None:
-        return None
-    return SuggestionService(
-        db,
-        client,
-        providers,
-        LibraryService(db, client),
-        SiteRulesService(db),
-        clock,
-        classification=ClassificationService(db, providers, clock),
-    )
+    return build_suggestion_service(db, client, providers, clock)
 
 
 SuggestionServiceDep = Annotated[SuggestionService | None, Depends(get_suggestion_service)]

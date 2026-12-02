@@ -44,6 +44,7 @@ from mealie_manager.messages import (
 from mealie_manager.services.classification import ClassificationService
 from mealie_manager.services.library import LibraryService
 from mealie_manager.services.plan_editing import PlanEditService, SwapResult
+from mealie_manager.services.progress import NO_PROGRESS, ProgressReporter, RunStep
 from mealie_manager.services.providers import ProviderService
 from mealie_manager.services.site_rules import SiteRulesService
 
@@ -105,6 +106,7 @@ class _Run:
     claimed: set[SlotKey] = field(default_factory=set)
     stored: int = 0
     notes: list[str] = field(default_factory=list)
+    replied: bool = False  # whether any search has answered
 
     def extend(self, names: Mapping[str, int], title: str, key: SlotKey | None) -> None:
         """Count an accepted suggestion as cooked in its target slot, if it has one."""
@@ -143,26 +145,33 @@ class SuggestionService:
         self._suggestions = SuggestionRepository(session)
         self._denied = DeniedUrlRepository(session)
 
-    def discover(self, plan_id: int, max_requests: int = 1) -> DiscoveryResult:
+    def discover(
+        self, plan_id: int, max_requests: int = 1, reporter: ProgressReporter = NO_PROGRESS
+    ) -> DiscoveryResult:
         """Search until the target is met or ``max_requests`` is used up, queueing the URLs that
         survive (F06, F34). A shortfall is reported only when more than one search is allowed."""
-        if self._providers.active_name() is None:
-            return DiscoveryResult(0, 0, None)
-        run = self._start(plan_id)
-        if run is None:
-            return DiscoveryResult(0, 0, None)
-        empties = sum(1 for state in run.states.values() if state.kind is SlotKind.EMPTY)
-        target = self._settings.get().suggestion_count + empties  # before the run edits states
-        if target == 0:
-            return DiscoveryResult(0, 0, None)
+        prepared = self._prepare(plan_id)
+        if prepared is None:
+            return self._not_searched(reporter)
+        run, target = prepared
+        reporter.start(RunStep.SEARCH)
         try:
             finder = self._providers.finder()
             if finder is None:
-                return DiscoveryResult(0, 0, None)
-            error = self._search(finder, run, target, max_requests)
+                return self._not_searched(reporter)
+            error = self._search(finder, run, target, max_requests, reporter)
         except LlmError as exc:
             self._log_search_failure(exc)
             error = exc.user_message
+            reporter.warn(RunStep.SEARCH, error)
+            if run.replied:
+                reporter.done(RunStep.CHECK)
+            else:
+                reporter.skip(RunStep.CHECK)
+        else:
+            if error is not None:
+                reporter.warn(RunStep.CHECK, error)
+            reporter.done(RunStep.CHECK)
         if error is not None:
             return DiscoveryResult(target, run.stored, error)
         notes = list(run.notes)
@@ -170,14 +179,42 @@ class SuggestionService:
             notes.append(DISCOVERY_SHORTFALL.format(found=run.stored, target=target))
         return DiscoveryResult(target, run.stored, ". ".join(notes) or None)
 
+    def _prepare(self, plan_id: int) -> tuple[_Run, int] | None:
+        """The run and its target, or None when there is nothing to search for."""
+        if self._providers.active_name() is None:
+            return None
+        run = self._start(plan_id)
+        if run is None:
+            return None
+        empties = sum(1 for state in run.states.values() if state.kind is SlotKind.EMPTY)
+        target = self._settings.get().suggestion_count + empties  # before the run edits states
+        return None if target == 0 else (run, target)
+
+    @staticmethod
+    def _not_searched(reporter: ProgressReporter) -> DiscoveryResult:
+        reporter.skip(RunStep.SEARCH)
+        reporter.skip(RunStep.CHECK)
+        return DiscoveryResult(0, 0, None)
+
     def _search(
-        self, finder: RecipeUrlFinder, run: _Run, target: int, max_requests: int
+        self,
+        finder: RecipeUrlFinder,
+        run: _Run,
+        target: int,
+        max_requests: int,
+        reporter: ProgressReporter,
     ) -> str | None:
         """Ask for what is still missing; the text of a Mealie error that stops the run."""
         for _ in range(max_requests):
             if run.stored >= target:
                 break
-            error = self._process(run, self._ask(finder, run, target - run.stored))
+            urls = self._ask(finder, run, target - run.stored)
+            if not run.replied:
+                run.replied = True
+                reporter.done(RunStep.SEARCH)
+                reporter.start(RunStep.CHECK)
+                reporter.found(run.stored, target)
+            error = self._process(run, urls, target, reporter)
             if error is not None:
                 return error
         return None
@@ -306,13 +343,16 @@ class SuggestionService:
             claimed=pending,
         )
 
-    def _process(self, run: _Run, urls: list[str]) -> str | None:
+    def _process(
+        self, run: _Run, urls: list[str], target: int, reporter: ProgressReporter
+    ) -> str | None:
         """Run every URL through the pipeline; a Mealie auth or outage error stops the run."""
         for raw in urls:
             try:
                 self._consider(run, raw)
             except MealieError as exc:
                 return exc.user_message
+            reporter.found(run.stored, target)
         return None
 
     def _consider(self, run: _Run, raw: str) -> None:

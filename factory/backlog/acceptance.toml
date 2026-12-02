@@ -349,7 +349,7 @@ task = "T050"
 path = "tests/acceptance/test_f38_progress_overlay.py"
 milestone = "M6"
 increment = 5
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-040"

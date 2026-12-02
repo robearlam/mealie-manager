@@ -36,8 +36,13 @@ from mealie_manager.domain.planner import MAX_NODES, PlanOutcome, plan_meals, se
 from mealie_manager.domain.slots import Slot, build_slots
 from mealie_manager.domain.suggestions import union_keys
 from mealie_manager.domain.variety import history_window, last_cooks
-from mealie_manager.services.classification import ClassificationResult, ClassificationService
+from mealie_manager.services.classification import (
+    ClassificationResult,
+    ClassificationService,
+    failure_message,
+)
 from mealie_manager.services.library import LibraryService
+from mealie_manager.services.progress import NO_PROGRESS, ProgressReporter, RunStep
 
 
 def history_for(
@@ -153,11 +158,22 @@ class PlanService:
             self._session.commit()
         return recipes
 
-    def _classify(self) -> ClassificationResult:
+    def _classify(self, reporter: ProgressReporter = NO_PROGRESS) -> ClassificationResult:
         """Label new and changed recipes first; empty without a service or a provider (N2)."""
         if self._classification is None:
+            reporter.skip(RunStep.SORT)
             return ClassificationResult()
-        return self._classification.classify()
+        return self._classification.classify(reporter)
+
+    def _warn_classification(
+        self, labels: ClassificationResult, reporter: ProgressReporter
+    ) -> None:
+        """Regenerate has no sorting step of its own to show; the building step carries it."""
+        if self._classification is None:
+            return
+        message = failure_message(labels, self._classification.provider_name())
+        if message is not None:
+            reporter.warn(RunStep.BUILD, message)
 
     def _generate(
         self,
@@ -194,7 +210,9 @@ class PlanService:
             avoid_recipe_ids=avoid,
         )
 
-    def regenerate(self, plan_id: int, seed: int | None = None) -> bool:
+    def regenerate(
+        self, plan_id: int, seed: int | None = None, reporter: ProgressReporter = NO_PROGRESS
+    ) -> bool:
         """Replace all slots with a fresh planner result under a new seed (F10).
 
         Returns False for an unknown plan. Mealie errors propagate and change nothing.
@@ -202,6 +220,7 @@ class PlanService:
         plan = self._plans.get(plan_id)
         if plan is None:
             return False
+        reporter.start(RunStep.BUILD)
         recipes = self._refresh_library()
         labels = self._classify()
         old_seed = plan.seed
@@ -233,12 +252,32 @@ class PlanService:
         self._suggestions.delete_for_plan(plan_id)
         self._plans.replace_slots(plan_id, outcome.slots)
         self._session.commit()
+        # Warned after the Mealie calls, so one that fails still marks this running step.
+        self._warn_classification(labels, reporter)
+        reporter.done(RunStep.BUILD)
         return True
 
-    def create(self, request: PlanRequest) -> int:
+    def set_discovery_status(self, plan_id: int, message: str | None) -> None:
+        """Keep web discovery's message for the plan page to show once (ADR-015)."""
+        self._plans.set_discovery_status(plan_id, message)
+        self._session.commit()
+
+    def take_discovery_status(self, plan_id: int) -> str | None:
+        """The stored discovery message, cleared as it is read."""
+        plan = self._plans.get(plan_id)
+        if plan is None or not plan.discovery_status:
+            return None
+        message = plan.discovery_status
+        self.set_discovery_status(plan_id, None)
+        return message
+
+    def create(self, request: PlanRequest, reporter: ProgressReporter = NO_PROGRESS) -> int:
         """Refresh the recipe cache, then store the plan and return its id (F03, F12)."""
+        reporter.start(RunStep.READ)
         recipes = self._refresh_library()
-        labels = self._classify()
+        reporter.done(RunStep.READ)
+        labels = self._classify(reporter)
+        reporter.start(RunStep.BUILD)
         seed = request.seed if request.seed is not None else secrets.randbits(32)
         chosen = set(request.meals)
         meals = [meal for meal in MEAL_ORDER if meal in chosen]
@@ -266,6 +305,7 @@ class PlanService:
             ingredients_failed=labels.ingredients_failed,
         )
         self._session.commit()
+        reporter.done(RunStep.BUILD)
         return plan_id
 
     @staticmethod

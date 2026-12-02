@@ -38,7 +38,7 @@
     </fieldset>
     <input name="seed" type="hidden" value="{{ form.seed }}">
     <div class="form-actions">
-      <button type="submit">Make plan</button>
+      <button type="submit" hx-post="/plans" hx-target="#run-overlay" hx-swap="innerHTML" hx-validate="true" hx-disabled-elt="this">Make plan</button>
       {% if plan_status %}<p role="status" data-testid="plan-status">{{ plan_status }}</p>{% endif %}
     </div>
   </form>
