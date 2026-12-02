@@ -68,3 +68,24 @@ planner performance test, the settings browser flow, and the live smoke tests wr
 runs them with real keys before release).
 
 Size: L (8 tasks, T032 to T039).
+
+## M5 — Choose the model from the key's own list (increment 4)
+
+Goal: linking an AI provider no longer depends on model names fixed at build time. Check key asks
+the provider which chat models the key can use and shows them in a Model dropdown, newest first,
+with a recommended light model (picked by family, not by name) selected. The user saves a model
+and can change it later from the provider card without removing the provider. A model that was
+removed or can't do web search gets a message that says to choose another, and the plan still
+shows. Tags that were on recipes before the meal-fit upgrade take effect on the first plan after
+this release, without editing each recipe. Follows the change PRD's single milestone unchanged (no
+change to its Delivery Milestones).
+
+PRD features (change PRD 004): C1 (Check key and the model dropdown), C2 (provider card: show and
+change the model), C3 (model error messages), N1 (recommended model), N2 (one-time tag re-read).
+
+Exit criteria: AT-029 to AT-033 enabled and passing, the unchanged examples of AT-001 to AT-028
+still passing (AT-019, AT-022 and AT-027 minus their superseded tests), the migration test for
+`0008_tags_reread_flag`, the model-picker browser flow, and the live smoke tests updated (a human
+runs them with real keys before release).
+
+Size: M (5 tasks, T040 to T044).

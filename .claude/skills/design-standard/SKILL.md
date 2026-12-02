@@ -41,7 +41,8 @@ container's `uvicorn` command.
 - Secrets render masked (`••••abcd`); key inputs are `type="password"` and empty on render.
 
 **`data-testid` vocabulary** (tests depend on these; add, don't rename):
-`mealie-status`, `provider-<name>-status` (reads `Valid`; `active-provider` is removed),
+`mealie-status`, `provider-<name>-status` (reads "Key accepted — choose a model" after a good check; `active-provider`
+is removed),
 `ai-disabled-notice`,
 `error-<field>`, `slot-<YYYY-MM-DD>-<meal>` (with `data-kind="recipe|leftover|empty"` and
 `data-recipe-id`), `slot-note` (e.g. "serves 2, cooking for 4"), `suggestion-<id>` (with
@@ -62,6 +63,10 @@ Fixes (increment 3, ADR-013): `mealie-card`, `mealie-url`, `mealie-key-mask`, `m
 `provider-card`, `provider-name`, `provider-key-mask`, `provider-model`, `provider-remove`,
 `provider-remove-prompt`, `provider-remove-confirm`, `provider-remove-cancel`, `classify-notice`.
 `shared-<ingredient>` carries the canonical name when a provider is linked.
+Model picker (increment 4, ADR-014): `provider-model-select` (the `model` select; the option for the
+recommended model reads "<id> (recommended)"), `provider-save`, `provider-check`,
+`provider-change-model`, `provider-choose-model`, `provider-model-save`, `provider-model-cancel`,
+`error-model`, `model-notice`. `provider-model` reads "Model: <model>" or "Model: none chosen".
 
 ## HTTP routes
 
@@ -85,8 +90,9 @@ Validation failure → 422 re-render. Guarded by `require_login` unless marked p
 | `GET /settings` | all settings sections |
 | `POST /settings/mealie`, `/settings/mealie/test` | test-and-save / test only (the test route with no body tests the saved connection; the HTMX response is the status wrapper only) |
 | `GET /settings/mealie`, `GET /settings/mealie/remove`, `POST /settings/mealie/delete` | card, remove prompt (Cancel returns the card), confirmed delete |
-| `POST /settings/providers/{provider}`, `/test`, `/delete` | link (one provider only), test, confirmed unlink |
-| `GET /settings/providers`, `GET /settings/providers/{provider}/remove` | AI section, remove prompt |
+| `POST /settings/providers/{provider}`, `/test`, `/delete` | link (one provider only; checks the key, optional `model`), Check key (returns the model dropdown), confirmed unlink |
+| `GET/POST /settings/providers/{provider}/model` | Change model: fetch the key's list and show the dropdown / save the choice (ADR-014) |
+| `GET /settings/providers`, `GET /settings/providers/{provider}/remove` | AI section (also Cancel), remove prompt |
 | `POST /settings/planning` | `no_repeat_days`, `suggestion_count`, `staples` (one per line) |
 | `POST /settings/sites` (`domain`, `rule`), `POST /settings/sites/{domain}/delete` | site lists |
 | `POST /settings/denied-urls/clear` | clear denied URLs |
@@ -116,9 +122,11 @@ only on success (feature 1).
   (`suggestion_service`). Anything else writing to Mealie is a design change needing an ADR.
 - **LLM:** only through `RecipeUrlFinder` (URLs) and `RecipeClassifier` (labels), ADR-007 and
   ADR-011. Outputs are parsed strictly; only URLs, meal fits, canonical names, perishable flags and
-  the chosen model are ever stored. The model is chosen by the app from `PREFERRED_MODELS`
-  (never a UI field). Adding a provider = adapter file (both ports and `list_models`) + registry entry
-  + preferred-model list + respx test + smoke test. Classification failure never blocks planning.
+  the chosen model are ever stored. The model is chosen by the user from the key's own list; the
+  recommendation per family lives in `domain/modelchoice.py` (ADR-014). Adding a provider = adapter
+  file (both ports and `list_models`) + registry entry + family rules in `modelchoice` + respx test
+  + smoke test. Classification failure never blocks planning.
 - **Data additions** (ADR-011): `recipe_classifications`, `ingredient_classifications`,
-  `recipe_cache.tags`, `plans.classification_failed`, `llm_providers.chosen_model`.
+  `recipe_cache.tags`, `plans.classification_failed`, `llm_providers.chosen_model`; ADR-014 adds
+  `app_settings.tags_reread_done`.
 - Timeouts: Mealie 10 s (scrape 30 s), LLM 60 s. One retry for idempotent Mealie GETs only.

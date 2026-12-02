@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted (RUN-2026-11-29-PROJECT-ARCH); amended by ADR-011 (one provider, no "active", app-chosen model replacing the default models, `RecipeClassifier`, stored labels) and ADR-012 (pipeline steps 6 and 7 use meal fit and reuse) (RUN-2026-12-01-PROJECT-ARCHREV).
+Accepted (RUN-2026-11-29-PROJECT-ARCH); amended by ADR-011 (one provider, no "active", app-chosen model replacing the default models, `RecipeClassifier`, stored labels) and ADR-012 (pipeline steps 6 and 7 use meal fit and reuse) (RUN-2026-12-01-PROJECT-ARCHREV); `list_models` now returns `ModelInfo` and the model is chosen
+by the user from the key's own list (ADR-014).
 
 ## Context
 
