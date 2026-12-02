@@ -648,3 +648,15 @@
 - T041 (RUN-2026-12-02-T041-PLAN): Change model on a provider that is not linked renders the section unchanged and `change_model` refuses; these routes never link a provider.
 - T041 (RUN-2026-12-02-T041-PLAN): The model dropdown becomes one shared partial `provider_model_field.html` used by Check key and Change model — one markup in one place.
 - T041 (RUN-2026-12-02-T041-PLAN): The card is in its editing state when `entry.options` is present; no separate flag is needed.
+
+## T042 Plan (RUN-2026-12-02-T042-PLAN)
+
+- T042 (RUN-2026-12-02-T042-PLAN): The 400 and 404 mapping is keyed on `model is not None` in each adapter's `_translate` — only search and classification pass a model, so `list_models` and `check_key` keep their errors.
+- T042 (RUN-2026-12-02-T042-PLAN): Gemini's bad-key check stays ahead of the 400 branch — a revoked key must not be reported as an unsuitable model.
+- T042 (RUN-2026-12-02-T042-PLAN): Existing adapter tests asserting the old 404 wording or "400 is unavailable" are updated — ADR-014 changes exactly that behaviour.
+- T042 (RUN-2026-12-02-T042-PLAN): The unused `slots` import in f26 and `import pytest` in f31 are removed along with the superseded test and skip markers — lint requires it.
+- T042 (RUN-2026-12-02-T042-PLAN): `FakeClassifier` reads `missing_models` and `rejected_models` from its `finder` — one setting covers search and classification, as the f31 contract describes.
+
+## T042 QA (RUN-2026-12-02-T042-QA)
+
+- T042 (RUN-2026-12-02-T042-QA): Every 400 on a web-search or classification request keeps mapping to `LlmModelRejectedError`, including 400s unrelated to the model (such as low credit) — PRD C3 and ADR-014 require it; the correctness-pass finding is not sent back to Build.

@@ -28,7 +28,8 @@ Fixtures (tests/conftest.py)
   with ``.provider``, ``.model``, ``.excluded_domains``), ``rejected_keys`` (set of API
   keys the fake provider rejects), ``models`` (the key's ``ModelInfo`` list; None is a small
   per-provider default: ``m1`` then ``m2`` for Anthropic, none with a family marker)
-  and ``model_missing`` (searches raise the provider's "doesn't offer the model" error).
+  and ``missing_models`` / ``rejected_models`` (model ids that searches and classification
+  fail on, like a provider's 404 or 400).
 - ``clock``: ``FixedClock`` at 2026-11-30 (a Monday).
 
 Routes and form fields are those of factory/standards/design-standard.md. Field names fixed

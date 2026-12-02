@@ -286,7 +286,7 @@ task = "T042"
 path = "tests/acceptance/test_f31_model_errors.py"
 milestone = "M5"
 increment = 4
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-033"

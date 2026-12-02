@@ -2,10 +2,15 @@
 
 import pytest
 
-from mealie_manager.clients.llm.base import LlmUnavailableError
+from mealie_manager.clients.llm.base import (
+    LlmError,
+    LlmModelNotFoundError,
+    LlmModelRejectedError,
+    LlmUnavailableError,
+)
 from mealie_manager.domain.ingredients import IngredientLabel
 from mealie_manager.domain.models import MEAL_ORDER, Meal, RecipeToClassify
-from tests.fakes.fake_llm import FakeClassifier
+from tests.fakes.fake_llm import FakeClassifier, FakeUrlFinder
 
 
 def _fake() -> FakeClassifier:
@@ -49,6 +54,25 @@ def test_fail_logs_the_attempt_and_raises() -> None:
         fake.classify_ingredients(["leek"])
     assert str(info.value) == "Anthropic is unavailable"
     assert len(fake.requests) == 1
+
+
+@pytest.mark.parametrize(
+    ("switch", "error"),
+    [("missing_models", LlmModelNotFoundError), ("rejected_models", LlmModelRejectedError)],
+)
+def test_the_finders_model_switches_apply_to_both_methods(
+    switch: str, error: type[LlmError]
+) -> None:
+    finder = FakeUrlFinder()
+    getattr(finder, switch).add("m1")
+    fake = FakeClassifier(finder=finder, model="m1")
+    with pytest.raises(error):
+        fake.classify_recipes([RecipeToClassify("a", "Soup", ())])
+    with pytest.raises(error):
+        fake.classify_ingredients(["leek"])
+    assert len(fake.requests) == 2
+    fake.model = "m2"
+    assert fake.classify_ingredients(["leek"]) == {"leek": IngredientLabel("leek", False)}
 
 
 def test_empty_input_makes_no_request() -> None:

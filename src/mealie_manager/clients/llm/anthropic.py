@@ -10,6 +10,7 @@ from mealie_manager.clients.llm.base import (
     ClassifierMixin,
     LlmAuthError,
     LlmModelNotFoundError,
+    LlmModelRejectedError,
     LlmUnavailableError,
     build_prompt,
     parse_recipe_urls,
@@ -102,12 +103,14 @@ class AnthropicUrlFinder(ClassifierMixin):
 
 def _translate(
     exc: anthropic.APIError, model: str | None
-) -> LlmAuthError | LlmModelNotFoundError | LlmUnavailableError:
+) -> LlmAuthError | LlmModelNotFoundError | LlmModelRejectedError | LlmUnavailableError:
     """Map an SDK error to a typed one that carries no key or response body."""
     if isinstance(exc, anthropic.AuthenticationError | anthropic.PermissionDeniedError):
         return LlmAuthError(PROVIDER_NAME)
     if model is not None and isinstance(exc, anthropic.NotFoundError):
         return LlmModelNotFoundError(PROVIDER_NAME, model)
+    if model is not None and isinstance(exc, anthropic.BadRequestError):
+        return LlmModelRejectedError(model)
     if isinstance(exc, anthropic.APIStatusError):
         return LlmUnavailableError(PROVIDER_NAME, exc.status_code)
     return LlmUnavailableError(PROVIDER_NAME)

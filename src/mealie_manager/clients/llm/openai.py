@@ -9,6 +9,7 @@ from mealie_manager.clients.llm.base import (
     ClassifierMixin,
     LlmAuthError,
     LlmModelNotFoundError,
+    LlmModelRejectedError,
     LlmUnavailableError,
     build_prompt,
     parse_recipe_urls,
@@ -80,12 +81,14 @@ class OpenAiUrlFinder(ClassifierMixin):
 
 def _translate(
     exc: openai.APIError, model: str | None
-) -> LlmAuthError | LlmModelNotFoundError | LlmUnavailableError:
+) -> LlmAuthError | LlmModelNotFoundError | LlmModelRejectedError | LlmUnavailableError:
     """Map an SDK error to a typed one that carries no key or response body."""
     if isinstance(exc, openai.AuthenticationError | openai.PermissionDeniedError):
         return LlmAuthError(PROVIDER_NAME)
     if model is not None and isinstance(exc, openai.NotFoundError):
         return LlmModelNotFoundError(PROVIDER_NAME, model)
+    if model is not None and isinstance(exc, openai.BadRequestError):
+        return LlmModelRejectedError(model)
     if isinstance(exc, openai.APIStatusError):
         return LlmUnavailableError(PROVIDER_NAME, exc.status_code)
     return LlmUnavailableError(PROVIDER_NAME)
