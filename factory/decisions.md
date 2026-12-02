@@ -757,3 +757,14 @@
 
 - T045 (RUN-2026-12-02-T045-QA): Untidy ingredient keys from free-text scrape lines (e.g. "salt, to taste" not matching a `salt` staple) are a spec question, non-blocking — the task, ADR-017 and the plan put the parser out of scope, and object `note` text already used the same parser; parser hygiene is a follow-up.
 - T045 (RUN-2026-12-02-T045-QA): Scrape previews read only `recipeServings`, so schema.org replies with only `recipeYield` give no serving count — the intake chose `recipeServings` with missing meaning `people` (spec question, non-blocking); revisit after T052's live smoke run.
+
+## T052 plan (RUN-2026-12-02-T052-PLAN)
+
+- T052 (RUN-2026-12-02-T052-PLAN): Browser flows hold the web-search step by wrapping `FakeUrlFinder.find_recipe_urls` with an `Event` on the real worker thread — it holds a run mid-way and needs no change to the fakes.
+- T052 (RUN-2026-12-02-T052-PLAN): The new flows go in `tests/browser/test_run_flows.py` and the existing overlay tests stay — they cover geometry and states the flows do not repeat.
+- T052 (RUN-2026-12-02-T052-PLAN): The existing button-row browser test is extended rather than duplicated — it already proves the row at both widths.
+- T052 (RUN-2026-12-02-T052-PLAN): The smoke test is parametrised over the three providers, each skipping without its key — "a provider key" means whichever the human has.
+- T052 (RUN-2026-12-02-T052-PLAN): The smoke test uses the synchronous `POST /plans` — it runs the same `run_create` as the overlay run without polling or waits.
+- T052 (RUN-2026-12-02-T052-PLAN): The smoke test plans one dinner starting tomorrow with default settings — low cost, and the suggestion target is still above zero.
+- T052 (RUN-2026-12-02-T052-PLAN): Mockup copy and size differences decided in T029 and T051 are not reopened — the task allows only layout fixes.
+- T052 (RUN-2026-12-02-T052-PLAN): A short README paragraph documents the new smoke variables — a hand-run test needs to be findable.
