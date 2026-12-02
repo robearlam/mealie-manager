@@ -96,3 +96,12 @@ A provider whose variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_
 skipped. A failure may mean a default model was retired or a tool shape changed: update the
 constant in `src/mealie_manager/config.py` (and `tests/unit/test_llm_registry.py`) rather than
 assuming an adapter bug.
+
+`tests/smoke/test_plan_run.py` runs Make plan against a real Mealie and expects at least one web
+suggestion. It also needs `MEALIE_SMOKE_URL` and `MEALIE_SMOKE_API_KEY`, and skips without them.
+It makes billed calls, including classification of your Mealie library, and writes nothing to
+Mealie.
+
+```
+MEALIE_SMOKE_URL=... MEALIE_SMOKE_API_KEY=... OPENAI_API_KEY=... uv run pytest tests/smoke/test_plan_run.py -m smoke
+```

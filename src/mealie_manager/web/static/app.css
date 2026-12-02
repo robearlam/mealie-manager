@@ -1376,6 +1376,16 @@ button.pill:disabled {
     padding-right: var(--space-4);
   }
 
+  /* The brand and every nav item stay on one line each. */
+  body > header nav,
+  body > header nav ul {
+    gap: var(--space-3);
+  }
+
+  body > header nav {
+    white-space: nowrap;
+  }
+
   button,
   .btn,
   input[type="text"],
