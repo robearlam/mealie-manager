@@ -340,7 +340,7 @@ task = "T049"
 path = "tests/acceptance/test_f37_button_row.py"
 milestone = "M6"
 increment = 5
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-039"

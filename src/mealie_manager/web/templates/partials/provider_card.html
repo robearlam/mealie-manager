@@ -7,7 +7,7 @@
   {% if entry.options %}
   <form class="summary-actions" method="post" action="/settings/providers/{{ entry.name }}/model" hx-post="/settings/providers/{{ entry.name }}/model" hx-target="#ai-providers" hx-swap="outerHTML">
     {% include "partials/provider_model_field.html" %}
-    <div class="actions">
+    <div class="actions actions-row">
       <button type="submit" data-testid="provider-model-save">Save</button>
       <a class="btn btn-quiet" href="/settings/providers" hx-get="/settings/providers" hx-target="#ai-providers" hx-swap="outerHTML" data-testid="provider-model-cancel">Cancel</a>
     </div>
