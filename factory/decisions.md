@@ -714,3 +714,22 @@
 
 - T046 (RUN-2026-12-02-T046-QA): A single item still cut off keeps ending the run, although later items are then never requested — ADR-016 decided it (spec question, non-blocking).
 - T046 (RUN-2026-12-02-T046-QA): Anthropic `model_context_window_exceeded` is not treated as a cut-off — ADR-016 names `max_tokens` only and our requests are small (spec question, non-blocking).
+
+## T050 plan (RUN-2026-12-02-T050-PLAN)
+
+- T050 (RUN-2026-12-02-T050-PLAN): The reporter protocol lives in `services/progress.py`, not `plan_run.py` — defining it in `plan_run` would make an import cycle.
+- T050 (RUN-2026-12-02-T050-PLAN): The reporter has `planned(plan_id)` — the registry needs the id as soon as the plan exists, for the redirect and T051's list.
+- T050 (RUN-2026-12-02-T050-PLAN): AI-off skips are set before the work starts, target-0 skips after building — the target depends on the empty slots.
+- T050 (RUN-2026-12-02-T050-PLAN): A failure with no step running marks the first waiting step, else the last — the overlay must always show a failed step.
+- T050 (RUN-2026-12-02-T050-PLAN): A follow-up search failure leaves `check` done; a first-request failure skips it — ADR-015 names only the `search` state.
+- T050 (RUN-2026-12-02-T050-PLAN): Overlay titles are "Making your plan" and "Regenerating your plan" — the PRD gives none and a dialog needs a name.
+- T050 (RUN-2026-12-02-T050-PLAN): State words are Waiting, Running, Done, Skipped, Warning, Failed — they mirror the PRD's state names.
+- T050 (RUN-2026-12-02-T050-PLAN): The warning step uses `--saffron` and `--saffron-tint` — the PRD asks for amber and no other amber token exists, although saffron otherwise means shared ingredients.
+- T050 (RUN-2026-12-02-T050-PLAN): Finished and unknown runs answer 204 with `HX-Redirect` — no body is needed.
+- T050 (RUN-2026-12-02-T050-PLAN): Synchronous Regenerate and Find more clear the stored message when they show a result — otherwise it would show a second time.
+- T050 (RUN-2026-12-02-T050-PLAN): `run_regenerate` and its step reporting are built now; HTMX Regenerate stays synchronous until T051 — only its overlay is out of scope.
+- T050 (RUN-2026-12-02-T050-PLAN): The Make plan button sets `hx-validate="true"` — keeps the browser's field checks that a native submit gave.
+
+## T050 QA (RUN-2026-12-02-T050-QA)
+
+- T050 (RUN-2026-12-02-T050-QA): The whole overlay is still replaced on every poll, although this can restart the spinner, reset scroll and re-announce the dialog — ADR-015 decided outerHTML self-polling (spec question, non-blocking).
