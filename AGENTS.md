@@ -61,7 +61,9 @@ New migration: `uv run alembic revision --autogenerate -m "<what>"`.
 - Mealie is reached only via `clients/mealie.py`; LLMs only via `RecipeUrlFinder` and
   `RecipeClassifier`. The app never fetches web pages itself and never stores LLM text other than
   URLs, classification labels (meal fit, canonical name, perishable) and the chosen model. The
-  model is picked by the app from `PREFERRED_MODELS`; there is no model field. One AI provider
+  model is chosen by the user from the key's own model list (ADR-014); the app only recommends
+  one by family in `domain/modelchoice.py`, and there are no model names in code. A provider with
+  no model chosen has AI features off. One AI provider
   at a time. Meal fit and reuse use the shared resolver in `domain/ingredients.py` and
   `domain/reuse.py`; the planner, insights and suggestions must not re-implement them.
 - Secrets: encrypted with keys derived from `MEALIE_MANAGER_SECRET_KEY`; never log or render

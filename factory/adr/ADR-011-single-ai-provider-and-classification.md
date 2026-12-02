@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted (RUN-2026-12-01-PROJECT-ARCHREV)
+Accepted (RUN-2026-12-01-PROJECT-ARCHREV); the "Chosen model" rules (`PREFERRED_MODELS`,
+`pick_model`, the lazy pick when `chosen_model IS NULL`, the 404 message, and "app-chosen model") are
+superseded by ADR-014. A `NULL` model now means AI features are off until the user chooses one.
 
 Amends ADR-004 (tables `app_settings`, `llm_providers`, `recipe_cache`; "Nothing else secret is
 stored"), ADR-007 (adapter protocol, default models, "active" LLM, "No LLM text ever reaches ... the

@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted (RUN-2026-12-01-PROJECT-ARCHREV)
+Accepted (RUN-2026-12-01-PROJECT-ARCHREV); amended by ADR-014: the provider form's "no model field"
+and the exact status `Valid` no longer hold (Test becomes Check key, "Key accepted — choose a model",
+a Model dropdown after a check, Change model on the card).
 
 Amends ADR-008's settings UI and the design standard's route table. Routes and test ids that
 existing acceptance tests use stay as they are.
