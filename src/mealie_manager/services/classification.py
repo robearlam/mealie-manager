@@ -1,11 +1,13 @@
 """AI classification of library recipes and ingredient keys, cached in SQLite (N2, ADR-011)."""
 
-from collections.abc import Mapping, Sequence
+import logging
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import Literal
 
 from sqlalchemy.orm import Session
 
-from mealie_manager.clients.llm.base import LlmError, RecipeClassifier
+from mealie_manager.clients.llm.base import LlmError, LlmTruncatedError, RecipeClassifier
 from mealie_manager.clock import Clock
 from mealie_manager.db.models import RecipeCache
 from mealie_manager.db.repositories import ClassificationRepository, RecipeCacheRepository
@@ -14,16 +16,24 @@ from mealie_manager.domain.models import Meal, RecipeToClassify
 from mealie_manager.services.providers import ProviderService
 
 RECIPE_BATCH_SIZE = 50
-INGREDIENT_BATCH_SIZE = 200
+INGREDIENT_BATCH_SIZE = 80
+
+logger = logging.getLogger(__name__)
+
+type Step = Literal["recipes", "ingredients"]
 
 
 @dataclass(frozen=True, slots=True)
 class ClassificationResult:
-    """The labels that are valid now. ``failed`` is set when a request or the provider failed."""
+    """The labels that are valid now, and which step failed, if one did.
+
+    ``recipes_failed`` also covers a provider that could not be used at all.
+    """
 
     meal_fit: Mapping[str, frozenset[Meal]] = field(default_factory=dict)  # empty set: not a meal
     ingredients: Mapping[str, IngredientLabel] = field(default_factory=dict)
-    failed: bool = False
+    recipes_failed: bool = False
+    ingredients_failed: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,6 +46,18 @@ class SuggestionLabels:
 
 def _batches[T](items: Sequence[T], size: int) -> list[Sequence[T]]:
     return [items[start : start + size] for start in range(0, len(items), size)]
+
+
+def _split_on_cut_off[T](items: Sequence[T], request: Callable[[Sequence[T]], None]) -> None:
+    """Call ``request``; on LlmTruncatedError halve and retry each half, down to one item."""
+    try:
+        request(items)
+    except LlmTruncatedError:
+        if len(items) <= 1:
+            raise
+        middle = len(items) // 2
+        _split_on_cut_off(items[:middle], request)
+        _split_on_cut_off(items[middle:], request)
 
 
 class ClassificationService:
@@ -52,25 +74,24 @@ class ClassificationService:
         """Classify what is pending and return the valid labels (N2).
 
         Without a linked provider that has a model nothing is requested and the cache tables are
-        not read. A failure ends the run, keeps earlier batches, and sets ``failed``; it never
-        raises.
+        not read. A cut-off batch is split and retried. A failure ends the run, keeps what was
+        already stored, and marks the failed step; it never raises.
         """
         if self._providers.active_name() is None:
             return ClassificationResult()
-        try:
-            classifier = self._providers.classifier()
-        except LlmError:
-            return self._result(failed=True)
+        classifier = self._classifier("recipes")
         if classifier is None:
-            return self._result(failed=True)
-        failed = not self._run(classifier)
-        return self._result(failed=failed)
+            return self._result(recipes_failed=True)
+        failed = self._run(classifier)
+        return self._result(
+            recipes_failed=failed == "recipes", ingredients_failed=failed == "ingredients"
+        )
 
     def labels(self) -> ClassificationResult:
         """The stored labels that are still valid, with no request; empty without a provider."""
         if self._providers.active_name() is None:
             return ClassificationResult()
-        return self._result(failed=False)
+        return self._result()
 
     def classify_suggestion(self, name: str, keys: Sequence[str]) -> SuggestionLabels:
         """Classify one web suggestion from its test-scrape name and keys (N2, C8).
@@ -82,10 +103,7 @@ class ClassificationService:
         if self._providers.active_name() is None:
             return SuggestionLabels(None, {})
         wanted = sorted(set(keys))
-        try:
-            classifier = self._providers.classifier()
-        except LlmError:
-            classifier = None
+        classifier = self._classifier("recipes")
         if classifier is None:
             return SuggestionLabels(None, self._known(wanted))
         meals = self._suggestion_meals(classifier, name, wanted)
@@ -93,20 +111,39 @@ class ClassificationService:
         missing = [key for key in wanted if key not in known]
         if missing:
             try:
-                self._labels.upsert_ingredients(
-                    classifier.classify_ingredients(missing), self._clock.now()
-                )
-                self._session.commit()
-            except LlmError:
-                pass
+                _split_on_cut_off(missing, lambda part: self._ingredient_batch(classifier, part))
+            except LlmError as exc:
+                self._log_failure("ingredients", type(exc).__name__)
         return SuggestionLabels(meals, self._known(wanted))
+
+    def _classifier(self, step: Step) -> RecipeClassifier | None:
+        """The provider's classifier, or None (logged) when it cannot be built."""
+        try:
+            classifier = self._providers.classifier()
+        except LlmError as exc:
+            self._log_failure(step, type(exc).__name__)
+            return None
+        if classifier is None:
+            self._log_failure(step, "NoClassifier")
+        return classifier
+
+    def _log_failure(self, step: Step, error: str) -> None:
+        """One warning per failure; never a key, an exception message or reply text."""
+        logger.warning(
+            "Classification failed: provider=%s model=%s step=%s error=%s",
+            self._providers.active_name(),
+            self._providers.active_model(),
+            step,
+            error,
+        )
 
     def _suggestion_meals(
         self, classifier: RecipeClassifier, name: str, keys: Sequence[str]
     ) -> frozenset[Meal] | None:
         try:
             labels = classifier.classify_recipes([RecipeToClassify("web", name, tuple(keys))])
-        except LlmError:
+        except LlmError as exc:
+            self._log_failure("recipes", type(exc).__name__)
             return None
         return labels.get("web")
 
@@ -114,8 +151,8 @@ class ClassificationService:
         stored = self._labels.ingredient_rows()
         return {key: stored[key] for key in keys if key in stored}
 
-    def _run(self, classifier: RecipeClassifier) -> bool:
-        """Classify recipes, then keys, one transaction per batch; False after the first error."""
+    def _run(self, classifier: RecipeClassifier) -> Step | None:
+        """Classify recipes, then keys, one transaction per request; the step that failed."""
         recipes = self._cache.all()
         done = self._labels.recipe_rows()
         pending = [
@@ -123,43 +160,43 @@ class ClassificationService:
             for row in recipes
             if row.mealie_id not in done or done[row.mealie_id][1] != row.date_updated
         ]
-        for batch in _batches(pending, RECIPE_BATCH_SIZE):
-            if not self._recipe_batch(classifier, batch):
-                return False
-        known = self._labels.ingredient_rows()
-        keys = sorted({key for row in recipes for key in row.ingredient_keys} - set(known))
-        for key_batch in _batches(keys, INGREDIENT_BATCH_SIZE):
-            if not self._ingredient_batch(classifier, key_batch):
-                return False
-        return True
+        step: Step = "recipes"
+        try:
+            for batch in _batches(pending, RECIPE_BATCH_SIZE):
+                _split_on_cut_off(batch, lambda part: self._recipe_batch(classifier, part))
+            step = "ingredients"
+            known = self._labels.ingredient_rows()
+            keys = sorted({key for row in recipes for key in row.ingredient_keys} - set(known))
+            for key_batch in _batches(keys, INGREDIENT_BATCH_SIZE):
+                _split_on_cut_off(key_batch, lambda part: self._ingredient_batch(classifier, part))
+        except LlmError as exc:
+            self._log_failure(step, type(exc).__name__)
+            return step
+        return None
 
-    def _recipe_batch(self, classifier: RecipeClassifier, batch: Sequence[RecipeCache]) -> bool:
+    def _recipe_batch(self, classifier: RecipeClassifier, batch: Sequence[RecipeCache]) -> None:
+        """One request, stored and committed; provider errors propagate."""
         request = [
             RecipeToClassify(row.mealie_id, row.name, tuple(sorted(row.ingredient_keys)))
             for row in batch
         ]
-        try:
-            labels = classifier.classify_recipes(request)
-        except LlmError:
-            return False
+        labels = classifier.classify_recipes(request)
         updated = {row.mealie_id: row.date_updated for row in batch}
         self._labels.upsert_recipes(
             {mealie_id: (meals, updated[mealie_id]) for mealie_id, meals in labels.items()},
             self._clock.now(),
         )
         self._session.commit()
-        return True
 
-    def _ingredient_batch(self, classifier: RecipeClassifier, keys: Sequence[str]) -> bool:
-        try:
-            labels = classifier.classify_ingredients(keys)
-        except LlmError:
-            return False
+    def _ingredient_batch(self, classifier: RecipeClassifier, keys: Sequence[str]) -> None:
+        """One request, stored and committed; provider errors propagate."""
+        labels = classifier.classify_ingredients(keys)
         self._labels.upsert_ingredients(labels, self._clock.now())
         self._session.commit()
-        return True
 
-    def _result(self, *, failed: bool) -> ClassificationResult:
+    def _result(
+        self, *, recipes_failed: bool = False, ingredients_failed: bool = False
+    ) -> ClassificationResult:
         """Labels still matching Mealie's updated time, and every ingredient label."""
         stored = self._labels.recipe_rows()
         meal_fit = {
@@ -167,4 +204,6 @@ class ClassificationService:
             for row in self._cache.all()
             if row.mealie_id in stored and stored[row.mealie_id][1] == row.date_updated
         }
-        return ClassificationResult(meal_fit, self._labels.ingredient_rows(), failed)
+        return ClassificationResult(
+            meal_fit, self._labels.ingredient_rows(), recipes_failed, ingredients_failed
+        )

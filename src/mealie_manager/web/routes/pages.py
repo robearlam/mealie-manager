@@ -13,6 +13,7 @@ from mealie_manager.messages import (
     AI_DISABLED_NOTICE,
     ALREADY_SAVED_WARNING,
     CLASSIFY_FAILED,
+    CLASSIFY_INGREDIENTS_FAILED,
     DISCOVERY_NOTHING_NEW,
     MEALIE_NOT_CONNECTED,
     MODEL_NOTICE,
@@ -212,6 +213,17 @@ def _summary(outcome: SaveOutcome) -> str:
     return ". ".join(parts)
 
 
+def _classify_text(plan: PlanView, provider_name: str | None) -> str | None:
+    """The classification notice for the plan, if a step failed and AI is still on (N2)."""
+    if not provider_name:
+        return None
+    if plan.classification_failed:
+        return CLASSIFY_FAILED.format(name=provider_name)
+    if plan.ingredients_failed:
+        return CLASSIFY_INGREDIENTS_FAILED.format(name=provider_name)
+    return None
+
+
 def _render_plan(
     request: Request,
     plan: PlanView,
@@ -226,11 +238,7 @@ def _render_plan(
 ) -> HTMLResponse:
     template = "partials/plan_grid.html" if request.headers.get("hx-request") == "true" else None
     provider_name = getattr(request.state, "ai_provider_name", None)
-    classify_text = (
-        CLASSIFY_FAILED.format(name=provider_name)
-        if plan.classification_failed and provider_name
-        else None
-    )
+    classify_text = _classify_text(plan, provider_name)
     missing_model_name = getattr(request.state, "ai_model_missing_name", None)
     return render(
         request,

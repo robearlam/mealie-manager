@@ -59,6 +59,9 @@ MODEL_NOTICE = "Choose a model for {name} in Settings to find recipes on the web
 
 # AI classification (N2). The PRD gives the wording.
 CLASSIFY_FAILED = "Couldn't classify some recipes with {name}; they can fill any meal for now."
+CLASSIFY_INGREDIENTS_FAILED = (
+    "Couldn't sort some ingredients with {name}; shared ingredients may be missed for now."
+)
 
 # Approving and denying suggestions (F07). The PRD names no wording; these follow its style.
 SUGGESTION_IMPORTED_PLACED = "Imported {title} and added it to {slot}"

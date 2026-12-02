@@ -61,6 +61,13 @@ class LlmModelRejectedError(LlmError):
         )
 
 
+class LlmTruncatedError(LlmError):
+    """The reply was cut off at the output token limit."""
+
+    def __init__(self, provider_name: str) -> None:
+        super().__init__(f"{provider_name} cut off its reply")
+
+
 def require_model(provider_name: str, model: str | None) -> str:
     """The model to search with; an adapter built without one cannot search."""
     if model is None:

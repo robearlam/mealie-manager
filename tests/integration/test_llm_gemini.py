@@ -13,6 +13,7 @@ from mealie_manager.clients.llm.base import (
     LlmAuthError,
     LlmModelNotFoundError,
     LlmModelRejectedError,
+    LlmTruncatedError,
     LlmUnavailableError,
 )
 from mealie_manager.clients.llm.gemini import GeminiUrlFinder
@@ -381,6 +382,25 @@ def test_classification_without_a_model_or_items_makes_no_request(api: FakeGemin
     assert api.finder().classify_recipes([]) == {}
     assert api.finder().classify_ingredients([]) == {}
     assert api.requests == []
+
+
+@pytest.mark.parametrize(
+    ("method", "items", "valid"),
+    [
+        ("classify_recipes", TO_CLASSIFY, RECIPES_REPLY),
+        ("classify_ingredients", ["leek"], INGREDIENTS_REPLY),
+    ],
+)
+def test_a_cut_off_reply_raises_before_parsing(
+    api: FakeGeminiApi, method: str, items: list[Any], valid: str
+) -> None:
+    body = candidates(text(valid))
+    body["candidates"][0]["finishReason"] = "MAX_TOKENS"
+    api.respond("POST", GENERATE_PATH, 200, body)
+    with pytest.raises(LlmTruncatedError) as info:
+        getattr(api.finder(), method)(items)
+    assert str(info.value) == "Gemini cut off its reply"
+    assert len(api.requests) == 1
 
 
 def test_hostile_classification_reply_keeps_labels_only(api: FakeGeminiApi) -> None:

@@ -322,7 +322,7 @@ task = "T046"
 path = "tests/acceptance/test_f35_ingredient_batches.py"
 milestone = "M6"
 increment = 5
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-037"

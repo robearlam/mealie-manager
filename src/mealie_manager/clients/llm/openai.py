@@ -10,6 +10,7 @@ from mealie_manager.clients.llm.base import (
     LlmAuthError,
     LlmModelNotFoundError,
     LlmModelRejectedError,
+    LlmTruncatedError,
     LlmUnavailableError,
     build_prompt,
     parse_recipe_urls,
@@ -80,6 +81,13 @@ class OpenAiUrlFinder(ClassifierMixin):
             response = self._client.responses.create(model=model, input=prompt)
         except openai.APIError as exc:
             raise _translate(exc, model) from exc
+        details = response.incomplete_details
+        if (
+            response.status == "incomplete"
+            and details is not None
+            and details.reason == "max_output_tokens"
+        ):
+            raise LlmTruncatedError(PROVIDER_NAME)
         return response.output_text
 
 

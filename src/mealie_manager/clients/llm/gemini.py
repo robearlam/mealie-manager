@@ -12,6 +12,7 @@ from mealie_manager.clients.llm.base import (
     LlmAuthError,
     LlmModelNotFoundError,
     LlmModelRejectedError,
+    LlmTruncatedError,
     LlmUnavailableError,
     build_prompt,
     parse_recipe_urls,
@@ -98,6 +99,9 @@ class GeminiUrlFinder(ClassifierMixin):
             response = self._client.models.generate_content(model=model, contents=prompt)
         except (errors.APIError, *_TRANSPORT_ERRORS) as exc:
             raise _translate(exc, model) from exc
+        found = response.candidates
+        if found and found[0].finish_reason == types.FinishReason.MAX_TOKENS:
+            raise LlmTruncatedError(PROVIDER_NAME)
         return response.text or ""
 
 

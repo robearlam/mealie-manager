@@ -699,3 +699,18 @@
 - T047 (RUN-2026-12-02-T047-PLAN): The log names the provider id and a model from a new `ProviderService.active_model()` — no other way to name the model without handling the key.
 - T047 (RUN-2026-12-02-T047-PLAN): The shortfall uses the existing neutral status style with no markup change — neither success nor failure; other mockup differences predate this task.
 - T047 (RUN-2026-12-02-T047-PLAN): Remove the unused `import pytest` with the AT-035 skip markers and set AT-035 `enabled = true` — lint would fail otherwise, and the manifest tracks what is on.
+
+## T046 plan (RUN-2026-12-02-T046-PLAN)
+
+- T046 (RUN-2026-12-02-T046-PLAN): A `None` classifier is logged as `error=NoClassifier`, step `recipes` — the PRD wants every failure logged and there is no exception class to name.
+- T046 (RUN-2026-12-02-T046-PLAN): The log names the provider id, not the display name — matches the T047 web-search log.
+- T046 (RUN-2026-12-02-T046-PLAN): If both failure flags were set, the recipe message wins — ADR-016 says at most one is set and `classify-notice` holds one message.
+- T046 (RUN-2026-12-02-T046-PLAN): A suggestion whose meal request fails still requests ingredient labels and may log twice — keeps today's behaviour, one warning per failure.
+- T046 (RUN-2026-12-02-T046-PLAN): Suggestion keys are split on a cut-off but not pre-batched at 80 — ADR-016 asks only for splitting there.
+- T046 (RUN-2026-12-02-T046-PLAN): The first single item still cut off ends the step without trying its siblings — the run already ends at the first failure.
+- T046 (RUN-2026-12-02-T046-PLAN): No markup or CSS change for the new notice — the existing status component applies and `plan-review.png` shows no classification notice.
+
+## T046 QA (RUN-2026-12-02-T046-QA)
+
+- T046 (RUN-2026-12-02-T046-QA): A single item still cut off keeps ending the run, although later items are then never requested — ADR-016 decided it (spec question, non-blocking).
+- T046 (RUN-2026-12-02-T046-QA): Anthropic `model_context_window_exceeded` is not treated as a cut-off — ADR-016 names `max_tokens` only and our requests are small (spec question, non-blocking).

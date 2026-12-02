@@ -106,6 +106,7 @@ class PlanView:
     suggestions: tuple[SuggestionView, ...] = ()
     insights: PlanInsights = field(default_factory=PlanInsights)
     classification_failed: bool = False
+    ingredients_failed: bool = False
 
     @property
     def end(self) -> dt.date:
@@ -225,7 +226,9 @@ class PlanService:
         )
         self._plans.set_seed(plan_id, new_seed)
         self._plans.set_exhaustive(plan_id, outcome.exhaustive)
-        self._plans.set_classification_failed(plan_id, labels.failed)
+        self._plans.set_classification_failed(
+            plan_id, labels.recipes_failed, labels.ingredients_failed
+        )
         # Slot rows are recreated, so old suggestions would point at nothing (F06).
         self._suggestions.delete_for_plan(plan_id)
         self._plans.replace_slots(plan_id, outcome.slots)
@@ -259,7 +262,8 @@ class PlanService:
             seed=seed,
             slots=outcome.slots,
             exhaustive=outcome.exhaustive,
-            classification_failed=labels.failed,
+            classification_failed=labels.recipes_failed,
+            ingredients_failed=labels.ingredients_failed,
         )
         self._session.commit()
         return plan_id
@@ -338,6 +342,7 @@ class PlanService:
             slots=slots,
             exhaustive=plan.exhaustive,
             classification_failed=plan.classification_failed,
+            ingredients_failed=plan.ingredients_failed,
             insights=insights,
             suggestions=self._suggestion_views(
                 plan_id, states, recipe_keys, staples, targets, labels

@@ -133,6 +133,43 @@ def test_regenerate_can_set_the_flag(
     assert _failed_flags(app) == [True]
 
 
+INGREDIENTS_NOTICE = (
+    "Couldn't sort some ingredients with Anthropic; shared ingredients may be missed for now."
+)
+
+
+def _ingredient_flags(app: FastAPI) -> list[bool]:
+    with app.state.session_factory() as session:
+        return list(session.scalars(select(Plan.ingredients_failed).order_by(Plan.id)))
+
+
+def test_an_ingredient_failure_persists_and_a_working_regenerate_clears_it(
+    app: FastAPI,
+    logged_in_client: TestClient,
+    fake_mealie: FakeMealie,
+    fake_classifier: FakeClassifier,
+) -> None:
+    _library(fake_mealie)
+    link_provider(logged_in_client)
+    created = post_plan(logged_in_client, days=3)
+    number = plan_id(created)
+    assert not page(created).has("classify-notice")
+
+    fake_mealie.add_recipe("Another", ["something"])
+    fake_classifier.fail_ingredients = True
+    failed = logged_in_client.post(f"/plans/{number}/regenerate")
+    assert page(failed).text("classify-notice") == INGREDIENTS_NOTICE
+    later = logged_in_client.get(f"/plans/{number}")
+    assert page(later).text("classify-notice") == INGREDIENTS_NOTICE
+    assert (_failed_flags(app), _ingredient_flags(app)) == ([False], [True])
+
+    fake_classifier.fail_ingredients = False
+    cleared = logged_in_client.post(f"/plans/{number}/regenerate")
+    assert not page(cleared).has("classify-notice")
+    assert _ingredient_flags(app) == [False]
+    assert not page(logged_in_client.get(f"/plans/{number}")).has("classify-notice")
+
+
 def test_the_partial_and_the_full_page_render_the_same_notice(
     logged_in_client: TestClient, fake_mealie: FakeMealie, fake_classifier: FakeClassifier
 ) -> None:

@@ -141,6 +141,7 @@ class PlanRepository:
         slots: Sequence[PlannedSlot],
         exhaustive: bool = True,
         classification_failed: bool = False,
+        ingredients_failed: bool = False,
     ) -> int:
         """Store a draft plan with one slot per entry of ``slots``; return its id."""
         plan = Plan(
@@ -154,6 +155,7 @@ class PlanRepository:
             status=PlanStatus.DRAFT.value,
             exhaustive=exhaustive,
             classification_failed=classification_failed,
+            ingredients_failed=ingredients_failed,
         )
         self._session.add(plan)
         self._session.flush()
@@ -233,9 +235,14 @@ class PlanRepository:
     def set_exhaustive(self, plan_id: int, exhaustive: bool) -> None:
         self._session.execute(update(Plan).where(Plan.id == plan_id).values(exhaustive=exhaustive))
 
-    def set_classification_failed(self, plan_id: int, failed: bool) -> None:
+    def set_classification_failed(
+        self, plan_id: int, failed: bool, ingredients_failed: bool
+    ) -> None:
+        """Record which classification step failed on the plan's latest run."""
         self._session.execute(
-            update(Plan).where(Plan.id == plan_id).values(classification_failed=failed)
+            update(Plan)
+            .where(Plan.id == plan_id)
+            .values(classification_failed=failed, ingredients_failed=ingredients_failed)
         )
 
     def apply_states(self, plan_id: int, states: Sequence[SlotState]) -> None:
