@@ -444,6 +444,12 @@ class SettingsRepository:
             .values(mealie_base_url=base_url, mealie_api_key_enc=api_key_enc)
         )
 
+    def mark_tags_reread_done(self) -> None:
+        """Record that every recipe's detail (tags, categories) was re-read cleanly once."""
+        self._session.execute(
+            update(AppSettings).where(AppSettings.id == SETTINGS_ID).values(tags_reread_done=True)
+        )
+
     def clear_mealie_connection(self) -> None:
         """Forget the Mealie base URL and the encrypted API key; nothing else changes."""
         self._session.execute(

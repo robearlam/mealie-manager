@@ -9,8 +9,6 @@ saved recipe copies hold no tags or categories. A detail read is a GET of
 import re
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import kind, page, post_plan, slots
 from tests.fakes.fake_mealie import slugify
 
@@ -41,7 +39,6 @@ def _library(fake_mealie: Any) -> Any:
     return garlic
 
 
-@pytest.mark.skip(reason="pending: F32 tags re-read")
 def test_f32_the_first_plan_after_the_upgrade_honours_tags_without_an_edit(
     logged_in_client, fake_mealie, reset_tags_reread
 ):
@@ -58,7 +55,6 @@ def test_f32_the_first_plan_after_the_upgrade_honours_tags_without_an_edit(
     assert _names(fake_mealie, response) == {"Chicken stir-fry", "Beef stew"}
 
 
-@pytest.mark.skip(reason="pending: F32 tags re-read")
 def test_f32_the_second_plan_makes_no_re_read_requests_for_unchanged_recipes(
     logged_in_client, fake_mealie, reset_tags_reread
 ):
@@ -78,7 +74,6 @@ def test_f32_the_second_plan_makes_no_re_read_requests_for_unchanged_recipes(
     assert after_second == after_first
 
 
-@pytest.mark.skip(reason="pending: F32 tags re-read")
 def test_f32_a_failed_re_read_does_not_block_the_plan_and_is_retried(
     logged_in_client, fake_mealie, reset_tags_reread
 ):

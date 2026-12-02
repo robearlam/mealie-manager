@@ -39,6 +39,7 @@ class AppSettings(Base):
     staples: Mapped[list[str]] = mapped_column(
         JSON, nullable=False, server_default=text(f"'{DEFAULT_STAPLES_JSON}'")
     )
+    tags_reread_done: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
 
 
 class Plan(Base):
