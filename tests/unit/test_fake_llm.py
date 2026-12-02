@@ -1,7 +1,32 @@
 import pytest
 
-from mealie_manager.clients.llm.base import LlmAuthError
+from mealie_manager.clients.llm.base import (
+    LlmAuthError,
+    LlmModelNotFoundError,
+    LlmModelRejectedError,
+)
 from tests.fakes.fake_llm import FakeUrlFinder
+
+
+def test_missing_and_rejected_models_raise_for_that_model_only() -> None:
+    finder = FakeUrlFinder(model="gone", missing_models={"gone"}, rejected_models={"bad"})
+    with pytest.raises(LlmModelNotFoundError) as missing:
+        finder.find_recipe_urls([], 1, [])
+    assert str(missing.value) == (
+        "Anthropic no longer offers gone. Choose another model in Settings."
+    )
+    finder.model = "bad"
+    with pytest.raises(LlmModelRejectedError) as rejected:
+        finder.find_recipe_urls([], 1, [])
+    assert str(rejected.value) == (
+        "bad can't be used to search the web. Choose another model in Settings."
+    )
+    assert finder.calls == []
+    finder.model = "fine"
+    finder.find_recipe_urls([], 1, [])
+    finder.model = None
+    finder.find_recipe_urls([], 1, [])
+    assert len(finder.calls) == 2
 
 
 def test_records_calls_and_returns_urls() -> None:

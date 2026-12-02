@@ -8,8 +8,6 @@ is the key's list (see test_f28).
 
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import (
     add_page,
     kind,
@@ -39,7 +37,6 @@ def _plan_still_shows(response: Any) -> None:
     assert suggestions(doc) == []
 
 
-@pytest.mark.skip(reason="pending: F31 model errors")
 def test_f31_a_missing_model_says_to_choose_another_and_the_plan_still_shows(
     logged_in_client, fake_mealie, fake_finder
 ):
@@ -57,7 +54,6 @@ def test_f31_a_missing_model_says_to_choose_another_and_the_plan_still_shows(
     _plan_still_shows(response)
 
 
-@pytest.mark.skip(reason="pending: F31 model errors")
 def test_f31_a_model_the_provider_rejects_says_it_cannot_search_the_web(
     logged_in_client, fake_mealie, fake_finder
 ):
@@ -75,7 +71,6 @@ def test_f31_a_model_the_provider_rejects_says_it_cannot_search_the_web(
     _plan_still_shows(response)
 
 
-@pytest.mark.skip(reason="pending: F31 model errors")
 def test_f31_a_model_the_provider_rejects_for_classification_does_not_block_the_plan(
     logged_in_client, fake_mealie, fake_finder
 ):

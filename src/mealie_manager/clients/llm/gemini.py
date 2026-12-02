@@ -11,6 +11,7 @@ from mealie_manager.clients.llm.base import (
     ClassifierMixin,
     LlmAuthError,
     LlmModelNotFoundError,
+    LlmModelRejectedError,
     LlmUnavailableError,
     build_prompt,
     parse_recipe_urls,
@@ -108,12 +109,14 @@ def _is_bad_key(exc: errors.APIError) -> bool:
 
 def _translate(
     exc: errors.APIError | httpx.TransportError | httpx2.TransportError, model: str | None
-) -> LlmAuthError | LlmModelNotFoundError | LlmUnavailableError:
+) -> LlmAuthError | LlmModelNotFoundError | LlmModelRejectedError | LlmUnavailableError:
     """Map an SDK or transport error to a typed one that carries no key or response body."""
     if isinstance(exc, errors.APIError):
         if exc.code in (401, 403) or (exc.code == 400 and _is_bad_key(exc)):
             return LlmAuthError(PROVIDER_NAME)
         if exc.code == 404 and model is not None:
             return LlmModelNotFoundError(PROVIDER_NAME, model)
+        if exc.code == 400 and model is not None:
+            return LlmModelRejectedError(model)
         return LlmUnavailableError(PROVIDER_NAME, exc.code)
     return LlmUnavailableError(PROVIDER_NAME)

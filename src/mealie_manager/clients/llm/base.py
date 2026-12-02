@@ -44,10 +44,21 @@ class LlmUnavailableError(LlmError):
 
 
 class LlmModelNotFoundError(LlmError):
-    """The provider does not offer the model the app chose (a 404 on that model)."""
+    """The provider no longer offers the model the user chose (a 404 on that model)."""
 
     def __init__(self, provider_name: str, model: str) -> None:
-        super().__init__(f"{provider_name} doesn't offer the model Mealie Manager uses ({model})")
+        super().__init__(
+            f"{provider_name} no longer offers {model}. Choose another model in Settings."
+        )
+
+
+class LlmModelRejectedError(LlmError):
+    """The chosen model cannot do the job (a 400 on a web-search or classification request)."""
+
+    def __init__(self, model: str) -> None:
+        super().__init__(
+            f"{model} can't be used to search the web. Choose another model in Settings."
+        )
 
 
 def require_model(provider_name: str, model: str | None) -> str:

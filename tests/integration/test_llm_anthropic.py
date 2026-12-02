@@ -14,6 +14,7 @@ from mealie_manager.clients.llm.anthropic import AnthropicUrlFinder
 from mealie_manager.clients.llm.base import (
     LlmAuthError,
     LlmModelNotFoundError,
+    LlmModelRejectedError,
     LlmUnavailableError,
 )
 from mealie_manager.domain.ingredients import IngredientLabel
@@ -124,19 +125,39 @@ def test_list_models_returns_ids_and_created_dates_from_one_request(
     assert [(r.method, r.url.path) for r in api.requests] == [("GET", "/v1/models")]
 
 
-def test_list_models_404_stays_an_error_status(api: FakeAnthropicApi) -> None:
-    api.respond("GET", "/v1/models", 404, ERROR_BODY)
+@pytest.mark.parametrize("status", [400, 404])
+@pytest.mark.parametrize("method", ["list_models", "check_key"])
+def test_list_models_400_and_404_stay_error_statuses(
+    api: FakeAnthropicApi, method: str, status: int
+) -> None:
+    api.respond("GET", "/v1/models", status, ERROR_BODY)
     with pytest.raises(LlmUnavailableError) as info:
-        api.finder(None).list_models()
-    assert not isinstance(info.value, LlmModelNotFoundError)
-    assert str(info.value) == "Anthropic returned an error (404)"
+        getattr(api.finder(), method)()
+    assert not isinstance(info.value, LlmModelNotFoundError | LlmModelRejectedError)
+    assert str(info.value) == f"Anthropic returned an error ({status})"
+
+
+REJECTED = "model-x can't be used to search the web. Choose another model in Settings."
+
+
+def test_search_400_is_a_rejected_model(api: FakeAnthropicApi) -> None:
+    api.respond("POST", "/v1/messages", 400, ERROR_BODY)
+    with pytest.raises(LlmModelRejectedError) as info:
+        api.finder("model-x").find_recipe_urls(["leek"], 2, [])
+    assert str(info.value) == REJECTED
+    assert info.value.user_message == REJECTED
+    assert BODY_MARKER not in str(info.value)
+    assert KEY not in str(info.value)
+    assert len(api.requests) == 1
 
 
 def test_search_404_is_a_missing_model(api: FakeAnthropicApi) -> None:
     api.respond("POST", "/v1/messages", 404, ERROR_BODY)
     with pytest.raises(LlmModelNotFoundError) as info:
         api.finder("model-x").find_recipe_urls(["leek"], 2, [])
-    assert str(info.value) == "Anthropic doesn't offer the model Mealie Manager uses (model-x)"
+    assert str(info.value) == (
+        "Anthropic no longer offers model-x. Choose another model in Settings."
+    )
     assert BODY_MARKER not in str(info.value)
     assert KEY not in str(info.value)
 
@@ -147,7 +168,7 @@ def test_search_without_a_model_is_unavailable(api: FakeAnthropicApi) -> None:
     assert api.requests == []
 
 
-@pytest.mark.parametrize("status", [500, 429, 400])
+@pytest.mark.parametrize("status", [500, 429])
 def test_error_statuses_are_unavailable(api: FakeAnthropicApi, status: int) -> None:
     api.respond("POST", "/v1/messages", status, ERROR_BODY)
     with pytest.raises(LlmUnavailableError) as info:
@@ -282,8 +303,26 @@ def test_classify_ingredients_sends_one_request_and_parses_labels(api: FakeAnthr
 
 def test_classification_404_is_a_missing_model(api: FakeAnthropicApi) -> None:
     api.respond("POST", "/v1/messages", 404, ERROR_BODY)
-    with pytest.raises(LlmModelNotFoundError):
+    with pytest.raises(LlmModelNotFoundError) as info:
         api.finder("model-x").classify_recipes(TO_CLASSIFY)
+    assert str(info.value) == (
+        "Anthropic no longer offers model-x. Choose another model in Settings."
+    )
+    with pytest.raises(LlmModelNotFoundError):
+        api.finder("model-x").classify_ingredients(["leek"])
+
+
+def test_classification_400_is_a_rejected_model(api: FakeAnthropicApi) -> None:
+    api.respond("POST", "/v1/messages", 400, ERROR_BODY)
+    with pytest.raises(LlmModelRejectedError) as recipes:
+        api.finder("model-x").classify_recipes(TO_CLASSIFY)
+    with pytest.raises(LlmModelRejectedError) as ingredients:
+        api.finder("model-x").classify_ingredients(["leek"])
+    for info in (recipes, ingredients):
+        assert str(info.value) == REJECTED
+        assert BODY_MARKER not in str(info.value)
+        assert KEY not in str(info.value)
+    assert len(api.requests) == 2
 
 
 def test_classification_500_and_unparseable_reply_are_unavailable(api: FakeAnthropicApi) -> None:

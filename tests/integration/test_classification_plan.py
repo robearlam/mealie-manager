@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from mealie_manager.db.models import Plan
 from tests.acceptance.helpers import kind, link_provider, page, plan_id, post_plan, slots
-from tests.fakes.fake_llm import FakeClassifier
+from tests.fakes.fake_llm import FakeClassifier, FakeUrlFinder
 from tests.fakes.fake_mealie import FakeMealie
 
 NOTICE = "Couldn't classify some recipes with Anthropic; they can fill any meal for now."
@@ -73,6 +73,24 @@ def test_a_failed_classification_still_gives_a_full_plan_with_a_notice(
     link_provider(logged_in_client)
     fake_classifier.fail = True
     response = post_plan(logged_in_client, days=3)
+    assert response.status_code == 200
+    assert page(response).text("classify-notice") == NOTICE
+    assert _kinds(response) == ["recipe"] * 3
+    assert _failed_flags(app) == [True]
+
+
+def test_a_model_rejected_for_classification_still_gives_a_full_plan_with_a_notice(
+    app: FastAPI,
+    logged_in_client: TestClient,
+    fake_mealie: FakeMealie,
+    fake_finder: FakeUrlFinder,
+    fake_classifier: FakeClassifier,
+) -> None:
+    _library(fake_mealie)
+    link_provider(logged_in_client)
+    fake_finder.rejected_models = {"m1"}
+    response = post_plan(logged_in_client, days=3)
+    assert fake_classifier.requests
     assert response.status_code == 200
     assert page(response).text("classify-notice") == NOTICE
     assert _kinds(response) == ["recipe"] * 3

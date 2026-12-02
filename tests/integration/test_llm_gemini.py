@@ -12,6 +12,7 @@ import pytest
 from mealie_manager.clients.llm.base import (
     LlmAuthError,
     LlmModelNotFoundError,
+    LlmModelRejectedError,
     LlmUnavailableError,
 )
 from mealie_manager.clients.llm.gemini import GeminiUrlFinder
@@ -136,11 +137,26 @@ def test_invalid_key_400_on_check_key(api: FakeGeminiApi) -> None:
         api.finder().check_key()
 
 
-def test_other_400_is_unavailable(api: FakeGeminiApi) -> None:
+REJECTED = "model-x can't be used to search the web. Choose another model in Settings."
+
+
+def test_other_400_is_a_rejected_model(api: FakeGeminiApi) -> None:
     api.respond("POST", GENERATE_PATH, 400, error_body(400, "INVALID_ARGUMENT", "OTHER_REASON"))
-    with pytest.raises(LlmUnavailableError) as info:
+    with pytest.raises(LlmModelRejectedError) as info:
         api.finder().find_recipe_urls(["leek"], 2, [])
-    assert str(info.value) == "Gemini returned an error (400)"
+    assert str(info.value) == REJECTED
+    assert info.value.user_message == REJECTED
+    assert BODY_MARKER not in str(info.value)
+    assert KEY not in str(info.value)
+    assert len(api.requests) == 1
+
+
+def test_invalid_key_400_on_classification_is_an_auth_error(api: FakeGeminiApi) -> None:
+    api.respond("POST", GENERATE_PATH, 400, error_body(400, "INVALID_ARGUMENT", "API_KEY_INVALID"))
+    with pytest.raises(LlmAuthError):
+        api.finder().classify_recipes(TO_CLASSIFY)
+    with pytest.raises(LlmAuthError):
+        api.finder().classify_ingredients(["leek"])
 
 
 def test_list_models_strips_the_prefix_and_reads_generate_content_from_one_request(
@@ -163,19 +179,23 @@ def test_list_models_strips_the_prefix_and_reads_generate_content_from_one_reque
     assert [(r.method, r.url.path) for r in api.requests] == [("GET", MODELS_PATH)]
 
 
-def test_list_models_404_stays_an_error_status(api: FakeGeminiApi) -> None:
-    api.respond("GET", MODELS_PATH, 404, error_body(404, "NOT_FOUND"))
+@pytest.mark.parametrize("status", [400, 404])
+@pytest.mark.parametrize("method", ["list_models", "check_key"])
+def test_list_models_400_and_404_stay_error_statuses(
+    api: FakeGeminiApi, method: str, status: int
+) -> None:
+    api.respond("GET", MODELS_PATH, status, error_body(status, "INVALID_ARGUMENT"))
     with pytest.raises(LlmUnavailableError) as info:
-        api.finder(None).list_models()
-    assert not isinstance(info.value, LlmModelNotFoundError)
-    assert str(info.value) == "Gemini returned an error (404)"
+        getattr(api.finder(), method)()
+    assert not isinstance(info.value, LlmModelNotFoundError | LlmModelRejectedError)
+    assert str(info.value) == f"Gemini returned an error ({status})"
 
 
 def test_search_404_is_a_missing_model(api: FakeGeminiApi) -> None:
     api.respond("POST", GENERATE_PATH, 404, error_body(404, "NOT_FOUND"))
     with pytest.raises(LlmModelNotFoundError) as info:
         api.finder("model-x").find_recipe_urls(["leek"], 2, [])
-    assert str(info.value) == "Gemini doesn't offer the model Mealie Manager uses (model-x)"
+    assert str(info.value) == "Gemini no longer offers model-x. Choose another model in Settings."
     assert BODY_MARKER not in str(info.value)
     assert KEY not in str(info.value)
 
@@ -186,7 +206,7 @@ def test_search_without_a_model_is_unavailable(api: FakeGeminiApi) -> None:
     assert api.requests == []
 
 
-@pytest.mark.parametrize("status", [500, 429, 400])
+@pytest.mark.parametrize("status", [500, 429])
 def test_error_statuses_are_unavailable(api: FakeGeminiApi, status: int) -> None:
     api.respond("POST", GENERATE_PATH, status, error_body(status, "INTERNAL"))
     with pytest.raises(LlmUnavailableError) as info:
@@ -316,8 +336,24 @@ def test_classify_ingredients_sends_one_request_and_parses_labels(api: FakeGemin
 
 def test_classification_404_is_a_missing_model(api: FakeGeminiApi) -> None:
     api.respond("POST", GENERATE_PATH, 404, error_body(404, "NOT_FOUND"))
-    with pytest.raises(LlmModelNotFoundError):
+    with pytest.raises(LlmModelNotFoundError) as info:
         api.finder("model-x").classify_recipes(TO_CLASSIFY)
+    assert str(info.value) == "Gemini no longer offers model-x. Choose another model in Settings."
+    with pytest.raises(LlmModelNotFoundError):
+        api.finder("model-x").classify_ingredients(["leek"])
+
+
+def test_classification_400_is_a_rejected_model(api: FakeGeminiApi) -> None:
+    api.respond("POST", GENERATE_PATH, 400, error_body(400, "INVALID_ARGUMENT"))
+    with pytest.raises(LlmModelRejectedError) as recipes:
+        api.finder("model-x").classify_recipes(TO_CLASSIFY)
+    with pytest.raises(LlmModelRejectedError) as ingredients:
+        api.finder("model-x").classify_ingredients(["leek"])
+    for info in (recipes, ingredients):
+        assert str(info.value) == REJECTED
+        assert BODY_MARKER not in str(info.value)
+        assert KEY not in str(info.value)
+    assert len(api.requests) == 2
 
 
 def test_classification_500_and_unparseable_reply_are_unavailable(api: FakeGeminiApi) -> None:

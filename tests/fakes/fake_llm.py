@@ -1,5 +1,5 @@
-"""Fake ``RecipeUrlFinder`` (ADR-007). It raises the real LLM errors for rejected keys and for a
-model the provider does not offer."""
+"""Fake ``RecipeUrlFinder`` and ``RecipeClassifier`` (ADR-007). They raise the real LLM errors
+for rejected keys and for missing or rejected models."""
 
 import json
 from collections.abc import Mapping, Sequence
@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from mealie_manager.clients.llm.base import (
     LlmAuthError,
     LlmModelNotFoundError,
+    LlmModelRejectedError,
     LlmUnavailableError,
     parse_ingredient_labels,
     parse_recipe_labels,
@@ -47,8 +48,9 @@ class FakeUrlFinder:
     rejected_keys: set[str] = field(default_factory=set)
     # The models the key lists; None means a small default per provider (no family markers).
     models: list[ModelInfo] | None = None
-    # True makes searches raise ``LlmModelNotFoundError`` the way a provider's 404 does.
-    model_missing: bool = False
+    # Model ids that searches and classification fail on, like a provider's 404 or 400.
+    missing_models: set[str] = field(default_factory=set)
+    rejected_models: set[str] = field(default_factory=set)
 
     def _display_name(self) -> str:
         spec = PROVIDERS.get(self.provider)
@@ -57,6 +59,15 @@ class FakeUrlFinder:
     def _reject_if_bad(self) -> None:
         if self.api_key in self.rejected_keys:
             raise LlmAuthError(self._display_name())
+
+    def reject_model(self, model: str | None) -> None:
+        """Raise the real model error when ``model`` is missing or rejected."""
+        if model is None:
+            return
+        if model in self.missing_models:
+            raise LlmModelNotFoundError(self._display_name(), model)
+        if model in self.rejected_models:
+            raise LlmModelRejectedError(model)
 
     def check_key(self) -> None:
         """Record the checked key, then raise ``LlmAuthError`` if it is rejected."""
@@ -74,8 +85,7 @@ class FakeUrlFinder:
         self, ingredients: Sequence[str], count: int, exclude_domains: Sequence[str]
     ) -> list[str]:
         self._reject_if_bad()
-        if self.model_missing:
-            raise LlmModelNotFoundError(self._display_name(), self.model or "")
+        self.reject_model(self.model)
         self.calls.append(
             FinderCall(
                 provider=self.provider,
@@ -138,6 +148,8 @@ class FakeClassifier:
         if self.model is None:
             raise LlmUnavailableError(self._display_name())
         self.requests.append(ClassifyRequest(kind, tuple(items), self.provider, self.model))
+        if self.finder is not None:
+            self.finder.reject_model(self.model)
         if self.fail:
             raise LlmUnavailableError(self._display_name())
 
