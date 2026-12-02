@@ -249,6 +249,50 @@ def link_provider(client: Any, provider: str = "anthropic", api_key: str = "sk-t
     client.post(f"/settings/providers/{provider}", data={"api_key": api_key})
 
 
+def model_info(model_id: str, created: int | None = None, generates_content: bool = True) -> Any:
+    """A ``ModelInfo`` (domain/models.py) for ``fake_finder.models``, imported lazily so the
+    pending acceptance files collect before the delivering task adds the type (ADR-014)."""
+    models = importlib.import_module("mealie_manager.domain.models")
+    return models.ModelInfo(id=model_id, created=created, generates_content=generates_content)
+
+
+def check_key(client: Any, provider: str = "anthropic", api_key: str = "sk-test-1234") -> Any:
+    """Press "Check key" the way the HTMX form does."""
+    return client.post(
+        f"/settings/providers/{provider}/test",
+        data={"api_key": api_key},
+        headers={"HX-Request": "true"},
+    )
+
+
+def link_with_model(
+    client: Any, provider: str, model: str | None, api_key: str = "sk-test-1234"
+) -> Any:
+    """Save a provider with a chosen model (what Save sends after a successful check)."""
+    data = {"api_key": api_key}
+    if model is not None:
+        data["model"] = model
+    return client.post(f"/settings/providers/{provider}", data=data)
+
+
+def model_options(doc: Page) -> list[Element]:
+    """The ``<option>`` elements of the ``provider-model-select`` dropdown, in order."""
+    found: list[Element] = []
+    inside = False
+    for element in doc.elements:
+        if element.tag == "select":
+            inside = element.testid == "provider-model-select"
+        elif element.tag == "option" and inside:
+            found.append(element)
+    return found
+
+
+def selected_model(doc: Page) -> str:
+    chosen = [option for option in model_options(doc) if "selected" in option.attrs]
+    assert len(chosen) == 1, "exactly one model must be selected"
+    return chosen[0].get("value")
+
+
 def requests_mentioning(fake_mealie: Any, needle: str) -> list[Any]:
     return [
         request

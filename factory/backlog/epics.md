@@ -27,6 +27,11 @@ Task order M4 (increment 3): T032 (provider and model foundation, schema), T033 
 then T034 (settings cards) and T035 (meal fit), then T036 (reuse planner), then T037 (Regenerate)
 and T038 (suggestion swaps), then T039 (smoke and browser checks). E9 to E12 are the M4 epics.
 
+Task order M5 (increment 4): T040 (model list, recommendation and Check key, removes the fixed
+list), then T041 (Change model on the card) and T042 (model errors), T043 (tag re-read, independent
+of the others) at any point after T040, then T044 (browser flow and smoke tests). E13 to E15 are the
+M5 epics.
+
 Acceptance tests are written as pending files under `tests/acceptance/`, one file per PRD feature.
 `tests/acceptance/helpers.py` documents the fixtures and test-visible contracts that T001 and the
 feature tasks must provide.
@@ -63,6 +68,11 @@ feature tasks must provide.
 | AT-026 | M4 | C6: Regenerate gives the other recipes, falls back to old ones only when needed | `test_f25_regenerate.py` | T037 |
 | AT-027 | M4 | C7: web search uses the chosen model, 404 gives a clear message, plan still shows | `test_f26_model_errors.py` | T032 |
 | AT-028 | M4 | N2, C8: batched and cached classification, edited recipe reclassified alone, failure notice, labels only | `test_f27_classification.py` | T038 (T033 builds the service) |
+| AT-029 | M5 | C1: Check key lists the key's models newest first, recommended selected, Save disabled until a check, bad key and no chat models, no model saved means AI off (supersedes the "Valid" test of AT-019 and all of AT-022) | `test_f28_model_picker.py` | T040 |
+| AT-030 | M5 | N1: newest haiku, newest mini not nano, flash-lite then flash, no match selects the first | `test_f29_recommended_model.py` | T040 |
+| AT-031 | M5 | C2: card shows the model, Change model, Save, Cancel, rejected stored key, Choose model | `test_f30_change_model.py` | T041 |
+| AT-032 | M5 | C3: 404 and 400 say to choose another model, plan still shows (supersedes the 404 test of AT-027) | `test_f31_model_errors.py` | T042 |
+| AT-033 | M5 | N2: one-time tag re-read on the first plan, none on the second, retried after a failure | `test_f32_tags_reread.py` | T043 |
 
 ## E1 — Foundation and access
 
@@ -155,6 +165,28 @@ figures.
 Goal: prove the real providers and the settings browser flow that unit and acceptance tests cannot.
 
 Tasks: T039 Smoke tests and settings browser flow.
+
+## E13 — Model picker
+
+Goal: Check key lists the key's own chat models, the app recommends one by family, the user saves
+and later changes the model on the provider card, and a model that can't do the job gets a message
+that says to choose another (ADR-014). The fixed preference list is gone.
+
+Tasks: T040 Model list, recommendation and Check key; T041 Change model on the provider card;
+T042 Model error messages.
+
+## E14 — Tags re-read
+
+Goal: Mealie tags and categories that were on recipes before the meal-fit upgrade take effect on
+the first plan after this release, once (ADR-014).
+
+Tasks: T043 One-time tag re-read.
+
+## E15 — Model picker verification
+
+Goal: prove the picker in a real browser and the recommended models against the real providers.
+
+Tasks: T044 Model picker browser flow and smoke tests.
 
 ## E7 — Web suggestions verification
 

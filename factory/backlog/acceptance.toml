@@ -161,6 +161,9 @@ path = "tests/acceptance/test_f18_input_retention.py"
 milestone = "M4"
 increment = 3
 enabled = true
+status = "superseded"
+superseded_by = "AT-029"
+reason = "Change PRD 004 C1: \"A good key shows 'Valid'\" becomes \"With a good key, the status reads 'Key accepted — choose a model'\". Only test_f18_provider_valid_key_keeps_the_typed_values is replaced (by AT-029); the other tests in this file stay and keep passing."
 
 [[test]]
 id = "AT-020"
@@ -188,6 +191,9 @@ path = "tests/acceptance/test_f21_model_choice.py"
 milestone = "M4"
 increment = 3
 enabled = true
+status = "superseded"
+superseded_by = "AT-029"
+reason = "Change PRD 004 C1: \"AT-022 (all four tests): replaced by the examples in C1, N1 and C2.\" and \"The fixed preference list is removed.\" N1 is AT-030 and C2 is AT-031."
 
 [[test]]
 id = "AT-023"
@@ -233,6 +239,9 @@ path = "tests/acceptance/test_f26_model_errors.py"
 milestone = "M4"
 increment = 3
 enabled = true
+status = "superseded"
+superseded_by = "AT-032"
+reason = "Change PRD 004 C3: \"The model no longer exists (404): '<Provider> no longer offers <model>. Choose another model in Settings.'\" replaces \"<Provider> doesn't offer the model Mealie Manager uses (<model>)\". Only test_f26_missing_model_gives_a_clear_message_and_the_plan_still_shows is replaced; test_f26_web_search_uses_the_chosen_model_and_returns_suggestions stays."
 
 [[test]]
 id = "AT-028"
@@ -242,3 +251,48 @@ path = "tests/acceptance/test_f27_classification.py"
 milestone = "M4"
 increment = 3
 enabled = true
+
+[[test]]
+id = "AT-029"
+title = "Fixes C1 Check key: model dropdown newest first with the recommended one selected, Save disabled until a check, bad key and no chat models, no model saved means AI off"
+task = "T040"
+path = "tests/acceptance/test_f28_model_picker.py"
+milestone = "M5"
+increment = 4
+enabled = false
+
+[[test]]
+id = "AT-030"
+title = "N1 Recommended model: newest haiku, newest mini (not nano), flash-lite then flash, no match recommends nothing and selects the first"
+task = "T040"
+path = "tests/acceptance/test_f29_recommended_model.py"
+milestone = "M5"
+increment = 4
+enabled = false
+
+[[test]]
+id = "AT-031"
+title = "C2 Change model: card shows the model, Change model with the current one selected, Save, Cancel, rejected stored key, Choose model when none"
+task = "T041"
+path = "tests/acceptance/test_f30_change_model.py"
+milestone = "M5"
+increment = 4
+enabled = false
+
+[[test]]
+id = "AT-032"
+title = "C3 Model errors: a 404 and a 400 tell the user to choose another model, the plan still shows"
+task = "T042"
+path = "tests/acceptance/test_f31_model_errors.py"
+milestone = "M5"
+increment = 4
+enabled = false
+
+[[test]]
+id = "AT-033"
+title = "N2 Tags re-read: the first plan after the upgrade re-reads every recipe once, later plans only changed ones, a failure is retried"
+task = "T043"
+path = "tests/acceptance/test_f32_tags_reread.py"
+milestone = "M5"
+increment = 4
+enabled = false
