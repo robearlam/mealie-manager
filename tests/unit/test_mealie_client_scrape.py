@@ -16,6 +16,7 @@ from tests.fakes.fake_mealie import FakeMealie, ScrapeResult
 
 URL = "https://recipes.example.org/lentil-soup"
 SRC = Path(__file__).resolve().parents[2] / "src" / "mealie_manager"
+RECORDED = Path(__file__).resolve().parents[1] / "fakes" / "recorded"
 
 
 def _scripted(
@@ -75,6 +76,82 @@ def test_scrape_servings_of_zero_is_none() -> None:
     assert client.test_scrape(URL).servings is None
 
 
+def test_scrape_reads_plain_string_lines_trimmed() -> None:
+    body = {
+        "name": "Soup",
+        "recipeIngredient": [
+            "  2 onions ",
+            {"food": {"name": "lentil"}, "note": "1 cup lentils"},
+            "salt    to  taste",
+        ],
+    }
+    client, _ = _scripted(httpx.Response(200, json=body))
+    assert client.test_scrape(URL).ingredients == (
+        IngredientLine(None, "2 onions"),
+        IngredientLine("lentil", "1 cup lentils"),
+        IngredientLine(None, "salt    to  taste"),
+    )
+
+
+def test_scrape_blank_string_lines_are_not_usable() -> None:
+    body = {"name": "Soup", "recipeIngredient": ["", "   ", "pepper"]}
+    client, _ = _scripted(httpx.Response(200, json=body))
+    assert client.test_scrape(URL).ingredients == (IngredientLine(None, "pepper"),)
+
+
+def test_recorded_v2_8_0_reply_parses_to_three_lines() -> None:
+    recorded = RECORDED / "mealie_v2_8_0_test_scrape.json"
+    body = json.loads(recorded.read_text())
+    client, calls = _scripted(httpx.Response(200, content=recorded.read_bytes()))
+    preview = client.test_scrape(URL)
+    assert calls[0].url.path == "/api/recipes/test-scrape-url"
+    assert preview.name == "Beef Stew"
+    assert preview.servings is None
+    assert len(preview.ingredients) == 3
+    assert preview.ingredients == tuple(
+        IngredientLine(None, line) for line in body["recipeIngredient"]
+    )
+
+
+def _fake_http(fake: FakeMealie) -> httpx.Client:
+    return httpx.Client(
+        transport=fake.transport,
+        base_url=fake.base_url,
+        headers={"Authorization": f"Bearer {fake.api_key}"},
+    )
+
+
+def test_fake_scrape_returns_plain_strings_by_default() -> None:
+    fake = FakeMealie()
+    fake.pages[URL] = _page()
+    reply = _fake_http(fake).post("/api/recipes/test-scrape-url", json={"url": URL})
+    assert reply.json()["recipeIngredient"] == ["2 onions", "1 cup lentils"]
+
+
+def test_fake_object_entries_switch_still_parses() -> None:
+    fake = FakeMealie()
+    fake.pages[URL] = _page()
+    from_strings = _fake_client(fake).test_scrape(URL)
+    fake.scrape_object_entries = True
+    reply = _fake_http(fake).post("/api/recipes/test-scrape-url", json={"url": URL})
+    assert all(isinstance(entry, dict) for entry in reply.json()["recipeIngredient"])
+    assert _fake_client(fake).test_scrape(URL) == from_strings
+
+
+def test_fake_recipe_detail_keeps_objects() -> None:
+    fake = FakeMealie()
+    recipe = fake.add_recipe("Lentil soup", ["2 onions"])
+    reply = _fake_http(fake).get(f"/api/recipes/{recipe.slug}")
+    assert all(isinstance(entry, dict) for entry in reply.json()["recipeIngredient"])
+
+
+def test_recipe_detail_still_reads_objects() -> None:
+    fake = FakeMealie()
+    recipe = fake.add_recipe("Lentil soup", ["2 onions"], foods={"2 onions": "onion"})
+    detail = _fake_client(fake).get_recipe(recipe.slug)
+    assert detail.ingredients == (IngredientLine("onion", "2 onions"),)
+
+
 @pytest.mark.parametrize(
     ("outcome", "error", "message"),
     [
@@ -92,6 +169,11 @@ def test_scrape_servings_of_zero_is_none() -> None:
         ),
         (
             httpx.Response(200, json={"name": "x", "recipeIngredient": [{"note": ""}, 3]}),
+            MealieApiError,
+            "Mealie returned an error (200)",
+        ),
+        (
+            httpx.Response(200, json={"name": "x", "recipeIngredient": ["", "  "]}),
             MealieApiError,
             "Mealie returned an error (200)",
         ),

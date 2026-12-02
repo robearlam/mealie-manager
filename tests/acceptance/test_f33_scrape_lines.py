@@ -8,7 +8,6 @@ import json
 from typing import Any
 
 import httpx
-import pytest
 
 from tests.acceptance.helpers import link_provider, page, post_plan, suggestions
 
@@ -32,7 +31,6 @@ def _preview(app: Any, fake_mealie: Any, lines: list[str]) -> None:
     app.state.mealie_transport = httpx.MockTransport(handle)
 
 
-@pytest.mark.skip(reason="pending: F33 plain-string ingredient lines")
 def test_f33_plain_string_lines_become_a_suggestion(
     app, logged_in_client, fake_mealie, fake_finder
 ):
@@ -52,7 +50,6 @@ def test_f33_plain_string_lines_become_a_suggestion(
     assert "chuck beef" in doc.text("suggestion-ingredients")
 
 
-@pytest.mark.skip(reason="pending: F33 plain-string ingredient lines")
 def test_f33_a_page_with_only_blank_lines_is_still_dropped(
     app, logged_in_client, fake_mealie, fake_finder
 ):

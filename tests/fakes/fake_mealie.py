@@ -9,7 +9,9 @@ Registered so far: ``GET /api/app/about`` (T001), ``GET /api/recipes`` with pagi
 ``DELETE /api/households/mealplans/{id}`` (T024; 404 for an unknown id), and
 ``POST /api/recipes/test-scrape-url`` (never a write) and ``POST /api/recipes/create/url`` (T015;
 both answer 400 for a URL not in ``pages`` and 500 for a host marked with ``mark_local``;
-``create/url`` answers 409 for a URL already imported). The task that adds a
+``create/url`` answers 409 for a URL already imported). test-scrape returns ``recipeIngredient`` as
+plain strings by default, as real Mealie does (ADR-017); set ``scrape_object_entries`` for objects.
+The task that adds a
 ``MealieClient`` method adds the matching handler here, together with its contract test.
 """
 
@@ -87,6 +89,7 @@ class FakeMealie:
         self.requests: list[httpx.Request] = []
         self.writes: list[httpx.Request] = []
         self.pages: dict[str, ScrapeResult] = {}
+        self.scrape_object_entries = False
         self._local_hosts: set[str] = set()
         self._failing_mealplans: set[tuple[dt.date, str]] = set()
         self._failing_deletes: set[str] = set()
@@ -348,15 +351,18 @@ class FakeMealie:
         page = self.pages.get(url)
         if page is None:
             return self._scrape_failed()
+        lines: list[object] = list(page.ingredients)
+        if self.scrape_object_entries:
+            lines = [
+                {"food": None, "note": text, "display": text, "originalText": text}
+                for text in page.ingredients
+            ]
         body = {
             "name": page.name,
             "slug": slugify(page.name),
             "recipeServings": float(page.servings) if page.servings is not None else 0.0,
             "orgURL": page.url,
-            "recipeIngredient": [
-                {"food": None, "note": text, "display": text, "originalText": text}
-                for text in page.ingredients
-            ],
+            "recipeIngredient": lines,
         }
         return httpx.Response(200, content=json.dumps(body))
 

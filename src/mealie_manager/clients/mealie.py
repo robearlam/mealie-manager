@@ -163,6 +163,13 @@ def _ingredient_line(raw: object) -> IngredientLine:
     return IngredientLine(food_name, text)
 
 
+def _scrape_line(raw: object) -> IngredientLine:
+    """Map a test-scrape entry, which real Mealie sends as a plain string (ADR-017, PRD 005 C1)."""
+    if isinstance(raw, str):
+        return IngredientLine(None, raw.strip())
+    return _ingredient_line(raw)
+
+
 def _scrape_preview(body: dict[str, Any], url: str) -> ScrapePreview:
     """Map a test-scrape reply; a blank name or no usable ingredient line is an error."""
     name = _optional_str(body.get("name"))
@@ -172,7 +179,7 @@ def _scrape_preview(body: dict[str, Any], url: str) -> ScrapePreview:
     lines = raw_lines if isinstance(raw_lines, list) else []
     ingredients = tuple(
         line
-        for line in (_ingredient_line(raw) for raw in lines)
+        for line in (_scrape_line(raw) for raw in lines)
         if line.food_name is not None or line.text
     )
     if not ingredients:
