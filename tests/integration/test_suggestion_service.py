@@ -30,7 +30,7 @@ from mealie_manager.services.providers import ProviderService
 from mealie_manager.services.site_rules import SiteRulesService
 from mealie_manager.services.suggestion import SuggestionService
 from tests.acceptance.helpers import add_page
-from tests.conftest import TEST_PREFERRED_MODELS, TEST_SECRET_KEY
+from tests.conftest import TEST_SECRET_KEY
 from tests.fakes.fake_llm import FakeClassifier, FakeUrlFinder
 from tests.fakes.fake_mealie import FakeMealie, FakeRecipe
 
@@ -72,9 +72,7 @@ class Env:
         self.finder = finder
         self.client = client
         self.clock = clock
-        self.providers = ProviderService(
-            session, TEST_SECRET_KEY, self._factory, TEST_PREFERRED_MODELS
-        )
+        self.providers = ProviderService(session, TEST_SECRET_KEY, self._factory)
         self.sites = SiteRulesService(session)
 
     def _factory(self, provider: str, api_key: str, model: str | None) -> FakeUrlFinder:
@@ -82,7 +80,7 @@ class Env:
         return self.finder
 
     def link(self) -> None:
-        self.providers.save("anthropic", "sk-test")
+        self.providers.link("anthropic", "sk-test", "m1")
 
     def service(self, client: MealieClient | None = None) -> SuggestionService:
         client = client or self.client
@@ -140,9 +138,7 @@ class ClassifiedEnv(Env):
             classifier.provider, classifier.api_key, classifier.model = provider, api_key, model
             return classifier
 
-        self.providers = ProviderService(
-            self.session, TEST_SECRET_KEY, self._factory, TEST_PREFERRED_MODELS, factory
-        )
+        self.providers = ProviderService(self.session, TEST_SECRET_KEY, self._factory, factory)
 
     def service(self, client: MealieClient | None = None) -> SuggestionService:
         client = client or self.client
@@ -239,7 +235,7 @@ def test_no_classify_request_without_a_provider(
         bare = Env(session, fake_mealie, fake_finder, client, clock)
         classifier = FakeClassifier()
         bare.providers = ProviderService(
-            session, TEST_SECRET_KEY, bare._factory, TEST_PREFERRED_MODELS, lambda *_: classifier
+            session, TEST_SECRET_KEY, bare._factory, lambda *_: classifier
         )
         service = ClassificationService(session, bare.providers, clock)
         assert service.classify_suggestion("Web", ["rice"]).meals is None

@@ -3,8 +3,6 @@
 Each test sets ``fake_finder.models`` (see test_f28) and presses Check key.
 """
 
-import pytest
-
 from tests.acceptance.helpers import (
     Page,
     check_key,
@@ -19,7 +17,6 @@ def _recommended(doc: Page) -> list[str]:
     return [option.get("value") for option in model_options(doc) if "(recommended)" in option.text]
 
 
-@pytest.mark.skip(reason="pending: F29 recommended model")
 def test_f29_anthropic_recommends_the_newest_haiku(logged_in_client, fake_finder):
     """PRD N1: `claude-haiku-4-5` (older), `claude-haiku-5-5` (newer) and `claude-sonnet-5-5` →
     `claude-haiku-5-5` is recommended."""
@@ -35,7 +32,6 @@ def test_f29_anthropic_recommends_the_newest_haiku(logged_in_client, fake_finder
     assert selected_model(doc) == "claude-haiku-5-5"
 
 
-@pytest.mark.skip(reason="pending: F29 recommended model")
 def test_f29_the_created_date_decides_which_is_newest(logged_in_client, fake_finder):
     """PRD N1: "newest" is the provider's created date where the list gives one, so a higher id
     with an older date is not the newest."""
@@ -53,7 +49,6 @@ def test_f29_the_created_date_decides_which_is_newest(logged_in_client, fake_fin
     ]
 
 
-@pytest.mark.skip(reason="pending: F29 recommended model")
 def test_f29_openai_lists_chat_models_only_and_recommends_the_newest_mini(
     logged_in_client, fake_finder
 ):
@@ -79,7 +74,6 @@ def test_f29_openai_lists_chat_models_only_and_recommends_the_newest_mini(
     assert selected_model(doc) == "gpt-6-mini"
 
 
-@pytest.mark.skip(reason="pending: F29 recommended model")
 def test_f29_gemini_recommends_flash_lite_then_flash(logged_in_client, fake_finder):
     """PRD N1: `gemini-3-flash` and `gemini-3-flash-lite` → `gemini-3-flash-lite`. With no
     flash-lite, the newest flash. Models that cannot generate content are not listed."""
@@ -101,7 +95,6 @@ def test_f29_gemini_recommends_flash_lite_then_flash(logged_in_client, fake_find
     assert _recommended(only_flash) == ["gemini-3-flash"]
 
 
-@pytest.mark.skip(reason="pending: F29 recommended model")
 def test_f29_no_family_match_recommends_nothing_and_selects_the_first(
     logged_in_client, fake_finder
 ):

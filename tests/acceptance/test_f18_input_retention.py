@@ -70,17 +70,6 @@ def test_f18_mealie_failures_keep_the_form_in_the_browser(authed_client, fake_me
     assert "wrong-key" not in rejected.text + unreachable.text
 
 
-def test_f18_provider_valid_key_keeps_the_typed_values(logged_in_client, fake_finder):
-    """PRD C1: testing an AI provider key → "Valid", and only the status line is replaced."""
-    response = logged_in_client.post(
-        "/settings/providers/anthropic/test", data={"api_key": "sk-good-1234"}, headers=HX
-    )
-
-    assert page(response).text("provider-anthropic-status") == "Valid"
-    assert _is_status_line_only(response.text)
-    assert "sk-good-1234" not in response.text
-
-
 def test_f18_provider_rejected_key_stays_in_the_field(logged_in_client, fake_finder):
     """PRD C1: testing a bad Anthropic key → "Anthropic rejected the API key", and the key field
     still holds the bad key so it can be corrected (the response never replaces the field)."""

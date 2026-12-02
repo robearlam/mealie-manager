@@ -11,8 +11,6 @@ Contract for the delivering task (ADR-014):
 
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import (
     add_page,
     check_key,
@@ -37,7 +35,6 @@ def _anthropic_models() -> list[Any]:
     ]
 
 
-@pytest.mark.skip(reason="pending: F28 model picker")
 def test_f28_add_form_has_no_model_field_and_save_is_disabled_before_a_check(logged_in_client):
     """PRD C1: before a check the add form has no model field, and Save is disabled."""
     settings = page(logged_in_client.get("/settings"))
@@ -50,7 +47,6 @@ def test_f28_add_form_has_no_model_field_and_save_is_disabled_before_a_check(log
     assert settings.one("provider-save").disabled
 
 
-@pytest.mark.skip(reason="pending: F28 model picker")
 def test_f28_check_key_lists_the_models_newest_first_with_the_recommended_one_selected(
     logged_in_client, fake_finder
 ):
@@ -76,7 +72,6 @@ def test_f28_check_key_lists_the_models_newest_first_with_the_recommended_one_se
     assert not doc.one("provider-save").disabled
 
 
-@pytest.mark.skip(reason="pending: F28 model picker")
 def test_f28_check_key_keeps_the_typed_values_and_never_echoes_the_key(
     logged_in_client, fake_finder
 ):
@@ -91,7 +86,6 @@ def test_f28_check_key_keeps_the_typed_values_and_never_echoes_the_key(
     assert KEY not in response.text
 
 
-@pytest.mark.skip(reason="pending: F28 model picker")
 def test_f28_choosing_another_model_and_saving_stores_and_uses_it(
     logged_in_client, fake_mealie, fake_finder, fake_classifier
 ):
@@ -115,7 +109,6 @@ def test_f28_choosing_another_model_and_saving_stores_and_uses_it(
     assert {request.model for request in fake_classifier.requests} == {"claude-sonnet-5-5"}
 
 
-@pytest.mark.skip(reason="pending: F28 model picker")
 def test_f28_a_rejected_key_shows_no_dropdown_and_save_stays_disabled(
     logged_in_client, fake_finder
 ):
@@ -129,7 +122,6 @@ def test_f28_a_rejected_key_shows_no_dropdown_and_save_stays_disabled(
     assert doc.one("provider-save").disabled
 
 
-@pytest.mark.skip(reason="pending: F28 model picker")
 def test_f28_a_key_with_no_chat_models_shows_a_message_and_no_dropdown(
     logged_in_client, fake_finder
 ):
@@ -147,7 +139,6 @@ def test_f28_a_key_with_no_chat_models_shows_a_message_and_no_dropdown(
     assert doc.one("provider-save").disabled
 
 
-@pytest.mark.skip(reason="pending: F28 model picker")
 def test_f28_saving_a_model_the_key_does_not_list_is_refused_and_stores_nothing(
     logged_in_client, fake_finder
 ):
@@ -163,7 +154,6 @@ def test_f28_saving_a_model_the_key_does_not_list_is_refused_and_stores_nothing(
     assert settings.has("provider-picker")
 
 
-@pytest.mark.skip(reason="pending: F28 model picker")
 def test_f28_saving_checks_the_key_first_and_a_rejected_key_is_not_stored(
     logged_in_client, fake_finder
 ):
@@ -179,7 +169,6 @@ def test_f28_saving_checks_the_key_first_and_a_rejected_key_is_not_stored(
     assert settings.has("provider-picker")
 
 
-@pytest.mark.skip(reason="pending: F28 model picker")
 def test_f28_a_provider_saved_with_no_model_has_ai_off_and_says_so(
     logged_in_client, fake_mealie, fake_finder, fake_classifier
 ):

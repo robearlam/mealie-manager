@@ -1,7 +1,7 @@
 import socket
 import threading
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -19,11 +19,6 @@ from tests.fakes.fake_llm import FakeClassifier, FakeUrlFinder
 from tests.fakes.fake_mealie import FakeMealie
 
 TEST_SECRET_KEY = "test-secret-key-0123456789-abcdefghijklmnop"
-TEST_PREFERRED_MODELS: Mapping[str, tuple[str, ...]] = {
-    "anthropic": ("m1", "m2"),
-    "openai": ("o1", "o2"),
-    "gemini": ("g1", "g2"),
-}
 
 
 @pytest.fixture(autouse=True)
@@ -39,7 +34,7 @@ def fake_mealie() -> FakeMealie:
 
 @pytest.fixture
 def fake_finder() -> FakeUrlFinder:
-    return FakeUrlFinder(preferred_models=TEST_PREFERRED_MODELS)
+    return FakeUrlFinder()
 
 
 @pytest.fixture
@@ -80,7 +75,6 @@ def app(
         mealie_transport=fake_mealie.transport,
         finder_factory=finder_factory,
         classifier_factory=classifier_factory,
-        preferred_models=TEST_PREFERRED_MODELS,
     )
     return create_app(settings, overrides)
 

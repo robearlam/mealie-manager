@@ -20,14 +20,14 @@ REMOVE_MEALIE_PROMPT = "Remove this Mealie connection?"
 REMOVE_PROVIDER_PROMPT = "Remove {name}?"
 
 # LLM providers (F02). The PRD gives the rejection text (from LlmAuthError) and "Valid".
-PROVIDER_VALID = "Valid"
+PROVIDER_KEY_ACCEPTED = "Key accepted — choose a model"
+NO_CHAT_MODELS = "This {name} key can't use any chat models"
+MODEL_NOT_LISTED = "Choose a model from the list"
 PROVIDER_SAVED = "Saved"
 PROVIDER_REMOVED = "Removed"
 PROVIDER_NOT_LINKED = "Not linked"
 PROVIDER_KEY_SAVED = "Key saved"
-NONE_AVAILABLE = "None of the models Mealie Manager uses are available to this {name} key"
 PROVIDER_ALREADY_LINKED = "Remove {name} before linking another provider"
-MODEL_PICKED_LATER = "The model is chosen the first time it is needed."
 
 # Plan form (F03). The PRD gives the first; the rest follow its style.
 CHOOSE_AT_LEAST_ONE_MEAL = "Choose at least one meal"
@@ -58,6 +58,7 @@ NO_SWAP_OPTIONS = "No other recipe is allowed here"
 
 # Web discovery (F02, F06).
 AI_DISABLED_NOTICE = "Link an AI provider to find recipes on the web"
+MODEL_NOTICE = "Choose a model for {name} in Settings to find recipes on the web"
 
 # AI classification (N2). The PRD gives the wording.
 CLASSIFY_FAILED = "Couldn't classify some recipes with {name}; they can fill any meal for now."

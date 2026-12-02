@@ -35,18 +35,23 @@ def _provider_test(page: Page) -> None:
     page.select_option("#provider-picker", "openai")
     expect(page.locator(tid("provider-openai-form"))).to_be_visible()
     page.fill("#provider-openai-api-key", PROVIDER_KEY)
-    page.locator(tid("provider-openai-form")).get_by_role("button", name="Test", exact=True).click()
-    expect(page.locator(tid("provider-openai-status"))).to_contain_text("Valid")
+    expect(page.locator(tid("provider-save"))).to_be_disabled()
+    page.locator(tid("provider-check")).click()
+    expect(page.locator(tid("provider-openai-status"))).to_have_text(
+        "Key accepted — choose a model"
+    )
     expect(page.locator("#provider-openai-api-key")).to_have_value(PROVIDER_KEY)
+    # The fake key lists o1 (newest) and o2; neither is a recommended family, so o1 is selected.
+    expect(page.locator(tid("provider-model-select"))).to_have_value("o1")
+    expect(page.locator(tid("provider-save"))).to_be_enabled()
 
 
 def _provider_save(page: Page) -> None:
-    page.locator(tid("provider-openai-form")).get_by_role("button", name="Save", exact=True).click()
+    page.locator(tid("provider-save")).click()
     expect(page.locator(tid("provider-card"))).to_be_visible()
     expect(page.locator(tid("provider-name"))).to_be_visible()
     expect(page.locator(tid("provider-key-mask"))).to_have_text("••••9876")
-    # The test preferred model for openai (TEST_PREFERRED_MODELS) is chosen by the app.
-    expect(page.locator(tid("provider-model"))).to_contain_text("o1")
+    expect(page.locator(tid("provider-model"))).to_have_text("Model: o1")
 
 
 def test_mealie_connection_card_flow(

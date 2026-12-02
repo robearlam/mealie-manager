@@ -7,10 +7,9 @@ SMOKE_FILE = Path(__file__).parents[1] / "smoke" / "test_llm_providers.py"
 ALLOWED_IMPORTS = {
     "os",
     "pytest",
-    "mealie_manager.clients.llm.base",
     "mealie_manager.clients.llm.registry",
-    "mealie_manager.config",
     "mealie_manager.domain.ingredients",
+    "mealie_manager.domain.modelchoice",
     "mealie_manager.domain.models",
 }
 

@@ -140,7 +140,7 @@ class SuggestionService:
 
     def discover(self, plan_id: int) -> DiscoveryResult:
         """Ask the linked provider for recipe URLs and queue the ones that survive (F06)."""
-        if self._providers.linked_name() is None:
+        if self._providers.active_name() is None:
             return DiscoveryResult(0, 0, None)
         run = self._start(plan_id)
         if run is None:

@@ -14,8 +14,7 @@
     {% if entry.errors.api_key %}<span role="alert" data-testid="error-api_key">{{ entry.errors.api_key }}</span>{% endif %}
   </div>
   <div class="actions">
-    <button type="submit">Save</button>
-    <button type="submit" class="btn-secondary" formaction="/settings/providers/{{ entry.name }}/test" hx-post="/settings/providers/{{ entry.name }}/test" hx-target="#provider-test-result" hx-swap="outerHTML">Test</button>
+    <button type="submit" class="btn-secondary" formaction="/settings/providers/{{ entry.name }}/test" hx-post="/settings/providers/{{ entry.name }}/test" hx-target="#provider-test-result" hx-swap="outerHTML" data-testid="provider-check">Check key</button>
   </div>
   {% include "partials/provider_status.html" %}
 </form>

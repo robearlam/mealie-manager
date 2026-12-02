@@ -147,6 +147,16 @@ class RecipeToClassify:
 
 
 @dataclass(frozen=True, slots=True)
+class ModelInfo:
+    """One model a key can list: its id, created time (epoch seconds, if given), and whether it
+    can generate content (ADR-014)."""
+
+    id: str
+    created: int | None
+    generates_content: bool
+
+
+@dataclass(frozen=True, slots=True)
 class MealplanEntry:
     """One entry of Mealie's meal plan; ``recipe_id`` is None for notes."""
 

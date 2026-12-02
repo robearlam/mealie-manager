@@ -14,9 +14,16 @@ from mealie_manager.clients.llm.base import (
 )
 from mealie_manager.clients.llm.registry import PROVIDERS
 from mealie_manager.domain.ingredients import IngredientLabel
-from mealie_manager.domain.models import MEAL_ORDER, Meal, RecipeToClassify
+from mealie_manager.domain.models import MEAL_ORDER, Meal, ModelInfo, RecipeToClassify
 
 HOSTILE_TEXT = "HOSTILE-reply-text-9d2f61c4-must-never-be-stored"
+
+# No default id has a family marker, so the first (newest) is the one selected.
+_DEFAULT_MODELS: Mapping[str, tuple[ModelInfo, ...]] = {
+    "anthropic": (ModelInfo("m1", 20, True), ModelInfo("m2", 10, True)),
+    "openai": (ModelInfo("o1", 20, True), ModelInfo("o2", 10, True)),
+    "gemini": (ModelInfo("g1", None, True), ModelInfo("g0", None, True)),
+}
 
 
 @dataclass(frozen=True)
@@ -38,9 +45,8 @@ class FakeUrlFinder:
     calls: list[FinderCall] = field(default_factory=list)
     key_checks: list[str] = field(default_factory=list)
     rejected_keys: set[str] = field(default_factory=set)
-    # The models the key can use; None means the provider's whole preferred list.
-    available_models: list[str] | None = None
-    preferred_models: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    # The models the key lists; None means a small default per provider (no family markers).
+    models: list[ModelInfo] | None = None
     # True makes searches raise ``LlmModelNotFoundError`` the way a provider's 404 does.
     model_missing: bool = False
 
@@ -57,12 +63,12 @@ class FakeUrlFinder:
         self.key_checks.append(self.api_key)
         self._reject_if_bad()
 
-    def list_models(self) -> list[str]:
-        """The models the key can use; raises ``LlmAuthError`` for a rejected key."""
+    def list_models(self) -> list[ModelInfo]:
+        """The models the key lists; raises ``LlmAuthError`` for a rejected key."""
         self.check_key()
-        if self.available_models is not None:
-            return list(self.available_models)
-        return list(self.preferred_models.get(self.provider, ()))
+        if self.models is not None:
+            return list(self.models)
+        return list(_DEFAULT_MODELS.get(self.provider, ()))
 
     def find_recipe_urls(
         self, ingredients: Sequence[str], count: int, exclude_domains: Sequence[str]
@@ -124,7 +130,7 @@ class FakeClassifier:
         if self.finder is not None:
             self.finder.check_key()
 
-    def list_models(self) -> list[str]:
+    def list_models(self) -> list[ModelInfo]:
         return [] if self.finder is None else self.finder.list_models()
 
     def _attempt(self, kind: str, items: Sequence[str]) -> None:

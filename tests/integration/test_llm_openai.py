@@ -17,7 +17,7 @@ from mealie_manager.clients.llm.base import (
 )
 from mealie_manager.clients.llm.openai import OpenAiUrlFinder
 from mealie_manager.domain.ingredients import IngredientLabel
-from mealie_manager.domain.models import Meal, RecipeToClassify
+from mealie_manager.domain.models import Meal, ModelInfo, RecipeToClassify
 
 KEY = "sk-openai-secret-key-1234"
 BODY_MARKER = "provider-body-secret"
@@ -117,13 +117,14 @@ def test_rejected_key_on_find(api: FakeOpenAiApi, status: int) -> None:
     assert len(api.requests) == 1
 
 
-def _model(model_id: str) -> dict[str, Any]:
-    return {"id": model_id, "object": "model", "created": 0, "owned_by": "x"}
+def _model(model_id: str, created: int = 0) -> dict[str, Any]:
+    return {"id": model_id, "object": "model", "created": created, "owned_by": "x"}
 
 
-def test_list_models_returns_ids_from_one_request(api: FakeOpenAiApi) -> None:
-    api.respond("GET", "/v1/models", 200, {"object": "list", "data": [_model("o1"), _model("o2")]})
-    assert api.finder(None).list_models() == ["o1", "o2"]
+def test_list_models_returns_ids_and_created_dates_from_one_request(api: FakeOpenAiApi) -> None:
+    body = {"object": "list", "data": [_model("o1", 20), _model("o2", 10)]}
+    api.respond("GET", "/v1/models", 200, body)
+    assert api.finder(None).list_models() == [ModelInfo("o1", 20, True), ModelInfo("o2", 10, True)]
     assert [(r.method, r.url.path) for r in api.requests] == [("GET", "/v1/models")]
 
 

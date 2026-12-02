@@ -1,3 +1,6 @@
+import re
+from pathlib import Path
+
 import pytest
 
 from mealie_manager.clients.llm.anthropic import AnthropicUrlFinder
@@ -10,7 +13,6 @@ from mealie_manager.clients.llm.registry import (
     create_finder,
     provider_spec,
 )
-from mealie_manager.config import PREFERRED_MODELS
 
 
 def test_anthropic_spec() -> None:
@@ -74,12 +76,15 @@ def test_create_finder_without_a_model_has_none() -> None:
     assert finder.model is None
 
 
-def test_preferred_models_cover_all_providers_with_bare_distinct_names() -> None:
-    assert set(PREFERRED_MODELS) == set(PROVIDERS)
-    for names in PREFERRED_MODELS.values():
-        assert 2 <= len(names) <= 4
-        assert len(set(names)) == len(names)
-        assert not any(name.startswith("models/") for name in names)
+def test_no_model_names_in_the_source() -> None:
+    """ADR-014: the app names no model; only family markers live in domain/modelchoice.py."""
+    source = Path(__file__).resolve().parents[2] / "src" / "mealie_manager"
+    for path in source.rglob("*.py"):
+        if path.name == "modelchoice.py":
+            continue
+        text = path.read_text()
+        assert "PREFERRED_MODELS" not in text, path
+        assert not re.search(r"claude-|gpt-|gemini-\d", text), path
 
 
 def test_unknown_provider_raises_typed_error() -> None:

@@ -51,10 +51,11 @@ class ClassificationService:
     def classify(self) -> ClassificationResult:
         """Classify what is pending and return the valid labels (N2).
 
-        Without a linked provider nothing is requested and the cache tables are not read.
-        A failure ends the run, keeps earlier batches, and sets ``failed``; it never raises.
+        Without a linked provider that has a model nothing is requested and the cache tables are
+        not read. A failure ends the run, keeps earlier batches, and sets ``failed``; it never
+        raises.
         """
-        if self._providers.linked_name() is None:
+        if self._providers.active_name() is None:
             return ClassificationResult()
         try:
             classifier = self._providers.classifier()
@@ -67,7 +68,7 @@ class ClassificationService:
 
     def labels(self) -> ClassificationResult:
         """The stored labels that are still valid, with no request; empty without a provider."""
-        if self._providers.linked_name() is None:
+        if self._providers.active_name() is None:
             return ClassificationResult()
         return self._result(failed=False)
 
@@ -78,7 +79,7 @@ class ClassificationService:
         linked provider nothing is requested. A failure never raises: ``meals`` is None and the
         labels already stored are returned.
         """
-        if self._providers.linked_name() is None:
+        if self._providers.active_name() is None:
             return SuggestionLabels(None, {})
         wanted = sorted(set(keys))
         try:

@@ -15,6 +15,7 @@ from mealie_manager.clients.llm.base import (
     parse_recipe_urls,
     require_model,
 )
+from mealie_manager.domain.models import ModelInfo
 
 PROVIDER_NAME = "Anthropic"
 TIMEOUT_SECONDS = 60.0
@@ -45,13 +46,20 @@ class AnthropicUrlFinder(ClassifierMixin):
         """Make one cheap authenticated request; raise a typed error if it fails (F02)."""
         self.list_models()
 
-    def list_models(self) -> list[str]:
-        """Ids of the first page of models the key can use; one request (F21)."""
+    def list_models(self) -> list[ModelInfo]:
+        """The first page of models the key can use, with created times; one request (ADR-014)."""
         try:
             page = self._client.models.list(limit=1000)
         except anthropic.APIError as exc:
             raise _translate(exc, None) from exc
-        return [model.id for model in page.data]
+        return [
+            ModelInfo(
+                id=model.id,
+                created=int(model.created_at.timestamp()) if model.created_at else None,
+                generates_content=True,
+            )
+            for model in page.data
+        ]
 
     def find_recipe_urls(
         self, ingredients: Sequence[str], count: int, exclude_domains: Sequence[str]

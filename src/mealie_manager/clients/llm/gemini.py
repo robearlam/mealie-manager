@@ -16,6 +16,7 @@ from mealie_manager.clients.llm.base import (
     parse_recipe_urls,
     require_model,
 )
+from mealie_manager.domain.models import ModelInfo
 
 PROVIDER_NAME = "Gemini"
 _NAME_PREFIX = "models/"
@@ -53,14 +54,21 @@ class GeminiUrlFinder(ClassifierMixin):
         """Make one cheap authenticated request; raise a typed error if it fails (F02)."""
         self.list_models()
 
-    def list_models(self) -> list[str]:
-        """Names of the first page of models the key can use, without ``models/`` (F21)."""
+    def list_models(self) -> list[ModelInfo]:
+        """The first page of models the key can use, names without ``models/`` (ADR-014)."""
         try:
             pager = self._client.models.list(config=types.ListModelsConfig(page_size=1000))
-            names = [model.name for model in pager.page if model.name]  # one request, no walking
+            found = [model for model in pager.page if model.name]  # one request, no walking
         except (errors.APIError, *_TRANSPORT_ERRORS) as exc:
             raise _translate(exc, None) from exc
-        return [name.removeprefix(_NAME_PREFIX) for name in names]
+        return [
+            ModelInfo(
+                id=(model.name or "").removeprefix(_NAME_PREFIX),
+                created=None,
+                generates_content="generateContent" in (model.supported_actions or []),
+            )
+            for model in found
+        ]
 
     def find_recipe_urls(
         self, ingredients: Sequence[str], count: int, exclude_domains: Sequence[str]
