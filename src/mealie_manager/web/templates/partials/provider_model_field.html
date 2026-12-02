@@ -1,0 +1,9 @@
+<div class="field{% if entry.errors.model %} has-error{% endif %}">
+  <label for="provider-{{ entry.name }}-model">Model</label>
+  <select id="provider-{{ entry.name }}-model" name="model" data-testid="provider-model-select"{% if entry.errors.model %} aria-invalid="true"{% endif %}>
+    {% for option in entry.options %}
+    <option value="{{ option.id }}"{% if option.selected %} selected{% endif %}>{{ option.label }}</option>
+    {% endfor %}
+  </select>
+  {% if entry.errors.model %}<span role="alert" data-testid="error-model">{{ entry.errors.model }}</span>{% endif %}
+</div>

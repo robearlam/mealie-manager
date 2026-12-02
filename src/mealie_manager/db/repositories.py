@@ -406,6 +406,15 @@ class LlmProviderRepository:
         )
         self._session.flush()
 
+    def set_model(self, name: str, chosen_model: str) -> bool:
+        """Change only the chosen model of a linked provider; True when the row exists."""
+        row = self._session.get(LlmProvider, name)
+        if row is None:
+            return False
+        row.chosen_model = chosen_model
+        self._session.flush()
+        return True
+
     def delete(self, name: str) -> bool:
         """Remove a provider; True when it was there."""
         row = self._session.get(LlmProvider, name)

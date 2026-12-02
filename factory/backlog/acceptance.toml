@@ -277,7 +277,7 @@ task = "T041"
 path = "tests/acceptance/test_f30_change_model.py"
 milestone = "M5"
 increment = 4
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-032"

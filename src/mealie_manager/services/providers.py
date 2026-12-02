@@ -1,7 +1,7 @@
 """The linked LLM provider: check key, link with a chosen model, delete (F02, F20, ADR-014)."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from sqlalchemy.orm import Session
 
@@ -170,6 +170,35 @@ class ProviderService:
         if found is None:
             raise NoChatModelsError(spec.display_name)
         return found
+
+    def choices_for_stored(self, provider: str) -> ModelChoices:
+        """The stored key's model list with the stored model selected when still listed (C2).
+
+        Raises ``LlmError`` (``ApiKeyMissingError``, ``StoredKeyUnreadableError``,
+        ``LlmAuthError``, ``NoChatModelsError``...). Writes nothing.
+        """
+        found = self.check_key(provider, "")
+        row = self._providers.get(provider)
+        stored = None if row is None else row.chosen_model
+        if stored and stored in {item.id for item in found.models}:
+            return replace(found, selected=stored)
+        return found
+
+    def change_model(self, provider: str, model: str) -> ProviderResult:
+        """Store a new model for the linked provider, leaving its key untouched (C2, ADR-014)."""
+        provider_spec(provider)
+        if self._providers.get(provider) is None:
+            return ProviderResult(False, ApiKeyMissingError().user_message, key_missing=True)
+        try:
+            found = self.check_key(provider, "")
+        except LlmError as exc:
+            return ProviderResult(False, exc.user_message)
+        chosen = model.strip()
+        if not chosen or chosen not in {item.id for item in found.models}:
+            return ProviderResult(False, "", model_invalid=True, choices=found)
+        self._providers.set_model(provider, chosen)
+        self._session.commit()
+        return ProviderResult(True, PROVIDER_SAVED, saved=True, model=chosen)
 
     def link(self, provider: str, api_key: str, model: str | None) -> ProviderResult:
         """Check the key, then store it with the chosen model (or none); a blank key keeps the
