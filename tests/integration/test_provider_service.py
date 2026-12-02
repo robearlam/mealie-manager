@@ -350,3 +350,89 @@ def test_finder_is_none_after_delete(service: ProviderService) -> None:
     service.link("openai", "k", "o1")
     service.delete("openai")
     assert service.finder() is None
+
+
+def _linked(service: ProviderService, finder: FakeUrlFinder, model: str | None = "a") -> None:
+    finder.models = [ModelInfo("a", 1, True), ModelInfo("b", 2, True)]
+    service.link("anthropic", "sk-stored", model)
+
+
+def test_choices_for_stored_selects_the_stored_model(
+    service: ProviderService, finder: FakeUrlFinder
+) -> None:
+    _linked(service, finder)
+    found = service.choices_for_stored("anthropic")
+    assert [model.id for model in found.models] == ["b", "a"]
+    assert found.selected == "a"
+    assert finder.key_checks[-1] == "sk-stored"
+
+
+def test_choices_for_stored_falls_back_when_the_model_is_no_longer_listed(
+    service: ProviderService, finder: FakeUrlFinder
+) -> None:
+    _linked(service, finder)
+    finder.models = [ModelInfo("b", 2, True), ModelInfo("c", 3, True)]
+    assert service.choices_for_stored("anthropic").selected == "c"
+
+
+def test_choices_for_stored_with_nothing_linked(service: ProviderService) -> None:
+    with pytest.raises(ApiKeyMissingError):
+        service.choices_for_stored("anthropic")
+
+
+def test_choices_for_stored_with_a_rejected_key(
+    service: ProviderService, finder: FakeUrlFinder
+) -> None:
+    _linked(service, finder)
+    finder.rejected_keys = {"sk-stored"}
+    with pytest.raises(LlmAuthError):
+        service.choices_for_stored("anthropic")
+
+
+def test_change_model_stores_only_the_model(
+    service: ProviderService, session: Session, finder: FakeUrlFinder
+) -> None:
+    _linked(service, finder)
+    row = _row(session, "anthropic")
+    assert row is not None
+    before = row.api_key_enc
+    result = service.change_model("anthropic", "b")
+    assert (result.ok, result.saved, result.message) == (True, True, PROVIDER_SAVED)
+    row = _row(session, "anthropic")
+    assert row is not None
+    assert (row.chosen_model, row.api_key_enc) == ("b", before)
+    assert decrypt(TEST_SECRET_KEY, row.api_key_enc) == "sk-stored"
+
+
+def test_change_model_refuses_a_model_that_is_not_listed(
+    service: ProviderService, session: Session, finder: FakeUrlFinder
+) -> None:
+    _linked(service, finder)
+    for model in ("zzz", "", "  "):
+        result = service.change_model("anthropic", model)
+        assert (result.ok, result.model_invalid) == (False, True)
+        assert result.choices is not None
+    assert _models(session) == {"anthropic": "a"}
+
+
+def test_change_model_with_a_rejected_key_changes_nothing(
+    service: ProviderService, session: Session, finder: FakeUrlFinder
+) -> None:
+    _linked(service, finder)
+    finder.rejected_keys = {"sk-stored"}
+    result = service.change_model("anthropic", "b")
+    assert (result.ok, result.message) == (False, "Anthropic rejected the API key")
+    assert _models(session) == {"anthropic": "a"}
+
+
+def test_change_model_when_not_linked_creates_nothing(
+    service: ProviderService, session: Session
+) -> None:
+    result = service.change_model("anthropic", "b")
+    assert (result.ok, result.key_missing) == (False, True)
+    assert _count(session) == 0
+
+
+def test_change_model_for_an_unknown_provider(service: ProviderService) -> None:
+    with pytest.raises(UnknownProviderError):
+        service.change_model("nope", "b")

@@ -457,3 +457,107 @@ def test_app_uses_the_overridden_finder_factory(
 
 def test_overrides_default_has_no_factory() -> None:
     assert Overrides().finder_factory is None
+
+
+def _linked_for_model(logged_in_client: TestClient, fake_finder: FakeUrlFinder) -> None:
+    fake_finder.models = [model_info("m-new", created=30), model_info("m-old", created=20)]
+    link_with_model(logged_in_client, "anthropic", "m-old", "sk-test-1234")
+
+
+def test_guest_is_redirected_from_the_model_routes(client: TestClient, app: FastAPI) -> None:
+    got = client.get("/settings/providers/anthropic/model", follow_redirects=False)
+    posted = client.post(
+        "/settings/providers/anthropic/model", data={"model": "x"}, follow_redirects=False
+    )
+    for response in (got, posted):
+        assert response.status_code == 303
+        assert response.headers["location"] in ("/login", "/setup")
+    assert _row_count(app) == 0
+
+
+def test_model_routes_404_for_an_unknown_provider(logged_in_client: TestClient) -> None:
+    assert logged_in_client.get("/settings/providers/nope/model").status_code == 404
+    response = logged_in_client.post("/settings/providers/nope/model", data={"model": "x"})
+    assert response.status_code == 404
+
+
+def test_open_model_picker_never_shows_the_key(
+    logged_in_client: TestClient, fake_finder: FakeUrlFinder, app: FastAPI
+) -> None:
+    _linked_for_model(logged_in_client, fake_finder)
+    response = logged_in_client.get("/settings/providers/anthropic/model")
+    assert "sk-test-1234" not in response.text
+    doc = page(response)
+    assert doc.text("provider-key-mask") == "••••1234"
+    assert selected_model(doc) == "m-old"
+    assert doc.has("provider-model-save")
+    assert not doc.has("provider-remove")
+    assert _rows(app) == {"anthropic": "m-old"}
+
+
+def test_open_model_picker_with_htmx_returns_only_the_section(
+    logged_in_client: TestClient, fake_finder: FakeUrlFinder
+) -> None:
+    _linked_for_model(logged_in_client, fake_finder)
+    response = logged_in_client.get(
+        "/settings/providers/anthropic/model", headers={"HX-Request": "true"}
+    )
+    assert response.text.lstrip().startswith('<section id="ai-providers"')
+    assert "<html" not in response.text
+
+
+def test_open_model_picker_when_not_linked_shows_the_add_form(
+    logged_in_client: TestClient, app: FastAPI
+) -> None:
+    response = logged_in_client.get("/settings/providers/anthropic/model")
+    assert response.status_code == 200
+    assert not page(response).has("provider-model-select")
+    assert _row_count(app) == 0
+
+
+def test_save_model_updates_only_the_model(
+    logged_in_client: TestClient, fake_finder: FakeUrlFinder, app: FastAPI
+) -> None:
+    _linked_for_model(logged_in_client, fake_finder)
+    response = logged_in_client.post("/settings/providers/anthropic/model", data={"model": "m-new"})
+    assert response.status_code == 200
+    doc = page(response)
+    assert doc.text("provider-model") == "Model: m-new"
+    assert doc.text("provider-anthropic-status") == PROVIDER_SAVED
+    assert not doc.has("provider-model-select")
+    assert "sk-test-1234" not in response.text
+    assert _rows(app) == {"anthropic": "m-new"}
+
+
+def test_save_model_not_listed_is_422_with_the_dropdown_open(
+    logged_in_client: TestClient, fake_finder: FakeUrlFinder, app: FastAPI
+) -> None:
+    _linked_for_model(logged_in_client, fake_finder)
+    response = logged_in_client.post("/settings/providers/anthropic/model", data={"model": "nope"})
+    assert response.status_code == 422
+    doc = page(response)
+    assert doc.text("error-model") == MODEL_NOT_LISTED
+    assert doc.has("provider-model-select")
+    assert _rows(app) == {"anthropic": "m-old"}
+
+
+def test_save_model_with_a_rejected_key_shows_the_error(
+    logged_in_client: TestClient, fake_finder: FakeUrlFinder, app: FastAPI
+) -> None:
+    _linked_for_model(logged_in_client, fake_finder)
+    fake_finder.rejected_keys = {"sk-test-1234"}
+    response = logged_in_client.post("/settings/providers/anthropic/model", data={"model": "m-new"})
+    doc = page(response)
+    assert doc.text("provider-anthropic-status") == "Anthropic rejected the API key"
+    assert doc.text("provider-model") == "Model: m-old"
+    assert _rows(app) == {"anthropic": "m-old"}
+
+
+def test_card_without_a_model_offers_choose_model(
+    logged_in_client: TestClient, fake_finder: FakeUrlFinder
+) -> None:
+    fake_finder.models = [model_info("m-new", created=30)]
+    link_with_model(logged_in_client, "anthropic", None, "sk-test-1234")
+    doc = page(logged_in_client.get("/settings"))
+    assert doc.has("provider-choose-model")
+    assert not doc.has("provider-change-model")

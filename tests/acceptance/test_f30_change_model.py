@@ -7,8 +7,6 @@ dropdown with Save and Cancel; ``POST /settings/providers/<p>/model`` saves the 
 
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import (
     add_page,
     link_with_model,
@@ -34,7 +32,6 @@ def _linked(client: Any, fake_finder: Any, model: str | None = "claude-haiku-5-5
     link_with_model(client, "anthropic", model, KEY)
 
 
-@pytest.mark.skip(reason="pending: F30 change model")
 def test_f30_the_card_shows_the_model_and_a_change_model_button(logged_in_client, fake_finder):
     """PRD C2: the card shows "Model: claude-haiku-5-5" and Change model, as well as the name and
     masked key."""
@@ -48,7 +45,6 @@ def test_f30_the_card_shows_the_model_and_a_change_model_button(logged_in_client
     assert settings.has("provider-remove")
 
 
-@pytest.mark.skip(reason="pending: F30 change model")
 def test_f30_change_model_shows_the_list_with_the_current_model_selected(
     logged_in_client, fake_finder
 ):
@@ -69,7 +65,6 @@ def test_f30_change_model_shows_the_list_with_the_current_model_selected(
     assert doc.has("provider-model-cancel")
 
 
-@pytest.mark.skip(reason="pending: F30 change model")
 def test_f30_saving_a_new_model_updates_the_card_and_the_next_search_uses_it(
     logged_in_client, fake_mealie, fake_finder
 ):
@@ -94,7 +89,6 @@ def test_f30_saving_a_new_model_updates_the_card_and_the_next_search_uses_it(
     assert fake_finder.calls[-1].model == "claude-sonnet-5-5"
 
 
-@pytest.mark.skip(reason="pending: F30 change model")
 def test_f30_cancel_changes_nothing(logged_in_client, fake_finder):
     """PRD C2 example: Change model, then Cancel → the card still shows claude-haiku-5-5."""
     _linked(logged_in_client, fake_finder)
@@ -106,7 +100,6 @@ def test_f30_cancel_changes_nothing(logged_in_client, fake_finder):
     assert not cancelled.has("provider-model-select")
 
 
-@pytest.mark.skip(reason="pending: F30 change model")
 def test_f30_a_rejected_stored_key_shows_the_error_and_changes_nothing(
     logged_in_client, fake_finder
 ):
@@ -123,7 +116,6 @@ def test_f30_a_rejected_stored_key_shows_the_error_and_changes_nothing(
     assert doc.text("provider-key-mask") == "••••1234"
 
 
-@pytest.mark.skip(reason="pending: F30 change model")
 def test_f30_a_model_the_key_does_not_list_is_refused(logged_in_client, fake_finder):
     """ADR-014: saving a model not in the key's chat list is a 422 and the stored model stays."""
     _linked(logged_in_client, fake_finder)
@@ -137,7 +129,6 @@ def test_f30_a_model_the_key_does_not_list_is_refused(logged_in_client, fake_fin
     assert settings.text("provider-model") == "Model: claude-haiku-5-5"
 
 
-@pytest.mark.skip(reason="pending: F30 change model")
 def test_f30_a_provider_with_no_model_can_choose_one(
     logged_in_client, fake_mealie, fake_finder, fake_classifier
 ):

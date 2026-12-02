@@ -1,15 +1,7 @@
 <div id="provider-test-result">
   <p role="status" data-testid="provider-{{ entry.name }}-status"{% if entry.status_state %} data-status="{{ entry.status_state }}"{% endif %}>{{ entry.status }}</p>
   {% if entry.options %}
-  <div class="field{% if entry.errors.model %} has-error{% endif %}">
-    <label for="provider-{{ entry.name }}-model">Model</label>
-    <select id="provider-{{ entry.name }}-model" name="model" data-testid="provider-model-select"{% if entry.errors.model %} aria-invalid="true"{% endif %}>
-      {% for option in entry.options %}
-      <option value="{{ option.id }}"{% if option.selected %} selected{% endif %}>{{ option.label }}</option>
-      {% endfor %}
-    </select>
-    {% if entry.errors.model %}<span role="alert" data-testid="error-model">{{ entry.errors.model }}</span>{% endif %}
-  </div>
+  {% include "partials/provider_model_field.html" %}
   {% endif %}
   <div class="actions">
     <button type="submit" data-testid="provider-save"{% if not entry.save_enabled %} disabled{% endif %}>Save</button>

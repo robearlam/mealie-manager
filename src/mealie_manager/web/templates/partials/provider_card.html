@@ -4,13 +4,23 @@
     <p class="hint">Key <span data-testid="provider-key-mask">{{ entry.masked_key }}</span></p>
     <p class="hint" data-testid="provider-model">Model: {% if entry.model %}{{ entry.model }}{% else %}none chosen{% endif %}</p>
   </div>
+  {% if entry.options %}
+  <form class="summary-actions" method="post" action="/settings/providers/{{ entry.name }}/model" hx-post="/settings/providers/{{ entry.name }}/model" hx-target="#ai-providers" hx-swap="outerHTML">
+    {% include "partials/provider_model_field.html" %}
+    <div class="actions">
+      <button type="submit" data-testid="provider-model-save">Save</button>
+      <a class="btn btn-quiet" href="/settings/providers" hx-get="/settings/providers" hx-target="#ai-providers" hx-swap="outerHTML" data-testid="provider-model-cancel">Cancel</a>
+    </div>
+  </form>
+  {% else %}
   <div class="summary-actions">
     {% if entry.model %}
-    <a class="btn btn-quiet" href="/settings/providers/{{ entry.name }}/model" data-testid="provider-change-model">Change model</a>
+    <a class="btn btn-quiet" href="/settings/providers/{{ entry.name }}/model" hx-get="/settings/providers/{{ entry.name }}/model" hx-target="#ai-providers" hx-swap="outerHTML" data-testid="provider-change-model">Change model</a>
     {% else %}
-    <a class="btn btn-quiet" href="/settings/providers/{{ entry.name }}/model" data-testid="provider-choose-model">Choose model</a>
+    <a class="btn btn-quiet" href="/settings/providers/{{ entry.name }}/model" hx-get="/settings/providers/{{ entry.name }}/model" hx-target="#ai-providers" hx-swap="outerHTML" data-testid="provider-choose-model">Choose model</a>
     {% endif %}
     <a class="btn btn-quiet" href="/settings/providers/{{ entry.name }}/remove" hx-get="/settings/providers/{{ entry.name }}/remove" hx-target="#ai-providers" hx-swap="outerHTML" data-testid="provider-remove">Remove</a>
   </div>
+  {% endif %}
   <p role="status" data-testid="provider-{{ entry.name }}-status"{% if entry.status_state %} data-status="{{ entry.status_state }}"{% endif %}>{{ entry.status }}</p>
 </div>

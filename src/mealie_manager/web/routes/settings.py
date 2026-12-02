@@ -696,6 +696,60 @@ def delete_provider(
     return _render_section(request, 200, PROVIDERS_PARTIAL, **context)
 
 
+@router.get("/settings/providers/{provider}/model")
+def open_model_picker(
+    request: Request,
+    provider: str,
+    service: MealieSettingsDep,
+    planning: PlanningSettingsDep,
+    sites: SiteRulesDep,
+    providers: ProviderServiceDep,
+) -> HTMLResponse:
+    """Fetch the stored key's list and open the model dropdown on the card; writes nothing (C2)."""
+    try:
+        provider_spec(provider)
+    except UnknownProviderError:
+        raise HTTPException(status_code=404) from None
+    found: ModelChoices | None = None
+    message: str | None = None
+    if providers.linked_name() == provider:
+        try:
+            found = providers.choices_for_stored(provider)
+        except LlmError as exc:
+            message = exc.user_message
+    context = _settings_context(
+        service,
+        planning,
+        sites,
+        providers=providers,
+        provider_acted=provider if message is not None or found is not None else None,
+        provider_status=message,
+        status_state="error" if message is not None else "",
+        provider_choices=found,
+    )
+    return _render_section(request, 200, PROVIDERS_PARTIAL, **context)
+
+
+@router.post("/settings/providers/{provider}/model")
+def save_model(
+    request: Request,
+    provider: str,
+    service: MealieSettingsDep,
+    planning: PlanningSettingsDep,
+    sites: SiteRulesDep,
+    providers: ProviderServiceDep,
+    model: Annotated[str, Form()] = "",
+) -> HTMLResponse:
+    """Store a new model for the linked provider, leaving its key alone (C2, ADR-014)."""
+    try:
+        result = providers.change_model(provider, model)
+    except UnknownProviderError:
+        raise HTTPException(status_code=404) from None
+    return _provider_response(
+        request, service, planning, sites, providers, provider=provider, result=result
+    )
+
+
 @router.post("/settings/providers/{provider}")
 def save_provider(
     request: Request,
