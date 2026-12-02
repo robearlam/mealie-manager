@@ -179,8 +179,7 @@ def test_the_partial_and_the_full_page_render_the_same_notice(
     created = post_plan(logged_in_client, days=2)
     number = plan_id(created)
     fake_classifier.fail = True
-    partial = logged_in_client.post(f"/plans/{number}/regenerate", headers={"HX-Request": "true"})
-    assert "<html" not in partial.text
+    partial = logged_in_client.post(f"/plans/{number}/regenerate")
     assert page(partial).text("classify-notice") == page(created).text("classify-notice")
 
 

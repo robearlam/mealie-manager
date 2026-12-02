@@ -1,5 +1,6 @@
 import datetime as dt
 import re
+from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -247,7 +248,11 @@ def test_regenerate_changes_the_seed_and_keeps_the_request(
     )
     assert len(_rows(app, pid)) == 2
     assert "<html" in response.text
-    assert "<html" not in logged_in_client.post(f"/plans/{pid}/regenerate", headers=HX).text
+    jobs: list[Callable[[], None]] = []
+    app.state.run_launcher = jobs.append
+    started = logged_in_client.post(f"/plans/{pid}/regenerate", headers=HX)
+    assert 'data-testid="run-overlay"' in started.text
+    jobs.pop()()
 
 
 def test_regenerate_stores_an_explicit_seed_and_ignores_a_bad_one(

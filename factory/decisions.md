@@ -733,3 +733,14 @@
 ## T050 QA (RUN-2026-12-02-T050-QA)
 
 - T050 (RUN-2026-12-02-T050-QA): The whole overlay is still replaced on every poll, although this can restart the spinner, reset scroll and re-announce the dialog — ADR-015 decided outerHTML self-polling (spec question, non-blocking).
+
+## T051 plan (RUN-2026-12-02-T051-PLAN)
+
+- T051 (RUN-2026-12-02-T051-PLAN): A regenerate run is created with `sort` already `skipped` — the first overlay must show it, and AT-040 reads it before the job runs.
+- T051 (RUN-2026-12-02-T051-PLAN): `GET /plans` reads the plans before asking the registry which to hide — the other order can list an active run's plan.
+- T051 (RUN-2026-12-02-T051-PLAN): "Newest first" is by creation time, then id, not start date — the user is looking for the plan just made.
+- T051 (RUN-2026-12-02-T051-PLAN): Only an active Make plan run hides a plan; one being regenerated or left by a failed run is listed — it exists and can be opened.
+- T051 (RUN-2026-12-02-T051-PLAN): List wording is "Your plans", "No plans yet", "Plan your meals", link "See your plans" — the PRD gives none.
+- T051 (RUN-2026-12-02-T051-PLAN): `plans-link` sits below the plan form — it leaves the mockup layout above it unchanged.
+- T051 (RUN-2026-12-02-T051-PLAN): The plan list is not paginated or limited — the scope is date range and link only.
+- T051 (RUN-2026-12-02-T051-PLAN): A small browser layout test covers the Regenerate overlay and the list — QA needs screenshots; the full flows remain T052's.

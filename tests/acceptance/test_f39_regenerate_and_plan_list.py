@@ -8,8 +8,6 @@ import re
 from collections.abc import Callable
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import add_page, link_provider, page, plan_id, post_plan
 
 HX = {"HX-Request": "true"}
@@ -32,7 +30,6 @@ def _run_url(doc: Any) -> str:
     return urls.pop()
 
 
-@pytest.mark.skip(reason="pending: F39 regenerate overlay and plan list")
 def test_f39_regenerate_shows_the_overlay_without_step_one(app, logged_in_client, fake_mealie):
     """PRD N1: Regenerate shows the same overlay without step 1, and step 2 is skipped."""
     fake_mealie.add_recipe("Chicken stir-fry", ["chicken", "rice"])
@@ -52,7 +49,6 @@ def test_f39_regenerate_shows_the_overlay_without_step_one(app, logged_in_client
     assert logged_in_client.get(url, headers=HX).headers["HX-Redirect"] == f"/plans/{pid}"
 
 
-@pytest.mark.skip(reason="pending: F39 regenerate overlay and plan list")
 def test_f39_a_closed_page_still_gets_the_plan_in_the_list(
     app, logged_in_client, fake_mealie, fake_finder
 ):

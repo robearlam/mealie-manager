@@ -358,4 +358,4 @@ task = "T051"
 path = "tests/acceptance/test_f39_regenerate_and_plan_list.py"
 milestone = "M6"
 increment = 5
-enabled = false
+enabled = true

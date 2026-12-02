@@ -116,7 +116,7 @@
   <p role="status" data-testid="suggestion-status">{{ suggestion_status }}</p>
   {% endif %}
   <div class="plan-actions">
-    <form method="post" action="/plans/{{ plan.id }}/regenerate" hx-post="/plans/{{ plan.id }}/regenerate" hx-target="#plan-grid" hx-swap="outerHTML" data-testid="regenerate">
+    <form method="post" action="/plans/{{ plan.id }}/regenerate" hx-post="/plans/{{ plan.id }}/regenerate" hx-target="#run-overlay" hx-swap="innerHTML" hx-disabled-elt="find button" data-testid="regenerate">
       <button type="submit" class="btn btn-secondary">Regenerate</button>
     </form>
     <form method="post" action="/plans/{{ plan.id }}/save" hx-post="/plans/{{ plan.id }}/save" hx-target="#plan-grid" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]" hx-sync="this:drop">

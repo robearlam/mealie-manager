@@ -271,4 +271,19 @@ def test_done_keeps_a_warning_and_a_regenerate_run_has_no_read_step() -> None:
     assert RunStep.READ not in states
     assert states[RunStep.BUILD] is StepState.WARNING
     assert run.plan_id == 4
-    assert run.steps[0].state is StepState.WAITING  # the earlier snapshot did not change
+    assert (run.steps[0].step, run.steps[0].state) == (RunStep.SORT, StepState.SKIPPED)
+    assert run.steps[1].step is RunStep.BUILD
+    assert run.steps[1].state is StepState.WAITING  # the earlier snapshot did not change
+
+
+def test_only_a_running_make_plan_run_names_a_plan_to_hide() -> None:
+    registry = PlanRunRegistry()
+    assert registry.active_create_plan_id() is None
+    run, _ = registry.start(RunKind.CREATE)
+    assert registry.active_create_plan_id() is None
+    registry.reporter(run.id).planned(3)
+    assert registry.active_create_plan_id() == 3
+    registry.finish(run.id)
+    assert registry.active_create_plan_id() is None
+    registry.start(RunKind.REGENERATE, plan_id=3)
+    assert registry.active_create_plan_id() is None

@@ -157,7 +157,7 @@ def test_regenerate_clears_and_reruns_discovery(
     link_provider(logged_in_client)
     first = post_plan(logged_in_client)
     assert len(suggestions(page(first))) == 1
-    response = logged_in_client.post(f"/plans/{plan_id(first)}/regenerate", headers=HX)
+    response = logged_in_client.post(f"/plans/{plan_id(first)}/regenerate")
     assert len(suggestions(page(response))) == 1
     assert page(response).text("discovery-status") == "Found 1 of 3 web recipes"
     assert len(fake_finder.calls) == 6  # three searches each for create and regenerate
@@ -172,7 +172,7 @@ def test_regenerate_shows_the_provider_failure(
     link_provider(logged_in_client)
     first = post_plan(logged_in_client)
     fake_finder.rejected_keys = {"sk-test-1234"}
-    response = logged_in_client.post(f"/plans/{plan_id(first)}/regenerate", headers=HX)
+    response = logged_in_client.post(f"/plans/{plan_id(first)}/regenerate")
     doc = page(response)
     assert doc.text("discovery-status") == "Anthropic rejected the API key"
     assert suggestions(doc) == []

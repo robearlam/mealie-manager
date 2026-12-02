@@ -189,6 +189,11 @@ class PlanRepository:
     def get(self, plan_id: int) -> Plan | None:
         return self._session.get(Plan, plan_id)
 
+    def newest_first(self) -> list[Plan]:
+        """Every plan, the latest made first."""
+        query = select(Plan).order_by(Plan.created_at.desc(), Plan.id.desc())
+        return list(self._session.scalars(query))
+
     def slot(self, plan_id: int, slot_id: int) -> PlanSlot | None:
         """One slot of the plan; None when it does not exist or belongs to another plan."""
         return self._session.scalars(
