@@ -8,9 +8,11 @@ A provider's tests skip when its env var (``ANTHROPIC_API_KEY``, ``OPENAI_API_KE
 ``GEMINI_API_KEY``) is unset. Every test makes real, billed calls; ``factory/validate`` deselects
 them (``-m 'not smoke'``).
 
-``test_the_key_lists_chat_models`` checks that each key's ``list_models()`` holds a chat model. The
-other tests use the model the app would recommend, else the newest chat model (ADR-014). The full
-live check of the model lists is T044.
+Each test lists the key's models and uses only the model the app would recommend (ADR-014); a
+provider with no chat model or no recommended model fails. ``test_the_key_lists_chat_models``
+checks that much, and the other tests check that the recommended model completes a classification
+request and a web-search request. Report a failure for a decision; do not add a model name to the
+code.
 """
 
 import os
@@ -39,22 +41,24 @@ def _key(provider: str) -> str:
     return key
 
 
-def _chosen_model(provider: str, key: str) -> str:
+def _recommended_model(provider: str, key: str) -> str:
     found = choices(provider, create_finder(provider, key).list_models())
     assert found is not None, f"{provider}: the key lists no chat models"
-    return found.selected
+    ids = ", ".join(model.id for model in found.models)
+    assert found.recommended is not None, f"{provider}: no recommended model among {ids}"
+    return found.recommended
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)
 def test_the_key_lists_chat_models(provider: str) -> None:
     key = _key(provider)
-    assert choices(provider, create_finder(provider, key).list_models()) is not None
+    _recommended_model(provider, key)
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)
 def test_classification_returns_strict_labels(provider: str) -> None:
     key = _key(provider)
-    model = _chosen_model(provider, key)
+    model = _recommended_model(provider, key)
     label = f"{provider} model {model}"
     classifier = create_classifier(provider, key, model)
 
@@ -78,7 +82,7 @@ def test_classification_returns_strict_labels(provider: str) -> None:
 @pytest.mark.parametrize("provider", PROVIDERS)
 def test_web_search_returns_urls(provider: str) -> None:
     key = _key(provider)
-    model = _chosen_model(provider, key)
+    model = _recommended_model(provider, key)
     label = f"{provider} model {model}"
     urls = create_finder(provider, key, model).find_recipe_urls(
         ["chicken", "rice", "broccoli"], 3, []
