@@ -639,3 +639,12 @@
 
 - T043 (RUN-2026-12-02-T043-QA): The correctness finding that list-page skips are never re-read but the flag can still be set contradicts the recorded T043 plan decision that only per-recipe detail failures count. It is a spec question and non-blocking, and the decision stands. Its stale-cache scenario does not happen: a list item that does not parse is missing from `present`, so `delete_missing` removes its cache row (as T023 QA recorded), and no untagged copy reaches the planner.
 - T043 (RUN-2026-12-02-T043-QA): If one recipe's detail read fails every time, the flag stays false and every plan does the full library read. This follows ADR-014's unbounded "retried next plan". It is Medium and non-blocking: plans stay correct and only Mealie load and latency suffer. Bounding the retry needs an ADR-014 amendment, so it is listed as a follow-up.
+
+## T041 Plan (RUN-2026-12-02-T041-PLAN)
+
+- T041 (RUN-2026-12-02-T041-PLAN): Both model routes render errors as 200 with the resting card (an unlisted model on POST is 422) — AT-031 wants the card shown unchanged and HTMX does not swap 4xx responses by default.
+- T041 (RUN-2026-12-02-T041-PLAN): `choices_for_stored` reuses `check_key(provider, "")` (a blank key resolves to the stored one) rather than duplicating key resolution and the no-chat-models handling.
+- T041 (RUN-2026-12-02-T041-PLAN): `change_model` updates `chosen_model` only, through a new `LlmProviderRepository.set_model`, not `upsert`, so the encrypted key is not rewritten.
+- T041 (RUN-2026-12-02-T041-PLAN): Change model on a provider that is not linked renders the section unchanged and `change_model` refuses; these routes never link a provider.
+- T041 (RUN-2026-12-02-T041-PLAN): The model dropdown becomes one shared partial `provider_model_field.html` used by Check key and Change model — one markup in one place.
+- T041 (RUN-2026-12-02-T041-PLAN): The card is in its editing state when `entry.options` is present; no separate flag is needed.
