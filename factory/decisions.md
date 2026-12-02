@@ -752,3 +752,8 @@
 - T045 (RUN-2026-12-02-T045-PLAN): The fake's switch is a public attribute `FakeMealie.scrape_object_entries = False` — matches the fake's attribute-style helpers such as `pages`.
 - T045 (RUN-2026-12-02-T045-PLAN): The recorded reply is written by hand in schema.org shape (`@context`, `@type`, `name`, `url`, `recipeYield`, `recipeIngredient`, `recipeInstructions`, no `recipeServings`) from the intake's strings — no live capture is available to the factory.
 - T045 (RUN-2026-12-02-T045-PLAN): The fixture's first ingredient string matches AT-034's `LINES[0]` byte for byte — the fixture and the acceptance test describe the same reply.
+
+## T045 QA (RUN-2026-12-02-T045-QA)
+
+- T045 (RUN-2026-12-02-T045-QA): Untidy ingredient keys from free-text scrape lines (e.g. "salt, to taste" not matching a `salt` staple) are a spec question, non-blocking — the task, ADR-017 and the plan put the parser out of scope, and object `note` text already used the same parser; parser hygiene is a follow-up.
+- T045 (RUN-2026-12-02-T045-QA): Scrape previews read only `recipeServings`, so schema.org replies with only `recipeYield` give no serving count — the intake chose `recipeServings` with missing meaning `people` (spec question, non-blocking); revisit after T052's live smoke run.
