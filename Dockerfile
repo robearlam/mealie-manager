@@ -7,6 +7,9 @@ ENV UV_LINK_MODE=copy \
     UV_COMPILE_BYTECODE=1 \
     PYTHONUNBUFFERED=1
 
+# Zone files, so TZ sets the local date (the default start date).
+RUN apt-get update && apt-get install -y --no-install-recommends tzdata && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # Dependencies first so this layer is cached until the lock file changes.

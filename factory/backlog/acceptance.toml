@@ -415,7 +415,7 @@ task = "T055"
 path = "tests/acceptance/test_f45_local_start_date.py"
 milestone = "M7"
 increment = 6
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-047"
@@ -424,7 +424,7 @@ task = "T055"
 path = "tests/acceptance/test_f46_non_ascii_keys.py"
 milestone = "M7"
 increment = 6
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-048"

@@ -13,13 +13,13 @@ class Clock(Protocol):
 
 
 class SystemClock:
-    """The real clock, in UTC."""
+    """The real clock: ``now()`` is UTC, ``today()`` is the local date (``TZ``, ADR-019)."""
 
     def now(self) -> datetime:
         return datetime.now(UTC)
 
     def today(self) -> date:
-        return self.now().date()
+        return self.now().astimezone().date()
 
 
 class FixedClock:

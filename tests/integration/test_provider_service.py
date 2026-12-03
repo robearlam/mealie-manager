@@ -1,5 +1,6 @@
 from collections.abc import Iterator
 from pathlib import Path
+from typing import NoReturn
 
 import pytest
 from sqlalchemy import func, select
@@ -10,10 +11,16 @@ from mealie_manager.clients.llm.registry import PROVIDERS, UnknownProviderError
 from mealie_manager.db.models import LlmProvider
 from mealie_manager.db.session import make_engine, make_session_factory, run_migrations
 from mealie_manager.domain.models import ModelInfo
-from mealie_manager.messages import ENTER_API_KEY, PROVIDER_SAVED, STORED_KEY_UNREADABLE
+from mealie_manager.messages import (
+    ENTER_API_KEY,
+    KEY_BAD_CHARACTERS,
+    PROVIDER_SAVED,
+    STORED_KEY_UNREADABLE,
+)
 from mealie_manager.security import decrypt, encrypt
 from mealie_manager.services.providers import (
     ApiKeyMissingError,
+    KeyCharactersError,
     NoChatModelsError,
     ProviderService,
     StoredKeyUnreadableError,
@@ -125,6 +132,60 @@ def test_check_key_with_unreadable_stored_key(
         service.check_key("anthropic", "")
     assert info.value.user_message == STORED_KEY_UNREADABLE
     assert finder.key_checks == []
+
+
+BAD_KEY = "sk-abc" + chr(0x201D) + "def"
+
+
+def _store_bad_key(session: Session) -> str:
+    encrypted = encrypt(TEST_SECRET_KEY, BAD_KEY)
+    session.add(LlmProvider(provider="openai", api_key_enc=encrypted, chosen_model="o1"))
+    session.commit()
+    return encrypted
+
+
+@pytest.mark.parametrize("typed", [BAD_KEY, ""])
+def test_check_key_refuses_a_non_ascii_key_before_building_an_adapter(
+    service: ProviderService,
+    session: Session,
+    typed: str,
+    factory_calls: list[tuple[str, str, str | None]],
+) -> None:
+    if not typed:
+        _store_bad_key(session)
+    with pytest.raises(KeyCharactersError) as info:
+        service.check_key("openai", typed)
+    assert info.value.user_message == KEY_BAD_CHARACTERS
+    assert factory_calls == []
+
+
+def test_link_with_a_typed_non_ascii_key_writes_nothing(
+    service: ProviderService, session: Session
+) -> None:
+    result = service.link("openai", BAD_KEY, "o1")
+    assert (result.ok, result.saved, result.message) == (False, False, KEY_BAD_CHARACTERS)
+    assert _count(session) == 0
+
+
+def test_link_with_a_blank_key_over_a_stored_non_ascii_key_writes_nothing(
+    service: ProviderService, session: Session
+) -> None:
+    stored = _store_bad_key(session)
+    result = service.link("openai", "", "o2")
+    assert (result.ok, result.saved, result.message) == (False, False, KEY_BAD_CHARACTERS)
+    row = _row(session, "openai")
+    assert row is not None
+    assert (row.api_key_enc, row.chosen_model) == (stored, "o1")
+
+
+def test_a_stored_non_ascii_key_gives_no_finder_or_classifier(session: Session) -> None:
+    def refuse(*_: object) -> NoReturn:
+        raise AssertionError("no adapter may be built for a non-ASCII key")
+
+    _store_bad_key(session)
+    service = ProviderService(session, TEST_SECRET_KEY, refuse, refuse)
+    assert service.finder() is None
+    assert service.classifier() is None
 
 
 def test_rejected_key_gives_the_auth_error_text(
