@@ -9,14 +9,20 @@ from mealie_manager.domain.models import IngredientLine
 _FRACTIONS = "½¼¾⅓⅔⅛⅜⅝⅞"
 _NUMBER = rf"(?:\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?\s*[{_FRACTIONS}]?|[{_FRACTIONS}])"
 _DASHES = "-" + chr(0x2013)  # hyphen and en dash, for ranges
-_QUANTITY = re.compile(rf"^\s*{_NUMBER}(?:\s*[{_DASHES}]\s*{_NUMBER})?\s*")
+_RANGE = rf"{_NUMBER}(?:\s*[{_DASHES}]\s*{_NUMBER})?"
+_QUANTITY = re.compile(rf"^\s*{_RANGE}\s*")
 _UNITS = (
     "tsp|tbsp|teaspoon|tablespoon|cup|oz|ounce|lb|pound|g|gram|kg|ml|l|litre|liter|"
     "pinch|dash|clove|can|tin|package|slice|bunch|sprig|stick"
 )
-_UNIT = re.compile(rf"^\s*(?:{_UNITS})(?:es|s)?\.?(?=\s|$)\s*")
+_UNIT_NAME = rf"(?:{_UNITS})(?:es|s)?\.?"
+# A "/" ends a unit only when a quantity follows it: "g/1 lb", but not "can/tin".
+_UNIT_END = rf"(?=\s|$|/\s*{_NUMBER})"
+_UNIT = re.compile(rf"^\s*{_UNIT_NAME}{_UNIT_END}\s*")
+# The same amount again after a slash: "/ 1 lb", '/ 1.5"' (ADR-019).
+_SECOND_MEASURE = re.compile(rf'^/\s*{_RANGE}(?:\s*(?:{_UNIT_NAME}{_UNIT_END}|")|(?=\s|$))\s*')
 _OF = re.compile(r"^of\s+")
-_PARENTHETICAL = re.compile(r"\([^)]*\)")
+_INNERMOST_BRACKETS = re.compile(r"\([^()]*\)")
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,12 +37,22 @@ def ingredient_key(line: IngredientLine) -> str:
     """Return the key for one ingredient line, or "" when nothing is left (F04)."""
     if line.food_name is not None and line.food_name.strip():
         return line.food_name.strip().lower()
-    text = _PARENTHETICAL.sub(" ", line.text.lower())
-    text = _QUANTITY.sub("", text, count=1)
-    stripped = _UNIT.sub("", text, count=1)
-    if stripped != text:
-        stripped = _OF.sub("", stripped.lstrip(), count=1)
-    return " ".join(stripped.split())
+    text = _without_brackets(line.text.lower())
+    text, quantities = _QUANTITY.subn("", text, count=1)
+    text, units = _UNIT.subn("", text, count=1)
+    if units:
+        if quantities:
+            text = _SECOND_MEASURE.sub("", text, count=1)
+        text = _OF.sub("", text.lstrip(), count=1)
+    return " ".join(text.split())
+
+
+def _without_brackets(text: str) -> str:
+    """Remove bracket pairs, innermost first; an unmatched bracket stays (PRD 006 C5)."""
+    removed = 1
+    while removed:
+        text, removed = _INNERMOST_BRACKETS.subn(" ", text)
+    return text
 
 
 def staple_set(names: Iterable[str]) -> frozenset[str]:

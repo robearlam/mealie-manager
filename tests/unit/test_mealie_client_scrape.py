@@ -76,6 +76,32 @@ def test_scrape_servings_of_zero_is_none() -> None:
     assert client.test_scrape(URL).servings is None
 
 
+@pytest.mark.parametrize(
+    ("fields", "servings"),
+    [
+        ({"recipeYield": ["4", "4 servings"]}, 4),
+        ({"recipeYield": ["a pot", "6 servings"]}, 6),
+        ({"recipeYield": "4.5"}, 4),
+        ({"recipeYield": "0 servings"}, None),
+        ({"recipeYield": ["0", "4"]}, None),
+        ({"recipeYield": 4}, None),
+        ({"recipeYield": {"value": 4}}, None),
+        ({"recipeYield": [4]}, None),
+        ({"recipeYield": []}, None),
+        ({"recipeYield": "a big pot"}, None),
+        ({"recipeYield": "1234567 servings"}, None),
+        ({"recipeServings": 0.0, "recipeYield": "6 servings"}, 6),
+        ({"recipeServings": 2.0, "recipeYield": "6 servings"}, 2),
+    ],
+)
+def test_scrape_servings_fall_back_to_recipe_yield(
+    fields: dict[str, object], servings: int | None
+) -> None:
+    body = {"name": "Soup", "recipeIngredient": ["salt"], **fields}
+    client, _ = _scripted(httpx.Response(200, json=body))
+    assert client.test_scrape(URL).servings == servings
+
+
 def test_scrape_reads_plain_string_lines_trimmed() -> None:
     body = {
         "name": "Soup",
@@ -106,7 +132,7 @@ def test_recorded_v2_8_0_reply_parses_to_three_lines() -> None:
     preview = client.test_scrape(URL)
     assert calls[0].url.path == "/api/recipes/test-scrape-url"
     assert preview.name == "Beef Stew"
-    assert preview.servings is None
+    assert preview.servings == 6
     assert len(preview.ingredients) == 3
     assert preview.ingredients == tuple(
         IngredientLine(None, line) for line in body["recipeIngredient"]
@@ -346,7 +372,7 @@ def test_slug_collision_gets_a_suffix() -> None:
 
 
 def test_mealie_wire_names_stay_in_the_client() -> None:
-    names = ("useOpenAI", "includeTags", "recipeIngredient", "recipeServings")
+    names = ("useOpenAI", "includeTags", "recipeIngredient", "recipeServings", "recipeYield")
     for path in SRC.rglob("*.py"):
         if path.name == "mealie.py" and path.parent.name == "clients":
             continue

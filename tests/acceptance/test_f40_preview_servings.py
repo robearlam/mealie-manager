@@ -36,7 +36,6 @@ def _suggest(client: Any, fake_mealie: Any, fake_finder: Any) -> Any:
     return doc
 
 
-@pytest.mark.skip(reason="pending: F40 preview servings")
 def test_f40_the_recorded_mealie_reply_shows_serves_6(
     app, logged_in_client, fake_mealie, fake_finder
 ):
@@ -49,7 +48,6 @@ def test_f40_the_recorded_mealie_reply_shows_serves_6(
     assert doc.text("suggestion-servings") == "Serves 6"
 
 
-@pytest.mark.skip(reason="pending: F40 preview servings")
 @pytest.mark.parametrize(
     ("recipe_yield", "expected"),
     [
