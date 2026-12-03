@@ -127,3 +127,19 @@ unit test, the migration tests for revisions `0010` and `0011`, and the 500-reci
 performance test.
 
 Size: M (7 tasks, T053 to T059).
+
+## M8 — Web recipe feedback (increment 7)
+
+Goal: web suggestions no longer offer dishes the library already has, Deny can block a site and
+Approve can always allow it from the card, and every recipe the app imports has its ingredients
+parsed in Mealie. Follows the change PRD's single milestone unchanged (no change to its Delivery
+Milestones).
+
+PRD features (change PRD 007): C1 (same dish), C2 (block the site on Deny), C3 (allow the site on
+Approve), C4 (parsed ingredients).
+
+Exit criteria: AT-051 to AT-054 enabled and passing, AT-001 to AT-050 still passing as before, the
+migration test for revision `0012`, and the parser and recipe-update contract tests passing against
+Mealie v2.8.0 in CI.
+
+Size: M (3 tasks, T060 to T062).
