@@ -487,4 +487,4 @@ task = "T060"
 path = "tests/acceptance/test_f53_parse_ingredients.py"
 milestone = "M8"
 increment = 7
-enabled = false
+enabled = true

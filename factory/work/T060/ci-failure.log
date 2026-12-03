@@ -1,0 +1,105 @@
+=== run 47091159561 ===
+validate	factory/validate all	﻿2026-12-03T10:59:01.0429035Z ##[group]Run factory/validate all
+validate	factory/validate all	2026-12-03T10:59:01.0429382Z ^[[36;1mfactory/validate all^[[0m
+validate	factory/validate all	2026-12-03T10:59:01.0462811Z shell: /usr/bin/bash -e {0}
+validate	factory/validate all	2026-12-03T10:59:01.0463066Z env:
+validate	factory/validate all	2026-12-03T10:59:01.0463322Z   UV_CACHE_DIR: /home/runner/work/_temp/setup-uv-cache
+validate	factory/validate all	2026-12-03T10:59:01.0463742Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+validate	factory/validate all	2026-12-03T10:59:01.0464183Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+validate	factory/validate all	2026-12-03T10:59:01.0464618Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+validate	factory/validate all	2026-12-03T10:59:01.0465030Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+validate	factory/validate all	2026-12-03T10:59:01.0465455Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+validate	factory/validate all	2026-12-03T10:59:01.0465862Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+validate	factory/validate all	2026-12-03T10:59:01.0466243Z   MEALIE_TEST_URL: http://localhost:9000
+validate	factory/validate all	2026-12-03T10:59:01.0466826Z   MEALIE_TEST_REQUIRED: 1
+validate	factory/validate all	2026-12-03T10:59:01.0467202Z   MEALIE_TEST_FIXTURE_BASE_URL: http://host.docker.internal:8765
+validate	factory/validate all	2026-12-03T10:59:01.0467617Z ##[endgroup]
+validate	factory/validate all	2026-12-03T11:05:50.2228207Z PASS  lint: uv run --locked ruff check . && uv run --locked ruff format --check .  (0.2s, exit 0)
+validate	factory/validate all	2026-12-03T11:05:50.2229279Z       All checks passed!
+validate	factory/validate all	2026-12-03T11:05:50.2229942Z       245 files already formatted
+validate	factory/validate all	2026-12-03T11:05:50.2231285Z PASS  typecheck: uv run --locked mypy  (32.1s, exit 0)
+validate	factory/validate all	2026-12-03T11:05:50.2232110Z       Success: no issues found in 240 source files
+validate	factory/validate all	2026-12-03T11:05:50.2232917Z FAIL  test: uv run --locked pytest  (376.9s, exit 1)
+validate	factory/validate all	2026-12-03T11:05:50.2233850Z       …
+validate	factory/validate all	2026-12-03T11:05:50.2234571Z               mealie_url: str, mealie_token: str, mealie_http: httpx.Client
+validate	factory/validate all	2026-12-03T11:05:50.2235410Z           ) -> None:
+validate	factory/validate all	2026-12-03T11:05:50.2236020Z               suffix = uuid.uuid4().hex[:8]
+validate	factory/validate all	2026-12-03T11:05:50.2237359Z               created = mealie_http.post("/api/recipes", json={"name": f"{suffix} bread"})
+validate	factory/validate all	2026-12-03T11:05:50.2238195Z               created.raise_for_status()
+validate	factory/validate all	2026-12-03T11:05:50.2238899Z               slug = str(created.json())
+validate	factory/validate all	2026-12-03T11:05:50.2239601Z               body = _read(mealie_http, slug)
+validate	factory/validate all	2026-12-03T11:05:50.2240316Z               texts = ["2 cups flour", "salt to taste"]
+validate	factory/validate all	2026-12-03T11:05:50.2241309Z               body["recipeIngredient"] = [{"note": texts[0], "title": "Dough"}, {"note": texts[1]}]
+validate	factory/validate all	2026-12-03T11:05:50.2242457Z               body["recipeServings"] = 3
+validate	factory/validate all	2026-12-03T11:05:50.2243350Z               mealie_http.put(f"/api/recipes/{slug}", json=body).raise_for_status()
+validate	factory/validate all	2026-12-03T11:05:50.2244285Z               before = _read(mealie_http, slug)
+validate	factory/validate all	2026-12-03T11:05:50.2245121Z               with MealieClient(mealie_url, mealie_token) as client:
+validate	factory/validate all	2026-12-03T11:05:50.2246013Z                   food = client.create_food(f"flour {suffix}")
+validate	factory/validate all	2026-12-03T11:05:50.2247037Z                   unit = client.create_unit(f"cup {suffix}")
+validate	factory/validate all	2026-12-03T11:05:50.2247806Z                   client.save_parsed_ingredients(
+validate	factory/validate all	2026-12-03T11:05:50.2248444Z                       slug,
+validate	factory/validate all	2026-12-03T11:05:50.2249025Z                       [
+validate	factory/validate all	2026-12-03T11:05:50.2249869Z                           IngredientUpdate(0, texts[0], ParsedIngredient(2.0, unit, food, "sifted")),
+validate	factory/validate all	2026-12-03T11:05:50.2251060Z                           IngredientUpdate(1, texts[1], ParsedIngredient(0.0, None, None, "")),
+validate	factory/validate all	2026-12-03T11:05:50.2252015Z                       ],
+validate	factory/validate all	2026-12-03T11:05:50.2252567Z                   )
+validate	factory/validate all	2026-12-03T11:05:50.2253098Z                   detail = client.get_recipe(slug)
+validate	factory/validate all	2026-12-03T11:05:50.2253820Z                   first_page = client.list_recipes(1)
+validate	factory/validate all	2026-12-03T11:05:50.2254546Z                   listed = list(first_page.items)
+validate	factory/validate all	2026-12-03T11:05:50.2255324Z                   for page in range(2, first_page.total_pages + 1):
+validate	factory/validate all	2026-12-03T11:05:50.2256185Z                       listed.extend(client.list_recipes(page).items)
+validate	factory/validate all	2026-12-03T11:05:50.2257140Z               after = _read(mealie_http, slug)
+validate	factory/validate all	2026-12-03T11:05:50.2257892Z               first, second = after["recipeIngredient"]
+validate	factory/validate all	2026-12-03T11:05:50.2259198Z               assert (first["quantity"], first["note"]) == (2.0, "sifted")
+validate	factory/validate all	2026-12-03T11:05:50.2260177Z               assert (first["unit"]["id"], first["food"]["id"]) == (unit.id, food.id)
+validate	factory/validate all	2026-12-03T11:05:50.2261300Z               assert (second["quantity"], second["unit"], second["food"]) == (0, None, None)
+validate	factory/validate all	2026-12-03T11:05:50.2262243Z               assert second["note"] == texts[1]
+validate	factory/validate all	2026-12-03T11:05:50.2262986Z               old_first = before["recipeIngredient"][0]
+validate	factory/validate all	2026-12-03T11:05:50.2263820Z               assert first["referenceId"] == old_first["referenceId"]
+validate	factory/validate all	2026-12-03T11:05:50.2264637Z               assert first["title"] == "Dough"
+validate	factory/validate all	2026-12-03T11:05:50.2265628Z               assert first["originalText"] == (old_first.get("originalText") or texts[0])
+validate	factory/validate all	2026-12-03T11:05:50.2267226Z               assert after["settings"] == {**before["settings"], "disableAmount": False}
+validate	factory/validate all	2026-12-03T11:05:50.2268556Z               assert (after["name"], after["recipeServings"]) == (before["name"], before["recipeServings"])
+validate	factory/validate all	2026-12-03T11:05:50.2269917Z       >       assert detail.date_updated == next(r.date_updated for r in listed if r.slug == slug)
+validate	factory/validate all	2026-12-03T11:05:50.2271196Z       E       AssertionError: assert '2026-12-03T11:02:54.002966Z' == '2026-12-03T1....002966+00:00'
+validate	factory/validate all	2026-12-03T11:05:50.2272431Z       E         
+validate	factory/validate all	2026-12-03T11:05:50.2273007Z       E         - 2026-12-03T11:02:54.002966+00:00
+validate	factory/validate all	2026-12-03T11:05:50.2273731Z       E         ?                           ^^^^^^
+validate	factory/validate all	2026-12-03T11:05:50.2274424Z       E         + 2026-12-03T11:02:54.002966Z
+validate	factory/validate all	2026-12-03T11:05:50.2275074Z       E         ?                           ^
+validate	factory/validate all	2026-12-03T11:05:50.2275705Z       
+validate	factory/validate all	2026-12-03T11:05:50.2276354Z       tests/contract/test_mealie_parsing.py:91: AssertionError
+validate	factory/validate all	2026-12-03T11:05:50.2277491Z       =============================== warnings summary ===============================
+validate	factory/validate all	2026-12-03T11:05:50.2278664Z       tests/browser/test_plan_and_save.py::test_connect_mealie_generate_edit_and_save_a_plan[chromium]
+validate	factory/validate all	2026-12-03T11:05:50.2280794Z         /home/runner/work/mealie-manager/mealie-manager/.venv/lib/python3.12/site-packages/_pytest/fixtures.py:1392: PytestRemovedIn10Warning: Session-scoped fixtures defined as instance methods are deprecated.
+validate	factory/validate all	2026-12-03T11:05:50.2282841Z         Instance attributes set in the 'base_url' fixture will NOT be visible to test methods,
+validate	factory/validate all	2026-12-03T11:05:50.2283974Z         as each test gets a new instance while the fixture runs only once per class.
+validate	factory/validate all	2026-12-03T11:05:50.2285099Z         Use a @classmethod decorator below @pytest.fixture and set attributes on cls instead.
+validate	factory/validate all	2026-12-03T11:05:50.2286470Z         See https://docs.pytest.org/en/stable/deprecations.html#class-scoped-fixture-as-instance-method
+validate	factory/validate all	2026-12-03T11:05:50.2287865Z           fixturefunc = resolve_fixture_function(fixturedef, request)
+validate	factory/validate all	2026-12-03T11:05:50.2288606Z       
+validate	factory/validate all	2026-12-03T11:05:50.2289242Z       tests/integration/test_migrations.py: 10 warnings
+validate	factory/validate all	2026-12-03T11:05:50.2291443Z         /home/runner/work/mealie-manager/mealie-manager/.venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py:1192: DeprecationWarning: The default date adapter is deprecated as of Python 3.12; see the sqlite3 documentation for suggested replacement recipes
+validate	factory/validate all	2026-12-03T11:05:50.2293514Z           cursor.execute(statement, parameters)
+validate	factory/validate all	2026-12-03T11:05:50.2294307Z       
+validate	factory/validate all	2026-12-03T11:05:50.2295081Z       -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+validate	factory/validate all	2026-12-03T11:05:50.2296047Z       =========================== short test summary info ============================
+validate	factory/validate all	2026-12-03T11:05:50.2297228Z       SKIPPED [1] tests/acceptance/test_f50_same_dish.py:44: pending: F50 same dish
+validate	factory/validate all	2026-12-03T11:05:50.2298328Z       SKIPPED [1] tests/acceptance/test_f50_same_dish.py:59: pending: F50 same dish
+validate	factory/validate all	2026-12-03T11:05:50.2299443Z       SKIPPED [1] tests/acceptance/test_f50_same_dish.py:72: pending: F50 same dish
+validate	factory/validate all	2026-12-03T11:05:50.2300504Z       SKIPPED [1] tests/acceptance/test_f50_same_dish.py:84: pending: F50 same dish
+validate	factory/validate all	2026-12-03T11:05:50.2301564Z       SKIPPED [1] tests/acceptance/test_f50_same_dish.py:98: pending: F50 same dish
+validate	factory/validate all	2026-12-03T11:05:50.2302991Z       SKIPPED [1] tests/acceptance/test_f50_same_dish.py:120: pending: F50 same dish
+validate	factory/validate all	2026-12-03T11:05:50.2304102Z       SKIPPED [1] tests/acceptance/test_f50_same_dish.py:136: pending: F50 same dish
+validate	factory/validate all	2026-12-03T11:05:50.2305210Z       SKIPPED [1] tests/acceptance/test_f50_same_dish.py:159: pending: F50 same dish
+validate	factory/validate all	2026-12-03T11:05:50.2306433Z       SKIPPED [1] tests/acceptance/test_f51_deny_block_site.py:50: pending: F51 deny blocks the site
+validate	factory/validate all	2026-12-03T11:05:50.2307944Z       SKIPPED [1] tests/acceptance/test_f51_deny_block_site.py:78: pending: F51 deny blocks the site
+validate	factory/validate all	2026-12-03T11:05:50.2309282Z       SKIPPED [1] tests/acceptance/test_f51_deny_block_site.py:102: pending: F51 deny blocks the site
+validate	factory/validate all	2026-12-03T11:05:50.2310544Z       SKIPPED [1] tests/acceptance/test_f51_deny_block_site.py:118: pending: F51 deny blocks the site
+validate	factory/validate all	2026-12-03T11:05:50.2314852Z       SKIPPED [1] tests/acceptance/test_f52_approve_allow_site.py:51: pending: F52 approve allows the site
+validate	factory/validate all	2026-12-03T11:05:50.2316086Z       SKIPPED [1] tests/acceptance/test_f52_approve_allow_site.py:81: pending: F52 approve allows the site
+validate	factory/validate all	2026-12-03T11:05:50.2317513Z       SKIPPED [1] tests/acceptance/test_f52_approve_allow_site.py:98: pending: F52 approve allows the site
+validate	factory/validate all	2026-12-03T11:05:50.2318853Z       SKIPPED [1] tests/acceptance/test_f52_approve_allow_site.py:112: pending: F52 approve allows the site
+validate	factory/validate all	2026-12-03T11:05:50.2319860Z       = 1 failed, 1831 passed, 16 skipped, 12 deselected, 11 warnings in 366.24s (0:06:06) =
+validate	factory/validate all	2026-12-03T11:05:50.2320565Z RESULT: FAIL (2/3 passed)
+validate	factory/validate all	2026-12-03T11:05:50.2332498Z ##[error]Process completed with exit code 1.

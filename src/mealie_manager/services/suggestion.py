@@ -3,7 +3,8 @@
 The linked provider's finder returns URLs; each one goes through a fixed pipeline of drops and
 Mealie's ``test_scrape``. Survivors are stored as ``pending`` suggestions, each committed at once
 so no write transaction is open across a network call (ADR-015). Only allow-listed sites are
-imported into Mealie here, and nothing from the LLM reply is kept except URLs.
+imported into Mealie here, and nothing from the LLM reply is kept except URLs. Every import, on
+approval or not, then has its ingredients parsed by Mealie (ADR-021).
 """
 
 import logging
@@ -48,9 +49,11 @@ from mealie_manager.messages import (
     SUGGESTION_IMPORTED_REPEAT,
     SUGGESTION_IMPORTED_SLOT_CHANGED,
     SUGGESTION_IMPORTED_UNPLACED,
+    SUGGESTION_NOT_PARSED,
     SUGGESTION_READBACK_FAILED,
 )
 from mealie_manager.services.classification import ClassificationService
+from mealie_manager.services.ingredient_parsing import parse_imported
 from mealie_manager.services.library import LibraryService
 from mealie_manager.services.plan_editing import PlanEditService, SwapResult
 from mealie_manager.services.progress import NO_PROGRESS, ProgressReporter, RunStep
@@ -79,6 +82,7 @@ class ReviewResult:
     plan_id: int
     outcome: ReviewOutcome
     message: str
+    unparsed: bool = False  # imported, but its ingredients weren't parsed (F53)
 
     @property
     def status_text(self) -> str | None:
@@ -296,11 +300,13 @@ class SuggestionService:
         detail = self._read_back(row, slug)
         if isinstance(detail, ReviewResult):
             return detail, None
-        self._library.add(detail)
+        parsed = parse_imported(self._client, detail)  # before any database write (ADR-015)
+        self._library.add(parsed.detail)
         self._suggestions.finish_import(row.id, status, detail.id)
         self._session.commit()
         applied = self._apply(row, detail.id)
-        result = ReviewResult(row.plan_id, ReviewOutcome.IMPORTED, applied.message)
+        message = applied.message + (SUGGESTION_NOT_PARSED if parsed.failed else "")
+        result = ReviewResult(row.plan_id, ReviewOutcome.IMPORTED, message, parsed.failed)
         return result, detail.id if applied.placed else None
 
     def _ensure_imported(self, row: Suggestion) -> str | ReviewResult:
@@ -524,9 +530,9 @@ class SuggestionService:
             logger.warning("Auto-import kept for review %s: %s", url, result.message)
             run.extend(names, title, key)
             return
-        if recipe_id is None:
+        if recipe_id is None or result.unparsed:
             run.notes.append(result.message)
-        elif key is not None:
+        if recipe_id is not None and key is not None:
             run.reload(self._states(run.plan_id), key, recipe_id, names)
 
     def _fit(self, run: _Run, title: str, keys: frozenset[str]) -> SuggestionFit | None:

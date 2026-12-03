@@ -832,6 +832,19 @@
 - T054 (RUN-2026-12-03-T054-PLAN): The 3,000 cases run in one looping test in `tests/unit/test_planner_bound.py`, allowed to exceed the 50 ms unit guideline — the task asks for a unit test of that size, and 3,000 parametrised items would swamp the test report.
 - T054 (RUN-2026-12-03-T054-PLAN): The random cases also vary the no-repeat window, history and meal fit — these shape the search space that "complete" covers, including when slots are empty.
 - T054 (RUN-2026-12-03-T054-PLAN): The test fixes `monotonic` and keeps the default node budget, and requires every case to be complete — the result must not depend on machine speed, and no case may pass by being skipped.
+
+## T060 plan (RUN-2026-12-03-T060-PLAN)
+
+- T060 (RUN-2026-12-03-T060-PLAN): `save_parsed_ingredients` takes `IngredientUpdate(index, text, parsed)` rather than a full list — the client keeps the raw lines, and the service names only the lines it parsed.
+- T060 (RUN-2026-12-03-T060-PLAN): A line that changed or gained a food between the read and the save makes the save a parse failure — it avoids overwriting an edit made in Mealie meanwhile.
+- T060 (RUN-2026-12-03-T060-PLAN): The parser gets the line text `get_recipe` already maps (note, display, original text) — one rule for line text, and imports store it in the note.
+- T060 (RUN-2026-12-03-T060-PLAN): A line with no food creates no unit — it is saved with no unit, so one would be orphaned.
+- T060 (RUN-2026-12-03-T060-PLAN): The suffix flag is `ReviewResult.unparsed` — auto-import must add a note even when placed, without matching message text.
+- T060 (RUN-2026-12-03-T060-PLAN): Later suggestions in a run still score an auto-imported recipe by its preview names — the T056 decision stands; new food keys have no labels yet.
+- T060 (RUN-2026-12-03-T060-PLAN): Run notes are still dropped when a later outage or auth error stops the run — changing run status handling is out of scope.
+- T060 (RUN-2026-12-03-T060-PLAN): `FakeMealie` keeps today's detail shape for `add_recipe` recipes and uses the full line shape only for imported or patched ones — an existing unit test asserts the old dict exactly.
+- T060 (RUN-2026-12-03-T060-PLAN): Contract recipes are set up with the existing full-recipe `PUT`, not a notes-only `PATCH` — v2.8 is recorded as rejecting a partial PATCH, and setup is not under test.
+
 ## T062 plan (RUN-2026-12-03-T062-PLAN)
 
 - T062 (RUN-2026-12-03-T062-PLAN): A `block_site`/`allow_site` flag counts only when the field equals `on` — that is what the checkbox sends, and other values need no new validation error.

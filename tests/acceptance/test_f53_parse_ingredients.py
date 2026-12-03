@@ -13,8 +13,6 @@ Contract for the delivering task (ADR-021), on ``fake_mealie``:
 
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import (
     add_page,
     kind,
@@ -63,7 +61,6 @@ def _lowered(names: list[str]) -> list[str]:
     return [name.lower() for name in names]
 
 
-@pytest.mark.skip(reason="pending: F53 parsed ingredients")
 def test_f53_an_approved_recipe_is_parsed_and_missing_foods_are_created(
     logged_in_client, fake_mealie, fake_finder
 ):
@@ -91,7 +88,6 @@ def test_f53_an_approved_recipe_is_parsed_and_missing_foods_are_created(
     assert (seasoning.unit, seasoning.food, seasoning.note) == (None, None, SEASONING)
 
 
-@pytest.mark.skip(reason="pending: F53 parsed ingredients")
 def test_f53_an_existing_food_is_reused_whatever_its_case(
     logged_in_client, fake_mealie, fake_finder
 ):
@@ -111,7 +107,6 @@ def test_f53_an_existing_food_is_reused_whatever_its_case(
     assert (line.quantity, line.unit, line.food) == (500, "gram", "chuck beef")
 
 
-@pytest.mark.skip(reason="pending: F53 parsed ingredients")
 def test_f53_a_parser_error_keeps_the_recipe_and_says_so(
     logged_in_client, fake_mealie, fake_finder
 ):
@@ -133,7 +128,6 @@ def test_f53_a_parser_error_keeps_the_recipe_and_says_so(
     assert recipe_id(element) == imported.id
 
 
-@pytest.mark.skip(reason="pending: F53 parsed ingredients")
 def test_f53_an_auto_imported_recipe_is_parsed(logged_in_client, fake_mealie, fake_finder):
     """PRD C4: every import the app makes, including an auto-import from an allowed site, is
     parsed."""
@@ -153,7 +147,6 @@ def test_f53_an_auto_imported_recipe_is_parsed(logged_in_client, fake_mealie, fa
     assert "weren't parsed" not in doc.html
 
 
-@pytest.mark.skip(reason="pending: F53 parsed ingredients")
 def test_f53_a_failed_parse_of_an_auto_import_is_reported(
     logged_in_client, fake_mealie, fake_finder
 ):
