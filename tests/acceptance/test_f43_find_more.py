@@ -30,6 +30,7 @@ def test_f43_find_more_after_a_failed_search_finds_suggestions(
         count: int,
         exclude_domains: Sequence[str],
         exclude_urls: Sequence[str] = (),
+        dish_names: Sequence[str] = (),
     ) -> list[str]:
         raise LlmUnavailableError("Anthropic")
 
