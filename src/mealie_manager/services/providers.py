@@ -16,6 +16,7 @@ from mealie_manager.db.repositories import LlmProviderRepository
 from mealie_manager.domain.modelchoice import ModelChoices, choices
 from mealie_manager.messages import (
     ENTER_API_KEY,
+    KEY_BAD_CHARACTERS,
     NO_CHAT_MODELS,
     PROVIDER_ALREADY_LINKED,
     PROVIDER_SAVED,
@@ -46,6 +47,13 @@ class StoredKeyUnreadableError(LlmError):
 
     def __init__(self) -> None:
         super().__init__(STORED_KEY_UNREADABLE)
+
+
+class KeyCharactersError(LlmError):
+    """The key has a non-ASCII character, so no request can carry it (ADR-019)."""
+
+    def __init__(self) -> None:
+        super().__init__(KEY_BAD_CHARACTERS)
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,10 +159,14 @@ class ProviderService:
         )
 
     def _resolve_key(self, provider: str, api_key: str) -> str:
-        """The key to use (typed, else stored); raises ``LlmError`` when there is none."""
-        key = api_key.strip()
-        if key:
-            return key
+        """The key to use (typed, else stored); raises ``LlmError`` when there is none or it has
+        a non-ASCII character."""
+        key = api_key.strip() or self._stored_key(provider)
+        if not key.isascii():
+            raise KeyCharactersError
+        return key
+
+    def _stored_key(self, provider: str) -> str:
         row = self._providers.get(provider)
         if row is None:
             raise ApiKeyMissingError
@@ -239,13 +251,15 @@ class ProviderService:
 
     def _resolve(self) -> tuple[str, str, str] | None:
         """(provider, key, model) of the linked provider, or None when there is none to use:
-        no provider, an unreadable key, or no model chosen (AI off)."""
+        no provider, an unreadable or non-ASCII key, or no model chosen (AI off)."""
         row = self._linked_row()
         if row is None or not row.chosen_model:
             return None
         try:
             key = decrypt(self._secret_key, row.api_key_enc)
         except SecretUnreadableError:
+            return None
+        if not key.isascii():
             return None
         return row.provider, key, row.chosen_model
 

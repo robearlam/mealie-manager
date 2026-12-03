@@ -14,6 +14,7 @@ from mealie_manager.clients.mealie import (
 from mealie_manager.db.repositories import SettingsRepository
 from mealie_manager.messages import (
     ENTER_API_KEY,
+    KEY_BAD_CHARACTERS,
     MEALIE_CONNECTED,
     MEALIE_SAVED_SUFFIX,
     STORED_KEY_UNREADABLE,
@@ -111,13 +112,16 @@ class MealieSettingsService:
         return MealieSettingsView(row.mealie_base_url or "", masked, unreadable)
 
     def connection(self) -> MealieConnection | None:
-        """The saved connection, or None when nothing is saved or the key cannot be read."""
+        """The saved connection, or None when nothing is saved, the key cannot be read, or the
+        key has a non-ASCII character that no request could carry (ADR-019)."""
         row = self._settings.get()
         if not row.mealie_base_url or row.mealie_api_key_enc is None:
             return None
         try:
             key = decrypt(self._secret_key, row.mealie_api_key_enc)
         except SecretUnreadableError:
+            return None
+        if not key.isascii():
             return None
         return MealieConnection(row.mealie_base_url, key)
 
@@ -140,9 +144,14 @@ class MealieSettingsService:
         self._session.commit()
 
     def _resolve_key(self, api_key: str) -> str:
-        """Use the submitted key, or the stored one when the field was left blank."""
-        if api_key:
-            return api_key
+        """The submitted or stored key, refused when it has a non-ASCII character (ADR-019)."""
+        key = api_key or self._stored_key()
+        if not key.isascii():
+            raise _KeyProblemError(ConnectionResult(False, KEY_BAD_CHARACTERS))
+        return key
+
+    def _stored_key(self) -> str:
+        """The stored key, for a field that was left blank."""
         stored = self._settings.get().mealie_api_key_enc
         if stored is None:
             raise _KeyProblemError(ConnectionResult(False, ENTER_API_KEY, key_missing=True))

@@ -33,6 +33,16 @@ def test_dockerfile_has_a_healthcheck_on_healthz() -> None:
     assert "/healthz" in healthcheck.group(0)
 
 
+def test_image_has_zone_files_and_compose_passes_tz() -> None:
+    dockerfile = _read("Dockerfile")
+    compose = _read("docker-compose.yml")
+
+    install = re.search(r"^RUN .*apt-get install .*\btzdata\b.*$", dockerfile, re.MULTILINE)
+    assert install is not None
+    assert install.start() < dockerfile.index("\nUSER app")
+    assert re.search(r"^ +# .*\n +TZ: \$\{TZ:-UTC\}$", compose, re.MULTILINE)
+
+
 def test_compose_requires_the_secret_key_and_mounts_a_data_volume() -> None:
     compose = _read("docker-compose.yml")
 

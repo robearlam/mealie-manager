@@ -8,9 +8,11 @@ from sqlalchemy import text
 
 from mealie_manager.clock import FixedClock
 from mealie_manager.config import Settings
+from mealie_manager.db.repositories import SettingsRepository
 from mealie_manager.main import Overrides, create_app
-from mealie_manager.services.settings import PlanningSettingsService
-from tests.acceptance.helpers import page
+from mealie_manager.security import encrypt
+from mealie_manager.services.settings import MealieSettingsService, PlanningSettingsService
+from tests.acceptance.helpers import page, post_plan
 from tests.fakes.fake_mealie import FakeMealie
 
 KEY = "sk-secret-key-ABCD1234"
@@ -224,6 +226,91 @@ def test_changed_secret_key_shows_message_and_allows_re_entry(
     saved = second.post("/settings/mealie", data=_form(fake_mealie))
     assert page(saved).text("mealie-status").endswith("Saved.")
     assert page(second.get("/settings")).text("mealie-status") == "Connection saved"
+
+
+# -- keys with non-ASCII characters (ADR-019) ----------------------------------------------
+
+BAD_KEY = "sk-abc" + chr(0x201D) + "def"
+BAD_CHARACTERS = "The API key contains characters a key can't have. Paste the key again."
+
+
+def _store_bad_key(app: FastAPI, fake: FakeMealie, secret_key: str) -> None:
+    with app.state.session_factory() as session:
+        SettingsRepository(session).set_mealie_connection(
+            fake.base_url, encrypt(secret_key, BAD_KEY)
+        )
+        session.commit()
+
+
+@pytest.mark.parametrize(
+    ("path", "data", "headers"),
+    [
+        ("/settings/mealie", {"base_url": "https://mealie.example.com", "api_key": ""}, {}),
+        ("/settings/mealie/test", {"base_url": "https://mealie.example.com", "api_key": ""}, {}),
+        ("/settings/mealie/test", {}, {"HX-Request": "true"}),
+    ],
+)
+def test_stored_non_ascii_key_is_refused_without_a_request(
+    logged_in_client: TestClient,
+    app: FastAPI,
+    fake_mealie: FakeMealie,
+    secret_key: str,
+    path: str,
+    data: dict[str, str],
+    headers: dict[str, str],
+) -> None:
+    _store_bad_key(app, fake_mealie, secret_key)
+    before = _stored(app)
+    sent = len(fake_mealie.requests)
+
+    response = logged_in_client.post(path, data=data, headers=headers)
+
+    assert response.status_code == 200
+    assert page(response).text("mealie-status") == BAD_CHARACTERS
+    assert page(response).one("mealie-status").attrs["data-status"] == "error"
+    assert len(fake_mealie.requests) == sent
+    assert _stored(app) == before
+
+
+@pytest.mark.parametrize(
+    ("path", "headers"),
+    [("/settings/mealie", {}), ("/settings/mealie/test", {"HX-Request": "true"})],
+)
+def test_typed_non_ascii_key_keeps_the_saved_connection_and_is_not_echoed(
+    logged_in_client: TestClient,
+    app: FastAPI,
+    fake_mealie: FakeMealie,
+    path: str,
+    headers: dict[str, str],
+) -> None:
+    before = _stored(app)
+    sent = len(fake_mealie.requests)
+
+    response = logged_in_client.post(
+        path, data=_form(fake_mealie, api_key=BAD_KEY), headers=headers
+    )
+
+    assert response.status_code == 200
+    assert page(response).text("mealie-status") == BAD_CHARACTERS
+    assert BAD_KEY not in response.text
+    assert len(fake_mealie.requests) == sent
+    assert _stored(app) == before
+    if headers:
+        assert response.text.lstrip().startswith('<p id="mealie-test-result"')
+
+
+def test_stored_non_ascii_key_counts_as_not_connected(
+    logged_in_client: TestClient, app: FastAPI, fake_mealie: FakeMealie, secret_key: str
+) -> None:
+    _store_bad_key(app, fake_mealie, secret_key)
+    sent = len(fake_mealie.requests)
+
+    with app.state.session_factory() as session:
+        assert MealieSettingsService(session, secret_key).connection() is None
+    response = post_plan(logged_in_client)
+
+    assert response.status_code < 500
+    assert len(fake_mealie.requests) == sent
 
 
 # -- planning settings (F12) ---------------------------------------------------------------

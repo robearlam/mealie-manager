@@ -16,7 +16,6 @@ MASKED = chr(0x2022) * 4 + "abcd"
 SMART = "sk-abc" + chr(0x201D) + "def"
 
 
-@pytest.mark.skip(reason="pending: F46 non-ASCII keys")
 @pytest.mark.parametrize("route", ["/settings/mealie/test", "/settings/mealie"])
 def test_f46_mealie_key_is_refused_before_any_request(authed_client, fake_mealie, route):
     """PRD C7: Mealie key `••••abcd`, Test connection → the message, no 500, no request sent to
@@ -33,7 +32,6 @@ def test_f46_mealie_key_is_refused_before_any_request(authed_client, fake_mealie
     assert not page(authed_client.get("/settings")).has("mealie-card")
 
 
-@pytest.mark.skip(reason="pending: F46 non-ASCII keys")
 @pytest.mark.parametrize("provider", ["openai", "gemini", "anthropic"])
 def test_f46_provider_key_is_refused_before_any_request(logged_in_client, fake_finder, provider):
     """PRD C7: a key with a smart quote, Check key → the same message, no dropdown, Save
@@ -53,7 +51,6 @@ def test_f46_provider_key_is_refused_before_any_request(logged_in_client, fake_f
     assert fake_finder.key_checks == []
 
 
-@pytest.mark.skip(reason="pending: F46 non-ASCII keys")
 def test_f46_change_model_refuses_a_stored_non_ascii_key(
     app, logged_in_client, fake_finder, secret_key
 ):

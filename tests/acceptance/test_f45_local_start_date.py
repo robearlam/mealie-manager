@@ -33,7 +33,6 @@ def set_tz() -> Iterator[Callable[[str], None]]:
     time.tzset()
 
 
-@pytest.mark.skip(reason="pending: F45 local start date")
 @pytest.mark.parametrize(
     ("zone", "start"), [("Australia/Sydney", "2026-12-05"), ("UTC", "2026-12-04")]
 )

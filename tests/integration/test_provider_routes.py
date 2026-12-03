@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from mealie_manager.clients.llm.base import LlmUnavailableError
 from mealie_manager.clients.llm.registry import PROVIDERS, create_finder
@@ -13,6 +13,7 @@ from mealie_manager.db.models import LlmProvider
 from mealie_manager.main import Overrides, create_app
 from mealie_manager.messages import (
     ENTER_API_KEY,
+    KEY_BAD_CHARACTERS,
     MODEL_NOT_LISTED,
     PROVIDER_KEY_ACCEPTED,
     PROVIDER_REMOVED,
@@ -580,6 +581,27 @@ def test_save_model_with_a_rejected_key_shows_the_error(
     assert doc.text("provider-anthropic-status") == "Anthropic rejected the API key"
     assert doc.text("provider-model") == "Model: m-old"
     assert _rows(app) == {"anthropic": "m-old"}
+
+
+def test_save_model_with_a_stored_non_ascii_key_shows_the_message(
+    logged_in_client: TestClient, fake_finder: FakeUrlFinder, app: FastAPI
+) -> None:
+    _linked_for_model(logged_in_client, fake_finder)
+    bad_key = "sk-abc" + chr(0x201D) + "def"
+    with app.state.session_factory() as db:
+        db.execute(update(LlmProvider).values(api_key_enc=encrypt(TEST_SECRET_KEY, bad_key)))
+        db.commit()
+    checks = len(fake_finder.key_checks)
+
+    response = logged_in_client.post("/settings/providers/anthropic/model", data={"model": "m-new"})
+
+    assert response.status_code == 200
+    doc = page(response)
+    assert doc.text("provider-anthropic-status") == KEY_BAD_CHARACTERS
+    assert not doc.has("provider-model-select")
+    assert bad_key not in response.text
+    assert _rows(app) == {"anthropic": "m-old"}
+    assert len(fake_finder.key_checks) == checks
 
 
 def test_card_without_a_model_offers_choose_model(
