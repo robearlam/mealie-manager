@@ -71,6 +71,8 @@ Plan runs (increment 5, ADR-015): `run-overlay`, `run-step-<read|sort|build|sear
 `data-state="waiting|running|done|skipped|warning|failed"`), `run-step-message`, `run-found`
 ("<n> of <target> found"), `run-back`, `plans-link`, `plan-list`, `plan-list-item-<id>`.
 Review fixes (increment 6, ADR-018): `suggestion-readback` (inside a suggestion card).
+Web recipe feedback (increment 7, ADR-022): `block-site-<id>`, `allow-site-<id>` (the checkboxes in
+the Deny and Approve forms).
 
 - **Progress overlay (ADR-015):** a fixed full-page layer with `role="dialog"` and
   `aria-modal="true"`; no close control while running. Each step shows its state in text as well as
@@ -97,7 +99,7 @@ Validation failure → 422 re-render. Guarded by `require_login` unless marked p
 | `POST /plans/{plan_id}/slots/{slot_id}/swap` (`recipe_id`), `/clear` | edit |
 | `GET /plans/{plan_id}/slots/{slot_id}/options` | swap candidates allowed by variety |
 | `POST /plans/{plan_id}/suggestions/find` | run discovery again |
-| `POST /suggestions/{id}/approve`, `/deny` | review queue |
+| `POST /suggestions/{id}/approve` (optional `allow_site`), `/deny` (optional `block_site`) | review queue |
 | `POST /plans/{plan_id}/save` | write to Mealie, show per-slot results |
 | `GET /settings` | all settings sections |
 | `POST /settings/mealie`, `/settings/mealie/test` | test-and-save / test only (the test route with no body tests the saved connection; the HTMX response is the status wrapper only) |
@@ -131,15 +133,18 @@ only on success (feature 1).
   domain return type, a `FakeMealie` handler and a contract test. Use Mealie's camelCase only
   inside `clients/mealie.py`.
 - **Mealie writes** happen only in: save (`save_service`), approve / allow-list import
-  (`suggestion_service`). Anything else writing to Mealie is a design change needing an ADR.
+  (`suggestion_service`), including that import's ingredient parsing: new foods and units, and the
+  recipe's ingredients and settings (`ingredient_parsing`, ADR-021). Anything else writing to Mealie
+  is a design change needing an ADR.
 - **LLM:** only through `RecipeUrlFinder` (URLs) and `RecipeClassifier` (labels), ADR-007 and
-  ADR-011. Outputs are parsed strictly; only URLs, meal fits, canonical names, perishable flags and
-  the chosen model are ever stored. The model is chosen by the user from the key's own list; the
+  ADR-011. Outputs are parsed strictly; only URLs, meal fits, canonical names, perishable flags,
+  dish names and the chosen model are ever stored. The model is chosen by the user from the key's own list; the
   recommendation per family lives in `domain/modelchoice.py` (ADR-014). Adding a provider = adapter
   file (both ports and `list_models`) + registry entry + family rules in `modelchoice` + respx test
   + smoke test. Classification failure never blocks planning.
 - **Data additions** (ADR-011): `recipe_classifications`, `ingredient_classifications`,
   `recipe_cache.tags`, `plans.classification_failed`, `llm_providers.chosen_model`; ADR-014 adds
   `app_settings.tags_reread_done`; ADR-018 adds `suggestions.imported_slug`,
-  `suggestions.readback_error` and `plans.listed_recipe_ids`.
-- Timeouts: Mealie 10 s (scrape 30 s), LLM 60 s. One retry for idempotent Mealie GETs only.
+  `suggestions.readback_error` and `plans.listed_recipe_ids`; ADR-020 adds the `recipe_dish_names`
+  table.
+- Timeouts: Mealie 10 s (scrape, parser and ingredient writes 30 s), LLM 60 s. One retry for idempotent Mealie GETs only.

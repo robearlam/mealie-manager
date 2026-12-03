@@ -83,8 +83,16 @@ A change is tested when:
 - Time-zone tests (ADR-019): subclass `SystemClock` to fix `now()`, set `TZ` with `monkeypatch`,
   call `time.tzset()`, and restore both afterwards. Never assume local date equals the UTC date.
 
+## Fake defaults (ADR-020, ADR-021)
+
+- `FakeMealie`'s ingredient parser succeeds by default, so exact post-import messages are unchanged.
+  Parse results and failures are scripted per test.
+- `FakeClassifier`'s default dish name is the normalised title itself, so unrelated titles never
+  match. Dish-name requests are logged apart from the other requests and can fail on their own.
+
 ## Contract tests
 
+- Tests that create foods or units delete them afterwards, like recipes.
 - `tests/contract/conftest.py` skips the module when `MEALIE_TEST_URL` is unset; if
   `MEALIE_TEST_REQUIRED=1` it fails instead. It logs in as Mealie's default admin, creates an
   API token, and cleans up created recipes, mealplans and lists after each test.

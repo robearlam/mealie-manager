@@ -4,8 +4,8 @@ Self-hosted companion web app for a Mealie v2 instance. It builds meal plans fro
 library (meal fit, maximum ingredient reuse weighted to perishables, leftovers, hard no-repeat
 window), optionally finds real web recipes through an LLM's web-search tool (Mealie validates and
 imports them after user approval), and saves the plan and a shopping list back to Mealie. One
-optional AI provider also classifies recipes and ingredients (labels only). It never invents
-recipes.
+optional AI provider also classifies recipes, ingredients and dish names (labels only). It never
+invents recipes.
 Single admin password, no user accounts, one Docker container, one SQLite file.
 
 Spec: `factory/prd.md`, `factory/intake.md`. Decisions: `factory/adr/` (binding).
@@ -60,7 +60,8 @@ New migration: `uv run alembic revision --autogenerate -m "<what>"`.
 - User-facing messages use the PRD's exact wording; tests assert them.
 - Mealie is reached only via `clients/mealie.py`; LLMs only via `RecipeUrlFinder` and
   `RecipeClassifier`. The app never fetches web pages itself and never stores LLM text other than
-  URLs, classification labels (meal fit, canonical name, perishable) and the chosen model. The
+  URLs, classification labels (meal fit, canonical name, perishable, dish name) and the chosen
+  model. The
   model is chosen by the user from the key's own model list (ADR-014); the app only recommends
   one by family in `domain/modelchoice.py`, and there are no model names in code. A provider with
   no model chosen has AI features off. One AI provider
@@ -73,6 +74,10 @@ New migration: `uv run alembic revision --autogenerate -m "<what>"`.
   and no SQLite write transaction is held across a network call.
 - An import is done once Mealie returns the slug: store it, and never call `create_from_url` for
   that suggestion again. Each recipe added to a plan's shopping list is recorded (ADR-018).
+- After the read-back, the one import path has Mealie parse the ingredients
+  (`services/ingredient_parsing.py`). A parse failure never fails or repeats the import (ADR-021).
+- A web recipe with the same dish name as a library recipe is dropped; names are normalised in
+  `domain/dishes.py` (ADR-020).
 - "Today" is the local date (`TZ`); stored times are UTC (ADR-019).
 - Schema changes only through new Alembic revisions.
 - Tests read HTML via `data-testid` attributes listed in the design standard.
