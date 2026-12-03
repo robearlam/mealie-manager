@@ -132,6 +132,80 @@ def test_failed_import_shows_the_error_and_stays_pending(
     assert _statuses(app) == ["pending"]
 
 
+READBACK = (
+    "Imported Chicken rice bowl, but couldn't read it back from Mealie:"
+    " Mealie returned an error (500). Approve again to finish"
+)
+
+
+def _creates(fake_mealie: FakeMealie) -> int:
+    return sum(1 for r in fake_mealie.requests if r.url.path == "/api/recipes/create/url")
+
+
+def _read_back_failed(
+    client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+) -> tuple[int, int]:
+    """A suggestion Mealie imported but could not return; (plan id, suggestion id)."""
+    created, number = _propose(client, fake_mealie, fake_finder)
+    fake_mealie.fail_detail_on("chicken-rice-bowl")
+    client.post(f"/suggestions/{number}/approve")
+    return created, number
+
+
+@pytest.mark.parametrize("headers", [{}, HX])
+def test_read_back_failure_shows_on_the_card_only(
+    logged_in_client: TestClient,
+    fake_mealie: FakeMealie,
+    fake_finder: FakeUrlFinder,
+    headers: dict[str, str],
+) -> None:
+    _, number = _propose(logged_in_client, fake_mealie, fake_finder)
+    fake_mealie.fail_detail_on("chicken-rice-bowl")
+    response = logged_in_client.post(f"/suggestions/{number}/approve", headers=headers)
+    assert response.status_code == 200
+    doc = page(response)
+    (message,) = doc.all("suggestion-readback")
+    assert message.text == READBACK
+    assert message.get("role") == "status"
+    (card,) = suggestions(doc)
+    assert card.testid == f"suggestion-{number}"
+    assert card.get("data-status") == "pending"
+    assert READBACK in card.text
+    assert doc.elements.index(card) < doc.elements.index(message)
+    assert not doc.has("suggestion-status")
+    assert "Could not import" not in response.text
+    assert doc.has(f"approve-{number}")
+    assert doc.has(f"deny-{number}")
+
+
+def test_find_more_keeps_the_read_back_message(
+    logged_in_client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+) -> None:
+    created, _ = _read_back_failed(logged_in_client, fake_mealie, fake_finder)
+    add_page(fake_mealie, URL2, "Chicken peppers", ["chicken", "peppers"])
+    fake_finder.urls = [URL, URL2]
+    response = logged_in_client.post(f"/plans/{created}/suggestions/find", headers=HX)
+    doc = page(response)
+    assert len(suggestions(doc)) == 2
+    assert doc.text("suggestion-readback") == READBACK
+    assert _creates(fake_mealie) == 1
+
+
+def test_regenerate_drops_an_unread_import(
+    logged_in_client: TestClient, app: FastAPI, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+) -> None:
+    created, _ = _read_back_failed(logged_in_client, fake_mealie, fake_finder)
+    fake_finder.urls = []
+    response = logged_in_client.post(f"/plans/{created}/regenerate")
+    assert response.status_code == 200
+    assert not page(response).has("suggestion-readback")
+    with app.state.session_factory() as session:
+        rows = session.scalars(select(Suggestion).where(Suggestion.plan_id == created)).all()
+        assert list(rows) == []
+    assert _creates(fake_mealie) == 1
+    assert len([r for r in fake_mealie.recipes if r.org_url == URL]) == 1
+
+
 def test_approve_returns_the_partial_for_htmx(
     logged_in_client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
 ) -> None:

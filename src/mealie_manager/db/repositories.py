@@ -347,6 +347,26 @@ class SuggestionRepository:
             update(Suggestion).where(Suggestion.id == suggestion_id).values(**values)
         )
 
+    def record_import(self, suggestion_id: int, slug: str) -> None:
+        """Store the slug Mealie returned; the import is then done (ADR-018)."""
+        self._session.execute(
+            update(Suggestion).where(Suggestion.id == suggestion_id).values(imported_slug=slug)
+        )
+
+    def record_readback_error(self, suggestion_id: int, error: str) -> None:
+        """Store why reading the imported recipe back failed."""
+        self._session.execute(
+            update(Suggestion).where(Suggestion.id == suggestion_id).values(readback_error=error)
+        )
+
+    def finish_import(self, suggestion_id: int, status: str, mealie_recipe_id: str) -> None:
+        """Record a read-back recipe: status and recipe id set, any read-back error cleared."""
+        self._session.execute(
+            update(Suggestion)
+            .where(Suggestion.id == suggestion_id)
+            .values(status=status, mealie_recipe_id=mealie_recipe_id, readback_error=None)
+        )
+
     def delete(self, suggestion_id: int) -> None:
         """Remove one suggestion."""
         self._session.execute(delete(Suggestion).where(Suggestion.id == suggestion_id))

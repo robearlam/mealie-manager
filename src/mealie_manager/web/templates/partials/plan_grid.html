@@ -90,6 +90,7 @@
         {% if item.placement == "none" %}<small class="tag">extra option</small>{% endif %}
         <span class="ingredients" data-testid="suggestion-ingredients">{% for name in item.ingredients %}<span class="{{ 'chip' if name in item.shared_keys else 'pill-plain' }}"{% if name in item.shared_keys %} data-shared="true"{% endif %}>{{ name }}</span> {% endfor %}</span>
         <p class="data card-figures">{% if item.servings %}<span data-testid="suggestion-servings">Serves {{ item.servings }}</span>{% endif %}{% if item.status == "pending" %}{% if item.servings %} · {% endif %}<span data-testid="suggestion-saving">{{ item.saving_text }}</span>{% endif %}</p>
+        {% if item.readback_text %}<p class="card-readback" role="status" data-testid="suggestion-readback">{{ item.readback_text }}</p>{% endif %}
         <div class="card-actions">
         {% if item.status == "pending" %}
         <form method="post" action="/suggestions/{{ item.id }}/approve" hx-post="/suggestions/{{ item.id }}/approve" hx-target="#plan-grid" hx-swap="outerHTML" hx-disabled-elt="find button" data-testid="approve-{{ item.id }}">

@@ -94,6 +94,7 @@ class FakeMealie:
         self._failing_mealplans: set[tuple[dt.date, str]] = set()
         self._failing_deletes: set[str] = set()
         self._failing_details: dict[str, int] = {}
+        self._failing_imports: dict[str, int] = {}
         self._malformed_list_entries = 0
         self._counter = 0
         self._updates = 0
@@ -215,6 +216,10 @@ class FakeMealie:
 
     def allow_detail_on(self, slug: str) -> None:
         self._failing_details.pop(slug, None)
+
+    def fail_import_on(self, url: str, status: int = 500) -> None:
+        """Make ``POST /api/recipes/create/url`` for ``url`` answer ``status``; nothing is made."""
+        self._failing_imports[url] = status
 
     def should_fail_mealplan(self, day: dt.date, meal: str) -> bool:
         return (day, meal) in self._failing_mealplans
@@ -368,6 +373,8 @@ class FakeMealie:
 
     def _create_from_url(self, request: httpx.Request) -> httpx.Response:
         url = self._scrape_url(request)
+        if url in self._failing_imports:
+            return httpx.Response(self._failing_imports[url], json={"detail": "failed"})
         if self._is_local(url):
             return self._local_refused()
         page = self.pages.get(url)

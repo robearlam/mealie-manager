@@ -36,6 +36,7 @@ from mealie_manager.domain.planner import MAX_NODES, PlanOutcome, plan_meals, se
 from mealie_manager.domain.slots import Slot, build_slots
 from mealie_manager.domain.suggestions import shared_ingredients, union_keys
 from mealie_manager.domain.variety import history_window, last_cooks
+from mealie_manager.messages import SUGGESTION_READBACK_FAILED
 from mealie_manager.services.classification import (
     ClassificationResult,
     ClassificationService,
@@ -88,6 +89,7 @@ class SuggestionView:
     shared_keys: frozenset[str] = frozenset()
     placement_label: str = ""
     replaced_name: str = ""
+    readback_text: str = ""
 
     @property
     def target(self) -> str:
@@ -451,6 +453,14 @@ class PlanService:
                     shared_ingredients(row.ingredients, labels, ignore, plan_keys),
                     label,
                     replaced,
+                    _readback_text(row.status, row.title, row.readback_error),
                 )
             )
         return tuple(views)
+
+
+def _readback_text(status: str, title: str, error: str | None) -> str:
+    """The card message for an import Mealie made but could not return yet (F47)."""
+    if status != "pending" or error is None:
+        return ""
+    return SUGGESTION_READBACK_FAILED.format(title=title, error=error)
