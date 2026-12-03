@@ -86,6 +86,7 @@ SUGGESTION_READBACK_FAILED = (
 SUGGESTION_ALREADY_APPROVED = "Already imported"
 SUGGESTION_ALREADY_DENIED = "Already denied"
 SUGGESTION_DENIED = "Denied {title}. It will not be suggested again"
+SUGGESTION_DENIED_BLOCKED = "Denied {title} and blocked {site}"
 SUGGESTION_DENY_AFTER_IMPORT = "Already imported, so it can't be denied"
 DISCOVERY_NOTHING_NEW = "No new recipes found"
 DISCOVERY_SHORTFALL = "Found {found} of {target} web recipes"

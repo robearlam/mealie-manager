@@ -939,6 +939,127 @@ def test_deny_twice_is_harmless_and_approve_after_deny_imports_nothing(env: Env)
     assert _creates(env) == []
 
 
+SITE_A = "https://x.com/one"
+SITE_SUB = "https://m.x.com/two"
+SITE_OTHER = "https://notx.com/three"
+
+
+def _queue(env: Env, *urls: str, days: int = 3) -> tuple[int, dict[str, Suggestion]]:
+    """A plan with one pending suggestion per URL; the new rows by URL."""
+    titles = {url: f"Dish {number}" for number, url in enumerate(urls)}
+    for url, title in titles.items():
+        add_page(env.mealie, url, title, ["chicken", "rice"])
+    env.finder.urls = list(urls)
+    env.count(len(urls))
+    plan_id = env.plan(days)
+    env.service().discover(plan_id)
+    rows = {row.url: row for row in env.rows() if row.plan_id == plan_id}
+    assert set(rows) == set(urls)
+    return plan_id, rows
+
+
+def _statuses(env: Env) -> dict[str, str]:
+    return {row.url: row.status for row in env.rows()}
+
+
+def _rules(env: Env) -> dict[str, str]:
+    return {entry.domain: entry.rule.value for entry in env.sites.list()}
+
+
+def test_blocking_a_site_denies_its_subdomains_and_nothing_else(env: Env) -> None:
+    _chicken(env)
+    _, rows = _queue(env, SITE_A, SITE_SUB, SITE_OTHER)
+    result = env.service().deny(rows[SITE_A].id, block_site=True)
+    assert result is not None
+    assert (result.outcome.value, result.message) == ("denied", "Denied Dish 0 and blocked x.com")
+    assert _statuses(env) == {SITE_A: "denied", SITE_SUB: "denied", SITE_OTHER: "pending"}
+    denied = DeniedUrlRepository(env.session)
+    assert denied.is_denied(SITE_A)
+    assert denied.is_denied(SITE_SUB)
+    assert not denied.is_denied(SITE_OTHER)
+    assert _rules(env) == {"x.com": "deny"}
+    assert env.mealie.writes == []
+
+
+def test_blocking_leaves_unread_imports_and_other_plans_pending(env: Env) -> None:
+    _chicken(env)
+    other_plan_url = "https://x.com/other-plan"
+    _queue(env, other_plan_url)
+    unread = "https://x.com/unread"
+    _, rows = _queue(env, SITE_A, unread)
+    env.session.execute(
+        update(Suggestion).where(Suggestion.id == rows[unread].id).values(imported_slug="slug")
+    )
+    env.session.commit()
+    env.session.expire_all()
+    env.service().deny(rows[SITE_A].id, block_site=True)
+    assert _statuses(env) == {other_plan_url: "pending", unread: "pending", SITE_A: "denied"}
+    denied = DeniedUrlRepository(env.session)
+    assert not denied.is_denied(unread)
+    assert not denied.is_denied(other_plan_url)
+
+
+def test_blocking_keeps_a_narrower_entry(env: Env) -> None:
+    _chicken(env)
+    _, rows = _queue(env, SITE_A)
+    env.sites.add("m.x.com", "allow")
+    env.service().deny(rows[SITE_A].id, block_site=True)
+    assert _rules(env) == {"m.x.com": "allow", "x.com": "deny"}
+
+
+def test_ticked_approve_with_a_failed_read_back_still_allows_the_site(env: Env) -> None:
+    _, row = _proposed(env)
+    env.mealie.fail_detail_on("chicken-rice-bowl")
+    result = env.service().approve(row.id, allow_site=True)
+    assert result is not None
+    assert result.outcome.value == "readback_failed"
+    assert _rules(env) == {"bbcgoodfood.com": "allow"}
+
+
+@pytest.mark.parametrize(
+    ("first", "message"), [("approve", "Already imported"), ("deny", "Already denied")]
+)
+def test_ticked_approve_of_a_decided_suggestion_changes_no_list(
+    env: Env, first: str, message: str
+) -> None:
+    _, row = _proposed(env)
+    service = env.service()
+    getattr(service, first)(row.id)
+    result = service.approve(row.id, allow_site=True)
+    assert result is not None
+    assert (result.outcome.value, result.message) == ("unchanged", message)
+    assert _rules(env) == {}
+
+
+@pytest.mark.parametrize(
+    ("state", "message"),
+    [
+        ("approved", "Already imported, so it can't be denied"),
+        ("denied", "Already denied"),
+        ("unread", "Already imported, so it can't be denied"),
+    ],
+)
+def test_ticked_deny_that_is_refused_changes_nothing(env: Env, state: str, message: str) -> None:
+    _chicken(env)
+    _, rows = _queue(env, SITE_A, SITE_SUB)
+    first = rows[SITE_A]
+    service = env.service()
+    if state == "approved":
+        service.approve(first.id)
+    elif state == "denied":
+        service.deny(first.id)
+    else:
+        env.mealie.fail_detail_on("dish-0")
+        service.approve(first.id)
+    before = _statuses(env)
+    result = service.deny(first.id, block_site=True)
+    assert result is not None
+    assert (result.outcome.value, result.message) == ("unchanged", message)
+    assert _rules(env) == {}
+    assert _statuses(env) == before
+    assert before[SITE_SUB] == "pending"
+
+
 def test_denied_url_is_never_stored_again_until_cleared(env: Env) -> None:
     plan_id, row = _proposed(env)
     env.service().deny(row.id)

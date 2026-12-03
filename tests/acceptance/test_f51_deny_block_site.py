@@ -6,8 +6,6 @@ checkbox is ``block-site-<id>`` (field ``block_site``) on the card (ADR-022).
 
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import (
     add_page,
     link_provider,
@@ -47,7 +45,6 @@ def _deny(client: Any, card: Any, block: bool) -> Any:
     return page(client.post(f"/suggestions/{suggestion_id(card)}/deny", data=data))
 
 
-@pytest.mark.skip(reason="pending: F51 deny blocks the site")
 def test_f51_ticked_deny_blocks_the_site(logged_in_client, fake_mealie, fake_finder):
     """PRD C2: tick "Block allrecipes.com" and press Deny → "Denied <title> and blocked
     allrecipes.com", the site is on Always deny, and a later plan never fetches or shows a page
@@ -75,7 +72,6 @@ def test_f51_ticked_deny_blocks_the_site(logged_in_client, fake_mealie, fake_fin
     assert requests_mentioning(fake_mealie, "allrecipes.com/recipe/99") == []
 
 
-@pytest.mark.skip(reason="pending: F51 deny blocks the site")
 def test_f51_other_pending_suggestions_from_the_site_are_denied_too(
     logged_in_client, fake_mealie, fake_finder
 ):
@@ -99,7 +95,6 @@ def test_f51_other_pending_suggestions_from_the_site_are_denied_too(
     assert suggestions(again) == []
 
 
-@pytest.mark.skip(reason="pending: F51 deny blocks the site")
 def test_f51_unticked_deny_leaves_the_site_lists_alone(logged_in_client, fake_mealie, fake_finder):
     """PRD C2: Deny with the box unticked → "Denied <title>. It will not be suggested again", and
     the site lists are unchanged."""
@@ -115,7 +110,6 @@ def test_f51_unticked_deny_leaves_the_site_lists_alone(logged_in_client, fake_me
     assert not page(logged_in_client.get("/settings")).has("site-rule-allrecipes.com")
 
 
-@pytest.mark.skip(reason="pending: F51 deny blocks the site")
 def test_f51_ticked_deny_moves_the_site_off_always_allow(
     logged_in_client, fake_mealie, fake_finder
 ):

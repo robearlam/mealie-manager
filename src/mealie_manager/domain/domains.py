@@ -72,6 +72,11 @@ def normalise_domain(value: str) -> str | None:
     return text
 
 
+def list_site(url: str) -> str | None:
+    """The site-list entry for a URL's host, or None when the host cannot be listed (ADR-022)."""
+    return normalise_domain(url_host(url) or "")
+
+
 def domain_matches(entry: str, host: str) -> bool:
     """True when ``host`` is ``entry`` or a subdomain of it (ADR-007)."""
     if not entry:

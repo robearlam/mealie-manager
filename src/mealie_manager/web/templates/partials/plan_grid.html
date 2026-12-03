@@ -95,9 +95,11 @@
         {% if item.status == "pending" %}
         <form method="post" action="/suggestions/{{ item.id }}/approve" hx-post="/suggestions/{{ item.id }}/approve" hx-target="#plan-grid" hx-swap="outerHTML" hx-disabled-elt="find button" data-testid="approve-{{ item.id }}">
           <button type="submit" class="btn">Approve and import</button>
+          {% if item.list_site %}<label class="card-check"><input type="checkbox" name="allow_site" data-testid="allow-site-{{ item.id }}"> Always allow {{ item.list_site }}</label>{% endif %}
         </form>
         <form method="post" action="/suggestions/{{ item.id }}/deny" hx-post="/suggestions/{{ item.id }}/deny" hx-target="#plan-grid" hx-swap="outerHTML" hx-disabled-elt="find button" data-testid="deny-{{ item.id }}">
           <button type="submit" class="btn btn-secondary">Deny</button>
+          {% if item.list_site %}<label class="card-check"><input type="checkbox" name="block_site" data-testid="block-site-{{ item.id }}"> Block {{ item.list_site }}</label>{% endif %}
         </form>
         {% else %}
         <small data-testid="suggestion-state">{% if item.status == "approved" %}Approved{% elif item.status == "auto_imported" %}Auto-imported (site is on your allow list){% else %}Denied{% endif %}</small>
