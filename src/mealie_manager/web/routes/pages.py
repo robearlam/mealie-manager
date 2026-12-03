@@ -314,7 +314,7 @@ def approve_suggestion(
     result = reviewer.approve(suggestion_id)
     if result is None:
         raise HTTPException(status_code=404, detail="Suggestion not found")
-    return _edited(request, plans, result.plan_id, suggestion_status=result.message)
+    return _edited(request, plans, result.plan_id, suggestion_status=result.status_text)
 
 
 @router.post("/suggestions/{suggestion_id}/deny")
@@ -327,7 +327,7 @@ def deny_suggestion(
     result = reviewer.deny(suggestion_id)
     if result is None:
         raise HTTPException(status_code=404, detail="Suggestion not found")
-    return _edited(request, plans, result.plan_id, suggestion_status=result.message)
+    return _edited(request, plans, result.plan_id, suggestion_status=result.status_text)
 
 
 @router.post("/plans/{plan_id}/suggestions/find")

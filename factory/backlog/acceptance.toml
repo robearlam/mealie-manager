@@ -433,7 +433,7 @@ task = "T057"
 path = "tests/acceptance/test_f47_import_readback.py"
 milestone = "M7"
 increment = 6
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-049"

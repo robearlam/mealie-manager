@@ -26,7 +26,14 @@ from mealie_manager.db.repositories import (
 from mealie_manager.domain.domains import normalise_url, url_host
 from mealie_manager.domain.edits import SlotKey, SlotState
 from mealie_manager.domain.ingredients import IngredientLabel, ingredient_keys, resolve, staple_set
-from mealie_manager.domain.models import Meal, Placement, ScrapePreview, SiteRuleKind, SlotKind
+from mealie_manager.domain.models import (
+    Meal,
+    Placement,
+    RecipeDetail,
+    ScrapePreview,
+    SiteRuleKind,
+    SlotKind,
+)
 from mealie_manager.domain.suggestions import SuggestionFit, place, placement_fits
 from mealie_manager.messages import (
     DISCOVERY_SHORTFALL,
@@ -40,6 +47,7 @@ from mealie_manager.messages import (
     SUGGESTION_IMPORTED_REPEAT,
     SUGGESTION_IMPORTED_SLOT_CHANGED,
     SUGGESTION_IMPORTED_UNPLACED,
+    SUGGESTION_READBACK_FAILED,
 )
 from mealie_manager.services.classification import ClassificationService
 from mealie_manager.services.library import LibraryService
@@ -60,6 +68,7 @@ class ReviewOutcome(StrEnum):
     DENIED = "denied"
     FAILED = "failed"
     UNCHANGED = "unchanged"
+    READBACK_FAILED = "readback_failed"  # imported, but not read back yet (ADR-018)
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +78,11 @@ class ReviewResult:
     plan_id: int
     outcome: ReviewOutcome
     message: str
+
+    @property
+    def status_text(self) -> str | None:
+        """The page-level status; a read-back failure shows on its card instead (F47)."""
+        return None if self.outcome is ReviewOutcome.READBACK_FAILED else self.message
 
 
 @dataclass(frozen=True, slots=True)
@@ -265,22 +279,48 @@ class SuggestionService:
         return self._import_and_apply(row, "approved")[0]
 
     def _import_and_apply(self, row: Suggestion, status: str) -> tuple[ReviewResult, str | None]:
-        """Import the row's URL, record ``status`` and place it; the recipe id if placed (F07, F08).
+        """Import the row's URL, record ``status`` and place it; the recipe id if placed (F07,
+        F08, F47).
 
-        The one path shared by approval and allow-listed auto-import. A Mealie failure writes
-        nothing to the row.
+        The one path shared by approval and allow-listed auto-import. A row with a stored slug is
+        only read back. A failed import writes nothing; a failed read-back keeps the slug.
         """
-        try:
-            detail = self._client.get_recipe(self._client.create_from_url(row.url))
-        except MealieError as exc:
-            text = SUGGESTION_IMPORT_FAILED.format(title=row.title, error=exc.user_message)
-            return ReviewResult(row.plan_id, ReviewOutcome.FAILED, text), None
+        slug = self._ensure_imported(row)
+        if isinstance(slug, ReviewResult):
+            return slug, None
+        detail = self._read_back(row, slug)
+        if isinstance(detail, ReviewResult):
+            return detail, None
         self._library.add(detail)
-        self._suggestions.set_status(row.id, status, mealie_recipe_id=detail.id)
+        self._suggestions.finish_import(row.id, status, detail.id)
         self._session.commit()
         applied = self._apply(row, detail.id)
         result = ReviewResult(row.plan_id, ReviewOutcome.IMPORTED, applied.message)
         return result, detail.id if applied.placed else None
+
+    def _ensure_imported(self, row: Suggestion) -> str | ReviewResult:
+        """The stored slug, or import the URL and store its slug at once (ADR-018)."""
+        if row.imported_slug is not None:
+            return row.imported_slug
+        title, plan_id = row.title, row.plan_id
+        try:
+            slug = self._client.create_from_url(row.url)
+        except MealieError as exc:
+            text = SUGGESTION_IMPORT_FAILED.format(title=title, error=exc.user_message)
+            return ReviewResult(plan_id, ReviewOutcome.FAILED, text)
+        self._suggestions.record_import(row.id, slug)
+        self._session.commit()  # before any further call to Mealie (ADR-015, ADR-018)
+        return slug
+
+    def _read_back(self, row: Suggestion, slug: str) -> RecipeDetail | ReviewResult:
+        """The imported recipe, or a result after storing why it could not be read (F47)."""
+        try:
+            return self._client.get_recipe(slug)
+        except MealieError as exc:
+            self._suggestions.record_readback_error(row.id, exc.user_message)
+            self._session.commit()
+            text = SUGGESTION_READBACK_FAILED.format(title=row.title, error=exc.user_message)
+            return ReviewResult(row.plan_id, ReviewOutcome.READBACK_FAILED, text)
 
     def _apply(self, row: Suggestion, recipe_id: str) -> _Applied:
         """Put the imported recipe in its target slot when still valid; the message to show."""
@@ -316,6 +356,8 @@ class SuggestionService:
             return ReviewResult(row.plan_id, ReviewOutcome.UNCHANGED, SUGGESTION_DENY_AFTER_IMPORT)
         if row.status == "denied":
             return ReviewResult(row.plan_id, ReviewOutcome.UNCHANGED, SUGGESTION_ALREADY_DENIED)
+        if row.imported_slug is not None:  # in Mealie already, only not read back (F47)
+            return ReviewResult(row.plan_id, ReviewOutcome.UNCHANGED, SUGGESTION_DENY_AFTER_IMPORT)
         self._denied.add(normalise_url(row.url) or row.url, self._clock.now())
         self._suggestions.set_status(row.id, "denied")
         self._session.commit()
@@ -430,11 +472,14 @@ class SuggestionService:
     def _auto_import(
         self, run: _Run, suggestion_id: int, names: Mapping[str, int], key: SlotKey | None
     ) -> None:
-        """Import an allow-listed suggestion at once; a placed one reloads the slots (F08)."""
+        """Import an allow-listed suggestion at once; a placed one reloads the slots (F08).
+
+        One whose read-back fails stays pending, claiming its slot like a suggestion (F47).
+        """
         row = self._suggestions.get(suggestion_id)
         if row is None:
             return
-        url = row.url
+        url, title = row.url, row.title
         result, recipe_id = self._import_and_apply(row, "auto_imported")
         if result.outcome is ReviewOutcome.FAILED:
             self._suggestions.delete(suggestion_id)
@@ -442,6 +487,10 @@ class SuggestionService:
             logger.warning("Auto-import dropped %s: %s", url, result.message)
             return
         run.stored += 1
+        if result.outcome is ReviewOutcome.READBACK_FAILED:
+            logger.warning("Auto-import kept for review %s: %s", url, result.message)
+            run.extend(names, title, key)
+            return
         if recipe_id is None:
             run.notes.append(result.message)
         elif key is not None:

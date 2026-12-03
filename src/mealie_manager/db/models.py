@@ -104,6 +104,9 @@ class Suggestion(Base):
     )
     placement: Mapped[str] = mapped_column(String, nullable=False, server_default="none")
     mealie_recipe_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    # set once Mealie returns the slug; the import is then done (ADR-018)
+    imported_slug: Mapped[str | None] = mapped_column(String, nullable=True)
+    readback_error: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 class DeniedUrl(Base):

@@ -399,6 +399,12 @@ ol {
   margin-top: auto;
 }
 
+/* An import Mealie made but could not return yet (F47): neutral status, long errors wrap. */
+.card-readback {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 /* Tables: the plan grid is a table on desktop, stacked cards on phones. */
 table {
   width: 100%;

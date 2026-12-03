@@ -1,13 +1,101 @@
+from fastapi import FastAPI
 from playwright.sync_api import Page, expect
+from sqlalchemy import update
 
+from mealie_manager.db.models import Suggestion
 from tests.acceptance.helpers import add_page
-from tests.browser.conftest import setup_and_login, tid
+from tests.browser.conftest import assert_no_overflow, setup_and_login, tid
 from tests.conftest import LiveServer
 from tests.fakes.fake_llm import FakeUrlFinder
 from tests.fakes.fake_mealie import FakeMealie
 
 URL_A = "https://cooking.example.com/chicken-rice-bowl"
 URL_B = "https://kitchen.example.org/chicken-fried-rice"
+LONG_ERROR = (
+    "Could not reach Mealie at https://mealie.a-rather-long-household-hostname.example.internal"
+    ":9925/with/a/long/path/that/never/breaks/on/its/own"
+)
+
+
+def _connect(page: Page, live_server: LiveServer, fake_mealie: FakeMealie) -> None:
+    """Setup, login, a Mealie connection and a linked provider, all through the UI."""
+    setup_and_login(page, live_server)
+    page.goto(live_server.url + "/settings")
+    page.fill("#mealie-base-url", fake_mealie.base_url)
+    page.fill("#mealie-api-key", fake_mealie.api_key)
+    page.locator(tid("mealie-form")).get_by_role("button", name="Save", exact=True).click()
+    expect(page.locator(tid("mealie-status"))).to_contain_text("Connected")
+    page.fill("#provider-anthropic-api-key", "sk-test-1234")
+    page.locator(tid("provider-check")).click()
+    expect(page.locator(tid("provider-model-select"))).to_have_value("m1")
+    page.locator(tid("provider-save")).click()
+    expect(page.locator(tid("provider-key-mask"))).to_be_visible()
+
+
+def test_read_back_card_fits_and_finishes(
+    page: Page,
+    live_server: LiveServer,
+    app: FastAPI,
+    fake_mealie: FakeMealie,
+    fake_finder: FakeUrlFinder,
+) -> None:
+    fake_mealie.add_recipe("Chicken stir-fry", ["chicken", "rice", "peppers"], servings=4)
+    add_page(fake_mealie, URL_A, "Chicken rice bowl", ["chicken", "rice"], servings=4)
+    fried_rice = ["chicken", "rice", "egg", "lime"]
+    add_page(fake_mealie, URL_B, "Chicken fried rice", fried_rice, servings=4)
+    fake_finder.urls = [URL_A, URL_B]
+    _connect(page, live_server, fake_mealie)
+    page.goto(live_server.url + "/")
+    page.get_by_role("button", name="Make plan").click()
+    expect(page.locator(tid("plan-grid"))).to_be_visible()
+
+    items = page.locator('[data-testid^="suggestion-"][data-status]')
+    expect(items).to_have_count(2)
+    first_id = (items.nth(0).get_attribute("data-testid") or "").removeprefix("suggestion-")
+    card = page.locator(tid(f"suggestion-{first_id}"))
+    slug = "chicken-rice-bowl"
+    if card.locator(tid("suggestion-url")).inner_text() != URL_A:
+        slug = "chicken-fried-rice"
+    fake_mealie.fail_detail_on(slug)
+    page.locator(tid(f"approve-{first_id}")).get_by_role("button", name="Approve").click()
+    message = card.locator(tid("suggestion-readback"))
+    expect(message).to_contain_text("Approve again to finish")
+    expect(card).to_have_attribute("data-status", "pending")
+
+    # The longest error Mealie gives is an unreachable URL; it must wrap inside the card.
+    with app.state.session_factory() as session:
+        session.execute(
+            update(Suggestion)
+            .where(Suggestion.id == int(first_id))
+            .values(readback_error=LONG_ERROR)
+        )
+        session.commit()
+    page.reload()
+    expect(message).to_contain_text(LONG_ERROR)
+    for width in (1280, 390):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.screenshot(path=f"test-results/suggestion-readback-{width}.png", full_page=True)
+        assert_no_overflow(page)
+        card_box = card.bounding_box()
+        message_box = message.bounding_box()
+        assert card_box is not None
+        assert message_box is not None
+        assert message_box["x"] + message_box["width"] <= card_box["x"] + card_box["width"] + 1
+        for name in ("Approve", "Deny"):
+            button = card.get_by_role("button", name=name)
+            box = button.bounding_box()
+            assert box is not None
+            if width == 390:
+                assert box["height"] >= 44
+            assert box["y"] >= message_box["y"] + message_box["height"]
+    page.set_viewport_size({"width": 1280, "height": 720})
+
+    fake_mealie.allow_detail_on(slug)
+    page.locator(tid(f"approve-{first_id}")).get_by_role("button", name="Approve").click()
+    expect(card).to_have_attribute("data-status", "approved")
+    expect(page.locator(tid("suggestion-readback"))).to_have_count(0)
+    creates = [r for r in fake_mealie.requests if r.url.path == "/api/recipes/create/url"]
+    assert len(creates) == 1
 
 
 def test_approve_one_suggestion_and_deny_another(

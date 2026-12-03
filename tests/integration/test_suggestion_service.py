@@ -498,7 +498,7 @@ def test_allow_listed_import_failure_drops_the_url_and_continues(
     add_page(env.mealie, URL, "One", ["chicken", "rice"])
     add_page(env.mealie, URL2, "Two", ["chicken", "peppers"])
     env.sites.add("bbcgoodfood.com", "allow")
-    env.mealie.fail_detail_on("one")
+    env.mealie.fail_import_on(URL)
     env.finder.urls = [URL, URL2]
     with caplog.at_level("WARNING"):
         result = env.service().discover(env.plan(3))
@@ -506,6 +506,49 @@ def test_allow_listed_import_failure_drops_the_url_and_continues(
     assert [row.url for row in env.rows()] == [URL2]
     assert URL in caplog.text
     assert "sk-test" not in caplog.text
+
+
+def test_allow_listed_read_back_failure_is_kept_pending_and_claims_its_slot(
+    env: Env, caplog: pytest.LogCaptureFixture
+) -> None:
+    add_page(env.mealie, URL, "One", ["chicken", "rice"])
+    add_page(env.mealie, URL2, "Two", ["chicken", "peppers"])
+    env.sites.add("bbcgoodfood.com", "allow")
+    env.mealie.fail_detail_on("one")
+    env.finder.urls = [URL, URL2]
+    with caplog.at_level("WARNING"):
+        result = env.service().discover(env.plan(2))
+    first, second = env.rows()
+    assert (first.url, first.status, first.imported_slug) == (URL, "pending", "one")
+    assert first.readback_error == "Mealie returned an error (500)"
+    assert first.mealie_recipe_id is None
+    assert first.target_slot_id is not None
+    assert (result.stored, result.status) == (2, None)
+    assert second.url == URL2
+    assert second.target_slot_id != first.target_slot_id
+    assert _slot(env, first.target_slot_id).kind == "empty"
+    assert len(_creates(env)) == 1
+    assert URL in caplog.text
+    assert "sk-test" not in caplog.text
+
+
+def test_find_more_keeps_an_unread_import_claimed(env: Env) -> None:
+    add_page(env.mealie, URL, "One", ["chicken", "rice"])
+    add_page(env.mealie, URL2, "Two", ["chicken", "peppers"])
+    env.sites.add("bbcgoodfood.com", "allow")
+    env.mealie.fail_detail_on("one")
+    env.finder.urls = [URL]
+    plan_id = env.plan(2)
+    env.service().discover(plan_id)
+    (before,) = env.rows()
+    kept = (before.status, before.imported_slug, before.readback_error, before.target_slot_id)
+    env.finder.urls = [URL, URL2]
+    env.service().discover(plan_id)
+    first, second = env.rows()
+    assert (first.status, first.imported_slug, first.readback_error, first.target_slot_id) == kept
+    assert second.url == URL2
+    assert second.target_slot_id != first.target_slot_id
+    assert len(_creates(env)) == 1
 
 
 def test_denied_domain_is_never_imported_even_if_a_parent_is_allowed(env: Env) -> None:
@@ -720,6 +763,7 @@ def test_unknown_id_gives_none(env: Env) -> None:
 def _assert_still_pending(env: Env, target: int | None) -> None:
     (stored,) = env.rows()
     assert (stored.status, stored.mealie_recipe_id) == ("pending", None)
+    assert (stored.imported_slug, stored.readback_error) == (None, None)
     assert _slot(env, target).kind == "empty"
     assert _cached_names(env) == ["Chicken stir-fry"]
 
@@ -755,14 +799,89 @@ def test_import_with_a_rejected_key_leaves_the_suggestion_pending(env: Env) -> N
     _assert_still_pending(env, target)
 
 
-def test_failed_detail_read_after_import_leaves_the_suggestion_pending(env: Env) -> None:
+READBACK = (
+    "Imported Chicken rice bowl, but couldn't read it back from Mealie: {error}."
+    " Approve again to finish"
+)
+
+
+def _read_back_failed(env: Env, row: Suggestion, status: int = 500) -> None:
+    env.mealie.fail_detail_on("chicken-rice-bowl", status=status)
+    result = env.service().approve(row.id)
+    assert result is not None
+    assert result.outcome.value == "readback_failed"
+
+
+def test_failed_read_back_stores_the_slug_and_keeps_the_suggestion_pending(env: Env) -> None:
     _, row = _proposed(env)
     target = row.target_slot_id
     env.mealie.fail_detail_on("chicken-rice-bowl")
     result = env.service().approve(row.id)
     assert result is not None
-    assert result.outcome.value == "failed"
-    _assert_still_pending(env, target)
+    assert result.outcome.value == "readback_failed"
+    assert result.status_text is None
+    assert result.message == READBACK.format(error="Mealie returned an error (500)")
+    (stored,) = env.rows()
+    assert (stored.status, stored.imported_slug) == ("pending", "chicken-rice-bowl")
+    assert stored.readback_error == "Mealie returned an error (500)"
+    assert stored.mealie_recipe_id is None
+    assert _slot(env, target).kind == "empty"
+    assert len(_creates(env)) == 1
+
+
+def test_repeated_failed_read_back_never_imports_again(env: Env) -> None:
+    _, row = _proposed(env)
+    target = row.target_slot_id
+    _read_back_failed(env, row)
+    _read_back_failed(env, row, status=401)
+    assert len(_creates(env)) == 1
+    assert env.rows()[0].readback_error == "Mealie rejected the API key (401)"
+    env.mealie.allow_detail_on("chicken-rice-bowl")
+    result = env.service().approve(row.id)
+    assert result is not None
+    assert result.outcome.value == "imported"
+    assert result.status_text == result.message
+    (stored,) = env.rows()
+    assert (stored.status, stored.mealie_recipe_id) == ("approved", _imported(env).id)
+    assert stored.readback_error is None
+    assert _slot(env, target).mealie_recipe_id == _imported(env).id
+    assert len(_creates(env)) == 1
+
+
+def test_second_approve_after_a_changed_slot_reports_it(env: Env) -> None:
+    _, row = _proposed(env)
+    target = row.target_slot_id
+    _read_back_failed(env, row)
+    env.session.execute(
+        update(PlanSlot)
+        .where(PlanSlot.id == target)
+        .values(kind="recipe", mealie_recipe_id="other", recipe_name="Other")
+    )
+    env.session.commit()
+    env.mealie.allow_detail_on("chicken-rice-bowl")
+    result = env.service().approve(row.id)
+    assert result is not None
+    assert "has changed" in result.message
+    assert env.rows()[0].status == "approved"
+    assert _slot(env, target).mealie_recipe_id == "other"
+    assert len(_creates(env)) == 1
+
+
+def test_deny_after_a_failed_read_back_is_refused(env: Env) -> None:
+    _, row = _proposed(env)
+    _read_back_failed(env, row)
+    before = len(env.mealie.requests)
+    result = env.service().deny(row.id)
+    assert result is not None
+    assert (result.outcome.value, result.message) == (
+        "unchanged",
+        "Already imported, so it can't be denied",
+    )
+    (stored,) = env.rows()
+    assert stored.status == "pending"
+    assert stored.readback_error == "Mealie returned an error (500)"
+    assert not DeniedUrlRepository(env.session).is_denied(URL)
+    assert len(env.mealie.requests) == before
 
 
 def test_failed_history_read_still_counts_as_imported(env: Env) -> None:
@@ -895,7 +1014,7 @@ def test_later_searches_exclude_every_url_seen_and_never_scrape_one_twice(env: E
     _pages(env)
     env.sites.add("seriouseats.com", "deny")
     env.sites.add("bbcgoodfood.com", "allow")
-    env.mealie.fail_detail_on("one")
+    env.mealie.fail_import_on(URL)
     env.finder.replies = [[URL3, URL2, ABOUT, URL], [URL3 + "/", ABOUT, URL]]
     result = env.service().discover(env.plan(), max_requests=3)
     assert env.finder.calls[0].excluded_urls == ()
@@ -1089,7 +1208,7 @@ def test_no_write_transaction_is_open_during_network_calls(cenv: ClassifiedEnv) 
     cenv.finder = Finder(replies=[[URL, URL2, URL3]])
     cenv.sites.add("bbcgoodfood.com", "allow")
     cenv.sites.add("seriouseats.com", "allow")
-    cenv.mealie.fail_detail_on("two")
+    cenv.mealie.fail_import_on(URL2)
     client = Client(cenv.mealie.base_url, cenv.mealie.api_key, cenv.mealie.transport)
     result = cenv.service(client).discover(cenv.plan(), max_requests=3)
     assert result.stored == 2

@@ -7,7 +7,6 @@ transport times out reading ``/api/recipes/beef-stew`` while ``timing_out`` is s
 from typing import Any
 
 import httpx
-import pytest
 
 from tests.acceptance.helpers import (
     add_page,
@@ -72,7 +71,6 @@ def _assert_finished(client: Any, fake_mealie: Any, created: int, key: int) -> N
     assert not doc.has("suggestion-readback")
 
 
-@pytest.mark.skip(reason="pending: F47 import read-back")
 def test_f47_failed_read_back_keeps_the_suggestion_and_approve_finishes_it(
     app, logged_in_client, fake_mealie, fake_finder
 ):
@@ -94,7 +92,6 @@ def test_f47_failed_read_back_keeps_the_suggestion_and_approve_finishes_it(
     _assert_finished(logged_in_client, fake_mealie, plan_id(created), key)
 
 
-@pytest.mark.skip(reason="pending: F47 import read-back")
 def test_f47_an_imported_suggestion_cannot_be_denied(
     app, logged_in_client, fake_mealie, fake_finder
 ):
@@ -112,7 +109,6 @@ def test_f47_an_imported_suggestion_cannot_be_denied(
     _assert_waiting(doc)
 
 
-@pytest.mark.skip(reason="pending: F47 import read-back")
 def test_f47_allow_listed_import_is_kept_for_review(
     app, logged_in_client, fake_mealie, fake_finder
 ):
