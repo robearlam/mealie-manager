@@ -189,6 +189,25 @@ def test_save_sends_no_patch_when_the_recipe_no_longer_matches(
     assert [request.method for request in seen] == ["GET"]
 
 
+@pytest.mark.parametrize(
+    ("sent", "read"),
+    [
+        ("2026-12-03T11:02:54.002966Z", "2026-12-03T11:02:54.002966+00:00"),
+        ("2026-12-03T11:02:54.002966+00:00", "2026-12-03T11:02:54.002966+00:00"),
+        ("2026-12-03T11:02:54", "2026-12-03T11:02:54"),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_detail_and_list_read_date_updated_in_one_spelling(
+    sent: str | None, read: str | None
+) -> None:
+    recipe = {"id": "1", "slug": "soup", "name": "Soup", "dateUpdated": sent}
+    detail = _recording(recipe, []).get_recipe("soup")
+    page = _recording({"items": [recipe], "total_pages": 1}, []).list_recipes(1)
+    assert (detail.date_updated, page.items[0].date_updated) == (read, read)
+
+
 def test_the_fake_parser_is_not_a_write_and_a_patch_bumps_date_updated() -> None:
     fake = FakeMealie()
     recipe = fake.add_recipe("Soup", ["salt"])

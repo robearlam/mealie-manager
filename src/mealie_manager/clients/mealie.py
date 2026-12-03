@@ -127,6 +127,17 @@ def _optional_str(value: object) -> str | None:
     return value if isinstance(value, str) and value else None
 
 
+def _date_updated(value: object) -> str | None:
+    """``dateUpdated`` in one spelling, because the cache compares it as text (ADR-004).
+
+    Real Mealie (v2.8) ends it with ``Z`` in a recipe's detail and ``+00:00`` in the list.
+    """
+    text = _optional_str(value)
+    if text is None or not text.endswith("Z"):
+        return text
+    return f"{text.removesuffix('Z')}+00:00"
+
+
 def _entry_id(value: object) -> str | None:
     """A meal-plan entry id as str: Mealie v2 returns an integer, older shapes a string."""
     if isinstance(value, bool):
@@ -166,7 +177,7 @@ def _summary(item: object) -> RecipeSummary:
     if not isinstance(item, dict):  # pragma: no cover - _identity rejected it
         raise MealieApiError(200, "unexpected recipe shape")
     return RecipeSummary(
-        recipe_id, slug, name, _optional_str(item.get("dateUpdated")), _tag_names(item)
+        recipe_id, slug, name, _date_updated(item.get("dateUpdated")), _tag_names(item)
     )
 
 
@@ -395,7 +406,7 @@ class MealieClient:
             name=name,
             servings=_servings(servings),
             org_url=_optional_str(body.get("orgURL")),
-            date_updated=_optional_str(body.get("dateUpdated")),
+            date_updated=_date_updated(body.get("dateUpdated")),
             ingredients=tuple(_ingredient_line(line) for line in lines),
             tags=_tag_names(body),
         )

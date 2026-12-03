@@ -17,6 +17,7 @@ T060 adds ``POST /api/parser/ingredients`` (never a write; finds no food unless 
 ``parse_as``), ``GET``/``POST /api/foods`` and ``/api/units``, and ``PATCH /api/recipes/{slug}``
 with only ``recipeIngredient`` and ``settings``. Imported recipes have full ingredient lines.
 ``fail_request`` makes any method and path answer an error.
+As in real Mealie, the list ends ``dateUpdated`` with ``+00:00`` and the detail with ``Z``.
 The task that adds a
 ``MealieClient`` method adds the matching handler here, together with its contract test.
 """
@@ -42,7 +43,7 @@ class FakeRecipe:
     ingredients: list[str]
     servings: int | None = None
     org_url: str | None = None
-    date_updated: str = "2026-01-01T00:00:00Z"
+    date_updated: str = "2026-01-01T00:00:00+00:00"  # as the list spells it
     foods: dict[str, str] = field(default_factory=dict)
     tags: list[str] = field(default_factory=list)
     categories: list[str] = field(default_factory=list)
@@ -210,7 +211,7 @@ class FakeMealie:
 
     def _touch(self, recipe: FakeRecipe) -> None:
         self._updates += 1
-        recipe.date_updated = f"2026-02-01T00:00:00.{self._updates:06d}Z"
+        recipe.date_updated = f"2026-02-01T00:00:00.{self._updates:06d}+00:00"
 
     # -- parser, foods and units -----------------------------------------------------------
 
@@ -663,7 +664,7 @@ class FakeMealie:
             "id": recipe.id,
             "slug": recipe.slug,
             "name": recipe.name,
-            "dateUpdated": recipe.date_updated,
+            "dateUpdated": recipe.date_updated.replace("+00:00", "Z"),
             "recipeServings": float(recipe.servings) if recipe.servings is not None else 0.0,
             "orgURL": recipe.org_url or "",
             "tags": self._named(recipe.tags),

@@ -111,7 +111,9 @@ def test_recipe_listing_items_carry_summary_fields() -> None:
     fake.add_recipe("Soup", ["leek"], servings=4, org_url="https://x.test/soup")
     fake.add_recipe("Stew", ["beef"])
     items = _client(fake).get("/api/recipes").json()["items"]
-    assert items[0]["dateUpdated"] == "2026-01-01T00:00:00Z"
+    assert items[0]["dateUpdated"] == "2026-01-01T00:00:00+00:00"
+    detail = _client(fake).get("/api/recipes/soup").json()
+    assert detail["dateUpdated"] == "2026-01-01T00:00:00Z"  # real Mealie spells them apart
     assert (items[0]["recipeServings"], items[0]["orgURL"]) == (4, "https://x.test/soup")
     assert (items[1]["recipeServings"], items[1]["orgURL"]) == (0, "")
 
