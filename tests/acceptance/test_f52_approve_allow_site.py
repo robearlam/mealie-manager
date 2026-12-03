@@ -6,8 +6,6 @@ Setup: an empty library and a two-dinner plan. The checkbox is ``allow-site-<id>
 
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import (
     add_page,
     kind,
@@ -48,7 +46,6 @@ def _approve(client: Any, card: Any, allow: bool) -> Any:
     return page(client.post(f"/suggestions/{suggestion_id(card)}/approve", data=data))
 
 
-@pytest.mark.skip(reason="pending: F52 approve allows the site")
 def test_f52_ticked_approve_imports_and_allows_the_site(logged_in_client, fake_mealie, fake_finder):
     """PRD C3: tick "Always allow bbcgoodfood.com" and press Approve → imported and placed, the
     site is on Always allow, and the next plan imports from it without the queue."""
@@ -78,7 +75,6 @@ def test_f52_ticked_approve_imports_and_allows_the_site(logged_in_client, fake_m
     assert [card for card in suggestions(again) if card.get("data-status") == "pending"] == []
 
 
-@pytest.mark.skip(reason="pending: F52 approve allows the site")
 def test_f52_unticked_approve_leaves_the_site_lists_alone(
     logged_in_client, fake_mealie, fake_finder
 ):
@@ -95,7 +91,6 @@ def test_f52_unticked_approve_leaves_the_site_lists_alone(
     assert not page(logged_in_client.get("/settings")).has(RULE)
 
 
-@pytest.mark.skip(reason="pending: F52 approve allows the site")
 def test_f52_a_failed_import_still_allows_the_site(logged_in_client, fake_mealie, fake_finder):
     """PRD C3: the import fails ("Could not import <title>: <error>") → the site is still added to
     the Always allow list."""
@@ -109,7 +104,6 @@ def test_f52_a_failed_import_still_allows_the_site(logged_in_client, fake_mealie
     assert page(logged_in_client.get("/settings")).one(RULE).get("data-rule") == "allow"
 
 
-@pytest.mark.skip(reason="pending: F52 approve allows the site")
 def test_f52_other_pending_suggestions_stay_and_the_site_leaves_always_deny(
     logged_in_client, fake_mealie, fake_finder
 ):

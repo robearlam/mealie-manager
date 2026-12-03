@@ -469,7 +469,7 @@ task = "T062"
 path = "tests/acceptance/test_f51_deny_block_site.py"
 milestone = "M8"
 increment = 7
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-053"
@@ -478,7 +478,7 @@ task = "T062"
 path = "tests/acceptance/test_f52_approve_allow_site.py"
 milestone = "M8"
 increment = 7
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-054"

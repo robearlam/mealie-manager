@@ -392,11 +392,42 @@ ol {
   color: var(--ink-muted);
 }
 
+/* One row per action, so each checkbox sits beside its own button (ADR-022). */
 .card-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: var(--space-2);
   margin-top: auto;
+}
+
+.card-actions form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.card-actions .btn {
+  flex: none;
+}
+
+.card-check {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  margin: 0;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.card-check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
 }
 
 /* An import Mealie made but could not return yet (F47): neutral status, long errors wrap. */
@@ -1442,7 +1473,8 @@ button.pill:disabled {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .card-actions .btn {
+  .card-actions .btn,
+  .card-check {
     min-height: 44px;
   }
 

@@ -306,12 +306,16 @@ def _edited(
 
 @router.post("/suggestions/{suggestion_id}/approve")
 def approve_suggestion(
-    request: Request, suggestion_id: int, plans: PlanServiceDep, reviewer: SuggestionServiceDep
+    request: Request,
+    suggestion_id: int,
+    plans: PlanServiceDep,
+    reviewer: SuggestionServiceDep,
+    allow_site: Annotated[str, Form()] = "",
 ) -> HTMLResponse:
     """Import a suggested recipe through Mealie and place it if it still fits (F07)."""
     if reviewer is None:
         raise HTTPException(status_code=409, detail=MEALIE_NOT_CONNECTED)
-    result = reviewer.approve(suggestion_id)
+    result = reviewer.approve(suggestion_id, allow_site=allow_site == "on")
     if result is None:
         raise HTTPException(status_code=404, detail="Suggestion not found")
     return _edited(request, plans, result.plan_id, suggestion_status=result.status_text)
@@ -319,12 +323,16 @@ def approve_suggestion(
 
 @router.post("/suggestions/{suggestion_id}/deny")
 def deny_suggestion(
-    request: Request, suggestion_id: int, plans: PlanServiceDep, reviewer: SuggestionServiceDep
+    request: Request,
+    suggestion_id: int,
+    plans: PlanServiceDep,
+    reviewer: SuggestionServiceDep,
+    block_site: Annotated[str, Form()] = "",
 ) -> HTMLResponse:
     """Remember a suggested URL as denied; the plan is left alone (F07)."""
     if reviewer is None:
         raise HTTPException(status_code=409, detail=MEALIE_NOT_CONNECTED)
-    result = reviewer.deny(suggestion_id)
+    result = reviewer.deny(suggestion_id, block_site=block_site == "on")
     if result is None:
         raise HTTPException(status_code=404, detail="Suggestion not found")
     return _edited(request, plans, result.plan_id, suggestion_status=result.status_text)

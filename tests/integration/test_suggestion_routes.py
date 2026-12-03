@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from mealie_manager.db.models import DeniedUrl, Suggestion
+from mealie_manager.db.models import DeniedUrl, SiteRule, Suggestion
 from tests.acceptance.helpers import (
     PASSWORD,
     add_page,
@@ -230,6 +230,67 @@ def test_deny_remembers_the_url_and_leaves_the_plan(
         assert [row.url for row in session.scalars(select(DeniedUrl))] == [URL]
     assert fake_mealie.writes == []
     assert len(fake_mealie.recipes) == 1
+
+
+def test_decided_cards_have_no_site_checkboxes(
+    logged_in_client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+) -> None:
+    _, number = _propose(logged_in_client, fake_mealie, fake_finder)
+    doc = page(logged_in_client.post(f"/suggestions/{number}/deny", headers=HX))
+    assert not doc.has(f"block-site-{number}")
+    assert not doc.has(f"allow-site-{number}")
+
+
+@pytest.mark.parametrize("headers", [{}, HX])
+def test_a_host_that_cannot_be_listed_has_no_checkbox_and_changes_no_list(
+    logged_in_client: TestClient,
+    app: FastAPI,
+    fake_mealie: FakeMealie,
+    fake_finder: FakeUrlFinder,
+    headers: dict[str, str],
+) -> None:
+    url = "https://my_host.example.com/bowl"
+    add_page(fake_mealie, url, "Chicken rice bowl", ["chicken", "rice"])
+    fake_finder.urls = [url]
+    link_provider(logged_in_client)
+    created = post_plan(logged_in_client, start="2026-12-01", days=2)
+    (row,) = suggestions(page(created))
+    number = suggestion_id(row)
+    doc = page(logged_in_client.get(f"/plans/{plan_id(created)}"))
+    assert doc.has(f"approve-{number}")
+    assert not doc.has(f"block-site-{number}")
+    assert not doc.has(f"allow-site-{number}")
+    response = logged_in_client.post(
+        f"/suggestions/{number}/deny", data={"block_site": "on"}, headers=headers
+    )
+    assert response.status_code == 200
+    assert (
+        page(response).text("suggestion-status")
+        == "Denied Chicken rice bowl. It will not be suggested again"
+    )
+    with app.state.session_factory() as session:
+        assert list(session.scalars(select(SiteRule))) == []
+
+
+def test_a_flag_other_than_on_is_ignored(
+    logged_in_client: TestClient, app: FastAPI, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+) -> None:
+    _, number = _propose(logged_in_client, fake_mealie, fake_finder)
+    response = logged_in_client.post(f"/suggestions/{number}/deny", data={"block_site": "yes"})
+    assert response.status_code == 200
+    with app.state.session_factory() as session:
+        assert list(session.scalars(select(SiteRule))) == []
+
+
+@pytest.mark.parametrize(("action", "field"), [("approve", "allow_site"), ("deny", "block_site")])
+def test_guest_with_a_site_flag_is_redirected(
+    logged_in_client: TestClient, app: FastAPI, action: str, field: str
+) -> None:
+    response = _guest(app).post(
+        f"/suggestions/1/{action}", data={field: "on"}, follow_redirects=False
+    )
+    assert response.status_code == 303
+    assert response.headers["location"] == "/login"
 
 
 def test_second_deny_shows_a_status_and_changes_nothing(

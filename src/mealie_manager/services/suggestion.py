@@ -23,7 +23,7 @@ from mealie_manager.db.repositories import (
     SettingsRepository,
     SuggestionRepository,
 )
-from mealie_manager.domain.domains import normalise_url, url_host
+from mealie_manager.domain.domains import domain_matches, list_site, normalise_url, url_host
 from mealie_manager.domain.edits import SlotKey, SlotState
 from mealie_manager.domain.ingredients import IngredientLabel, ingredient_keys, resolve, staple_set
 from mealie_manager.domain.models import (
@@ -40,6 +40,7 @@ from mealie_manager.messages import (
     SUGGESTION_ALREADY_APPROVED,
     SUGGESTION_ALREADY_DENIED,
     SUGGESTION_DENIED,
+    SUGGESTION_DENIED_BLOCKED,
     SUGGESTION_DENY_AFTER_IMPORT,
     SUGGESTION_IMPORT_FAILED,
     SUGGESTION_IMPORTED_NOT_PLACED,
@@ -264,10 +265,11 @@ class SuggestionService:
             type(exc).__name__,
         )
 
-    def approve(self, suggestion_id: int) -> ReviewResult | None:
+    def approve(self, suggestion_id: int, allow_site: bool = False) -> ReviewResult | None:
         """Import a pending suggestion into Mealie and place it if it still fits (F07).
 
         None means the id is unknown. A Mealie failure leaves the suggestion pending.
+        ``allow_site`` first puts the URL's site on Always allow, and that stays (F52).
         """
         row = self._suggestions.get(suggestion_id)
         if row is None:
@@ -276,6 +278,9 @@ class SuggestionService:
             return ReviewResult(row.plan_id, ReviewOutcome.UNCHANGED, SUGGESTION_ALREADY_APPROVED)
         if row.status == "denied":
             return ReviewResult(row.plan_id, ReviewOutcome.UNCHANGED, SUGGESTION_ALREADY_DENIED)
+        site = list_site(row.url) if allow_site else None
+        if site is not None:
+            self._sites.add(site, "allow")  # commits, so it stays if the import fails
         return self._import_and_apply(row, "approved")[0]
 
     def _import_and_apply(self, row: Suggestion, status: str) -> tuple[ReviewResult, str | None]:
@@ -347,8 +352,12 @@ class SuggestionService:
             return _Applied(False, SUGGESTION_IMPORTED_REPEAT.format(title=title, slot=label))
         return _Applied(False, SUGGESTION_IMPORTED_SLOT_CHANGED.format(title=title, slot=label))
 
-    def deny(self, suggestion_id: int) -> ReviewResult | None:
-        """Remember a pending suggestion's URL as denied for good; no slot changes (F07)."""
+    def deny(self, suggestion_id: int, block_site: bool = False) -> ReviewResult | None:
+        """Remember a pending suggestion's URL as denied for good; no slot changes (F07).
+
+        ``block_site`` also puts the site on Always deny and denies the plan's other pending
+        suggestions from it (F51).
+        """
         row = self._suggestions.get(suggestion_id)
         if row is None:
             return None
@@ -358,11 +367,35 @@ class SuggestionService:
             return ReviewResult(row.plan_id, ReviewOutcome.UNCHANGED, SUGGESTION_ALREADY_DENIED)
         if row.imported_slug is not None:  # in Mealie already, only not read back (F47)
             return ReviewResult(row.plan_id, ReviewOutcome.UNCHANGED, SUGGESTION_DENY_AFTER_IMPORT)
-        self._denied.add(normalise_url(row.url) or row.url, self._clock.now())
-        self._suggestions.set_status(row.id, "denied")
+        site = list_site(row.url) if block_site else None
+        if site is not None:
+            return self._deny_and_block(row, site)
+        self._mark_denied(row)
         self._session.commit()
         text = SUGGESTION_DENIED.format(title=row.title)
         return ReviewResult(row.plan_id, ReviewOutcome.DENIED, text)
+
+    def _deny_and_block(self, row: Suggestion, site: str) -> ReviewResult:
+        """Deny the row and the plan's other pending, unimported rows from ``site`` (F51)."""
+        title, plan_id = row.title, row.plan_id
+        others = [
+            other
+            for other in self._suggestions.for_plan(plan_id)
+            if other.id != row.id
+            and other.status == "pending"
+            and other.imported_slug is None
+            and domain_matches(site, url_host(other.url) or "")
+        ]
+        for target in (row, *others):
+            self._mark_denied(target)
+        self._sites.add(site, "deny")  # last: its commit is the one commit for the whole action
+        text = SUGGESTION_DENIED_BLOCKED.format(title=title, site=site)
+        return ReviewResult(plan_id, ReviewOutcome.DENIED, text)
+
+    def _mark_denied(self, row: Suggestion) -> None:
+        """Record the URL as denied and the suggestion as such; the caller commits."""
+        self._denied.add(normalise_url(row.url) or row.url, self._clock.now())
+        self._suggestions.set_status(row.id, "denied")
 
     def _ask(self, finder: RecipeUrlFinder, run: _Run, count: int) -> list[str]:
         exclude = sorted(e.domain for e in self._sites.list() if e.rule is SiteRuleKind.DENY)

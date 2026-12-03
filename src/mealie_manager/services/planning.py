@@ -14,6 +14,7 @@ from mealie_manager.db.repositories import (
     SettingsRepository,
     SuggestionRepository,
 )
+from mealie_manager.domain.domains import list_site
 from mealie_manager.domain.edits import SlotState
 from mealie_manager.domain.ingredients import IngredientLabel, resolve, staple_set
 from mealie_manager.domain.insights import (
@@ -90,6 +91,7 @@ class SuggestionView:
     placement_label: str = ""
     replaced_name: str = ""
     readback_text: str = ""
+    list_site: str | None = None  # what the card's block and allow checkboxes name (ADR-022)
 
     @property
     def target(self) -> str:
@@ -454,6 +456,7 @@ class PlanService:
                     label,
                     replaced,
                     _readback_text(row.status, row.title, row.readback_error),
+                    list_site=list_site(row.url),
                 )
             )
         return tuple(views)

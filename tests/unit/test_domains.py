@@ -7,6 +7,7 @@ import pytest
 from mealie_manager.domain import domains
 from mealie_manager.domain.domains import (
     domain_matches,
+    list_site,
     normalise_domain,
     normalise_url,
     url_host,
@@ -125,6 +126,22 @@ def test_url_host() -> None:
     assert url_host("HTTPS://WWW.Example.com:8080/a") == "www.example.com"
     assert url_host("mailto:a@b.com") is None
     assert url_host("example.com") is None
+
+
+@pytest.mark.parametrize(
+    ("url", "site"),
+    [
+        ("https://www.AllRecipes.com/recipe/1", "allrecipes.com"),
+        ("http://example.com:8080/a", "example.com"),
+        ("https://m.example.com/a", "m.example.com"),
+        ("http://localhost:9000/a", None),
+        ("https://my_host.example.com/a", None),
+        ("ftp://example.com/a", None),
+        ("", None),
+    ],
+)
+def test_list_site(url: str, site: str | None) -> None:
+    assert list_site(url) == site
 
 
 def test_domains_module_imports_only_stdlib() -> None:

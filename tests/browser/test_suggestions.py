@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 from fastapi import FastAPI
 from playwright.sync_api import Page, expect
 from sqlalchemy import update
@@ -148,6 +150,28 @@ def test_approve_one_suggestion_and_deny_another(
     assert target not in (None, "none")
     assert first.get_attribute("data-placement-kind") != "none"
 
+    for width in (1280, 390):
+        page.set_viewport_size({"width": width, "height": 900})
+        assert_no_overflow(page)
+        for form, box_id in (("approve", "allow-site"), ("deny", "block-site")):
+            action = page.locator(tid(f"{form}-{first_id}"))
+            button_box = action.get_by_role("button").bounding_box()
+            label_box = action.locator("label").bounding_box()
+            card_box = first.bounding_box()
+            assert button_box is not None
+            assert label_box is not None
+            assert card_box is not None
+            expect(action.locator(tid(f"{box_id}-{first_id}"))).not_to_be_checked()
+            assert label_box["x"] >= button_box["x"] + button_box["width"]
+            assert label_box["x"] + label_box["width"] <= card_box["x"] + card_box["width"] + 1
+            assert label_box["y"] < button_box["y"] + button_box["height"]
+            assert button_box["y"] < label_box["y"] + label_box["height"]
+            if width == 390:
+                assert button_box["height"] >= 44
+                assert label_box["height"] >= 44
+    page.set_viewport_size({"width": 1280, "height": 720})
+
+    page.locator(tid(f"allow-site-{first_id}")).check()
     page.locator(tid(f"approve-{first_id}")).get_by_role("button", name="Approve").click()
     expect(first).to_have_attribute("data-status", "approved")
     imported = [r for r in fake_mealie.recipes if r.org_url == first_url]
@@ -156,8 +180,18 @@ def test_approve_one_suggestion_and_deny_another(
     expect(slot).to_have_attribute("data-kind", "recipe")
     expect(slot).to_have_attribute("data-recipe-id", imported[0].id)
 
+    page.locator(tid(f"block-site-{second_id}")).check()
     page.locator(tid(f"deny-{second_id}")).get_by_role("button", name="Deny").click()
     expect(second).to_have_attribute("data-status", "denied")
+    allowed = urlsplit(first_url).hostname
+    blocked = urlsplit(second_url).hostname
+    assert allowed != blocked
+    expect(page.locator(tid("suggestion-status"))).to_contain_text(f"and blocked {blocked}")
+    plan_url = page.url
+    page.goto(live_server.url + "/settings")
+    expect(page.locator(tid(f"site-rule-{allowed}"))).to_have_attribute("data-rule", "allow")
+    expect(page.locator(tid(f"site-rule-{blocked}"))).to_have_attribute("data-rule", "deny")
+    page.goto(plan_url)
     expect(page.locator(tid(f"approve-{second_id}"))).to_have_count(0)
     expect(page.locator(tid(f"deny-{second_id}"))).to_have_count(0)
     assert all(r.org_url != second_url for r in fake_mealie.recipes)
