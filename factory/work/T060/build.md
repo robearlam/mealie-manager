@@ -1,69 +1,56 @@
 # Build Record — T060: Parse imported ingredients
 
-Run: RUN-2026-12-03-T060-BUILD
+Run: RUN-2026-12-03-T060-BUILD-2
 Date: 2026-12-03
 
 ## Summary
 
-Every import (Approve, the finishing Approve after a failed read-back, and auto-import) now has its
-ingredient lines parsed by Mealie's NLP parser and saved back, as the plan describes (ADR-021).
-Missing foods and units are created once. A parse failure leaves the recipe imported, adds
-"; its ingredients weren't parsed", and for an auto-import goes into the run notes.
+Fix pass for one CI failure against real Mealie v2.8.0
+(`tests/contract/test_mealie_parsing.py:91`). A recipe's detail spelled `dateUpdated` with `Z` and
+the recipe list spelled the same instant with `+00:00`.
 
-**Unverified against real Mealie.** `MEALIE_TEST_URL` is not set, so every contract test skipped,
-including the new `tests/contract/test_mealie_parsing.py`. Not verified:
+This affected behaviour, not only the test. `LibraryService.add` cached the detail's spelling and
+`LibraryService.refresh` compares it, as text, with the list's. An imported recipe was therefore
+read again on the next refresh, and a classification made in between was redone.
 
-- the parser, foods and units paths, payloads and reply shapes;
-- that Mealie v2.8 accepts a `PATCH` with only `recipeIngredient` and `settings`. It is recorded as
-  answering a partial PATCH with 500. The ADR was followed; the plan's fallback was not applied,
-  because no contract test has shown a 500. If it does fail, every import would report
-  "weren't parsed";
-- that parsed values persist without per-line `isFood`/`disableAmount` changes;
-- that `date_updated` from the detail equals the list's after the PATCH.
+Fix: `clients/mealie.py` reads `dateUpdated` in one spelling for both the detail and the list: a
+trailing `Z` becomes `+00:00`. The list's spelling was chosen because `refresh` has always cached
+it, so those rows still match. A row cached from a detail with `Z` is read once more, then settles.
 
-Assumptions and follow-ups:
+`FakeMealie` now matches real Mealie: the list sends `+00:00` and the detail sends `Z`.
 
-- The contract test asserts a food for `2 cups flour` and that the parser creates no food or unit.
-- A failed parse can leave foods or units already created in Mealie (for example when the save
-  fails). They are reused by name on later imports.
-- `factory/decisions.md` had an uncommitted change before this pass; it was not touched or
-  committed.
-- No CI change and no new dependency.
+The failing contract assertion is unchanged.
+
+**Not run against real Mealie.** `MEALIE_TEST_URL` is not set, so every contract test skipped
+locally, including `tests/contract/test_mealie_parsing.py`. CI has to confirm the fix. The CI run
+that failed had 1831 other tests passing.
 
 ## Files Changed
 
-- `src/mealie_manager/domain/models.py` — `NamedRef`, `ParsedIngredient`, `IngredientUpdate`
-- `src/mealie_manager/clients/mealie.py` — parser, food, unit and save methods, `_patch`
-- `src/mealie_manager/services/ingredient_parsing.py` — new
-- `src/mealie_manager/services/suggestion.py` — parse after read-back; `ReviewResult.unparsed`
-- `src/mealie_manager/messages.py` — `SUGGESTION_NOT_PARSED`
-- `tests/fakes/fake_mealie.py` — new routes, full lines for imported recipes, `fail_request`
-- `tests/unit/test_mealie_client_parsing.py` — new
-- `tests/integration/test_ingredient_parsing.py` — new
-- `tests/integration/test_suggestion_service.py` — new cases; the lock test covers the new calls
-- `tests/contract/test_mealie_parsing.py` — new
-- `tests/contract/conftest.py` — foods and units cleanup
-- `tests/acceptance/test_f53_parse_ingredients.py` — skip markers and `import pytest` removed
-- `factory/backlog/acceptance.toml` — AT-054 enabled
+- `src/mealie_manager/clients/mealie.py` — `_date_updated`, used by the list and detail mappings
+- `tests/fakes/fake_mealie.py` — the two spellings; stored value uses the list's
+- `tests/unit/test_mealie_client_parsing.py` — new cases: both replies read the same value
+- `tests/unit/test_fake_mealie.py` — expects the list's spelling, and asserts the detail's
+- `tests/unit/test_mealie_client.py` — expected value follows the fake's list spelling
 
 ## Validation Evidence
 
-Final run of `factory/validate all`: PASS (3/3).
+`factory/validate all`: PASS (3/3), first run, no validate-fix rounds.
 
 - lint (`ruff check`, `ruff format --check`): pass, 245 files formatted
 - typecheck (`mypy`): pass, 240 source files
-- test (`pytest`): 1811 passed, 37 skipped, 12 deselected, 11 warnings
-
-Earlier in this pass: `factory/validate test` passed after the source and fake changes (1755 passed,
-39 skipped). The first `factory/validate all` failed typecheck on one missing annotation in the new
-contract test; fixed, and the second run passed (one validate-fix round).
+- test (`pytest`): 1816 passed, 37 skipped, 12 deselected, 11 warnings
 
 ## Acceptance Tests Enabled
 
-- AT-054 (`tests/acceptance/test_f53_parse_ingredients.py`, five tests): enabled and passing.
-  AT-048 is unedited and passes.
+- None new in this pass. AT-054 (enabled in the first pass) stays enabled and passes.
+
+## Assumptions and Follow-ups
+
+- The normalisation assumes the two replies differ only in the UTC suffix, as the CI log shows.
+- `factory/work/T060/ci-failure.log` was not committed.
+- No CI change and no new dependency.
 
 ## Standards Additions
 
-- File location: `services/ingredient_parsing.py` (already named in AGENTS.md).
-- `FakeMealie.fail_request(method, path, status)` for scripting any failing call.
+- None in this pass.

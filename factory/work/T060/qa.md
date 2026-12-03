@@ -1,96 +1,103 @@
 # T060 QA — Parse imported ingredients
 
-Task: T060. Run: RUN-2026-12-03-T060-QA. Base: a8600b3. Reviewed: 52413e2.
+Task: T060. Run: RUN-2026-12-03-T060-QA-2. Base: a8600b3. Reviewed: bf6c37e (commits 52413e2,
+d9cc885, bf6c37e). This is a full re-review. No verdict is carried over from the first round.
 
 ## Verdict
 
 Pass With Minor Issues
 
-No blocking issue. One check could not be run here: the contract tests against real Mealie v2.8.0
-(`MEALIE_TEST_URL` is unset). Whether v2.8 accepts the update `PATCH` is still unverified. It is
-not counted as passed. The PR's CI `validate` job runs the contract tests with
-`MEALIE_TEST_REQUIRED=1` against `mealie:v2.8.0`, including
-`test_save_parsed_ingredients_rewrites_only_the_named_lines`. A 500 there fails CI before merge.
+No blocking issue.
+
+- **Contract tests could not be run here** (`MEALIE_TEST_URL` is unset). They are not counted as
+  passed.
+- **CI evidence resolves the first round's main risk (M1).** In the failed PR run
+  (`factory/work/T060/ci-failure.log`, Mealie v2.8.0, `MEALIE_TEST_REQUIRED=1`), every assertion
+  before line 91 of `test_save_parsed_ingredients_rewrites_only_the_named_lines` passed. So real
+  v2.8 accepted the two-key PATCH and saved the quantity, unit, food, note, `referenceId`, `title`,
+  `originalText`, settings, name and servings as designed. All other contract tests passed in that
+  run (1 failed, 1831 passed).
+- **The fix for the failure is unconfirmed against real Mealie.** The only failure was
+  `detail.date_updated` (`...002966Z`) against the list's (`...002966+00:00`). bf6c37e maps a
+  trailing `Z` to `+00:00` in both mappings. Applied to the exact values in the log, the two strings
+  become equal, and the contract assertion is unchanged. CI on the PR has to confirm it.
 
 ## Acceptance Criteria Review
 
-I ran `factory/validate all` in this review: PASS (3/3). lint and format clean, mypy clean on 240
-files, and pytest 1811 passed, 37 skipped, 12 deselected. That matches the build record. All
-contract tests skipped (`MEALIE_TEST_URL is not set`). The task names no mockup, so there was no
-screen comparison.
+I ran `factory/validate all` in this review: PASS (3/3).
 
-| Criterion (task / plan) | Result | Evidence |
+- lint and format: clean, 245 files.
+- mypy: clean on 240 files.
+- pytest: 1816 passed, 37 skipped, 12 deselected. This matches the build record.
+- All contract tests skipped (`MEALIE_TEST_URL is not set`).
+- The task names no mockup, so there was no screen comparison.
+- The diff touches nothing under `.github/`. There is no schema, route, template or dependency
+  change.
+
+| Criterion (plan) | Result | Evidence |
 |---|---|---|
-| AT-054 enabled and passes (task 1, plan 1) | Met | The diff of `test_f53_parse_ingredients.py` removes only the five `@pytest.mark.skip` lines and `import pytest`, and no assertion changes. `acceptance.toml` AT-054 has `enabled = true`. All five tests pass in the suite. |
-| Lines with text and no food go to the parser in one NLP call, in order (plan 2) | Met (fake) | `parse_imported` builds targets in `enumerate` order with `food_name is None and text.strip()`. It makes one `parse_ingredients` call. The unit test asserts the path, `{"parser": "nlp", "ingredients": [...]}` and a 30 s timeout. Also called on the finishing Approve (`test_finishing_approve_after_a_failed_read_back_parses`) and on auto-import (AT-054 #4). |
-| Saved line values (plan 3) | Met (fake) | `_rewritten_entry` handles both the food and no-food cases. Covered by `test_save_patches_only_lines_and_settings_and_keeps_everything_else`, `test_a_line_with_no_food_creates_no_unit` and AT-054 #1. |
-| Foods and units: id kept, matched by name ignoring case, created once (task 3, plan 4) | Met | `_Names.resolve` lists lazily once per kind and keys on `strip().casefold()`. Tests: `test_a_ref_with_an_id_is_used_with_no_list_call`, `test_existing_names_match_whatever_their_case`, `test_one_create_for_two_lines_naming_one_food_and_unit`, AT-054 #2 and #4. |
-| One PATCH with only `recipeIngredient` and `settings`; keeps reference id, title and original text, and the other settings (task 5, plan 5) | Met (fake); real Mealie unverified | The `save_parsed_ingredients` payload has exactly those two keys, and `settings` is `{**settings, "disableAmount": False}`. The unit test checks the kept keys, the `originalText` fill, and that blank and food lines are unchanged. FakeMealie rejects any other PATCH key. Real v2.8 acceptance depends on the contract test (see Issues M1). |
-| No line to parse: no call or update (task 4, plan 6) | Met | `test_nothing_to_parse_makes_no_request` checks the request count. |
-| Any MealieError: recipe unchanged, not retried, no second import, log has the class only (task 3, plan 7) | Met | A single `try/except MealieError` covers parser, lists, creates and save. The parametrised failure test covers 7 steps plus 401 and unreachable. It asserts one request per failing call, `entries is None` and `date_updated` unchanged, the exact log message and no `exc_info`. `test_a_transport_failure_never_logs_the_url` and `test_failed_parse_suffixes_an_unplaced_message_and_imports_once` (one `create/url`) also cover this. |
-| Suffix on every post-import message; auto-import note even when placed; a successful auto-import is silent (task 2, plan 8) | Met | `_import_and_apply` adds `SUGGESTION_NOT_PARSED` to `applied.message`. `_auto_import` adds a note when `recipe_id is None or result.unparsed`, and still reloads a placed slot. Covered by AT-054 #3 and #5, the unplaced and auto-import tests, and `test_successful_placed_auto_import_gives_no_note`. |
-| The cache holds the recipe as read after the update (task 6, plan 9) | Met (fake) | `test_the_parsed_recipe_is_cached_as_mealie_lists_it` compares `date_updated` and checks that `library.refresh()` makes no detail GET. `test_only_the_second_read_failing_keeps_the_earlier_detail` returns `failed=False`. Real `date_updated` parity is in the contract test, not run here. |
-| No SQLite write transaction during the new calls (task 7, plan 10) | Met | `parse_imported` takes only the client. In `_import_and_apply`, the slug commit (ADR-018) comes before the call and `library.add` comes after it. The lock test now checks `parse`, `foods`, `food` and `save`. |
-| Each new client method has a FakeMealie handler and a contract test (task 8, plan 11) | Met (written); not run | Handlers exist for the parser, foods, units and recipe PATCH. `test_mealie_parsing.py` covers all seven methods. `conftest.py` deletes foods and units after recipes. **Not run here.** |
-| AT-048 and other active tests unchanged and passing; `validate all` passes (task 9 and 10, plan 12) | Met | The diff edits no existing test except the AT-054 skip lines and one added case in the lock test. Reproduced above. |
+| 1. AT-054 enabled and passes | Met | The diff of `test_f53_parse_ingredients.py` removes only the five skip markers and `import pytest`. `acceptance.toml` AT-054 has `enabled = true`. All five tests pass. |
+| 2. Lines with text and no food go to the NLP parser in one call, in order | Met (fake); real parser call passed in CI | `parse_imported` builds targets in `enumerate` order (`food_name is None and text.strip()`), and `_updates` makes one `parse_ingredients` call. Unit tests check the path, body and 30 s timeout. Contract `test_parse_ingredients_returns_one_result_per_line_and_creates_nothing` passed in CI. |
+| 3. Saved line values | Met; confirmed on v2.8 by CI | `_rewritten_entry` handles the food and no-food cases. In CI, the contract asserts on the first line's `(2.0, "sifted")`, unit and food ids, and the second line's `(0, None, None)` and note all passed. |
+| 4. Foods and units: id kept, name match ignoring case, created once | Met | `_Names.resolve` lists lazily, once per kind, and keys on `strip().casefold()`. Covered by integration tests (existing id with no list call, case-insensitive match, one create for two lines) and AT-054 #2 and #4. The contract round trip passed in CI. |
+| 5. One PATCH with only `recipeIngredient` and `settings`; entries and other settings kept | Met; confirmed on v2.8 by CI | The payload has exactly the two keys, and `settings` is `{**settings, "disableAmount": False}`. In CI, the contract asserts on `referenceId`, `title`, `originalText`, settings, name and servings passed. FakeMealie rejects any other PATCH key. |
+| 6. No line to parse: no call | Met | `test_nothing_to_parse_makes_no_request` checks the request count. |
+| 7. Any `MealieError`: recipe unchanged, no retry, no second import, class-only log | Met | One `try/except MealieError` covers the parser, the lists, the creates and the save. The parametrised failure test covers each step plus 401 and unreachable. It checks the request counts, the unchanged recipe, the log text and that no `exc_info` is logged. |
+| 8. Suffix on every post-import message; auto-import note even when placed; silent success | Met | `_import_and_apply` adds `SUGGESTION_NOT_PARSED`. `_auto_import` adds a note when `recipe_id is None or result.unparsed`, and reloads separately. Covered by AT-054 #3 and #5 and the service tests. |
+| 9. Cache holds the post-update detail, and its `date_updated` equals the list's | Met (fake); real Mealie awaits CI | Fixed in bf6c37e with `_date_updated` in `_summary` and `get_recipe`. The fake now spells the list `+00:00` and the detail `Z`, as real v2.8 does. So `test_the_parsed_recipe_is_cached_as_mealie_lists_it` (no detail GET on refresh) fails without the client fix. A new unit test covers `Z`, `+00:00`, naive, empty and null in both mappings. The contract assertion is unchanged, but it has not run against the fix. |
+| 10. No SQLite write transaction during the new calls | Met | `parse_imported` takes only the client and runs before `library.add`, after the slug commit. The lock test checks `parse`, `foods`, `food` and `save`. |
+| 11. Each new client method has a FakeMealie handler and a contract test; cleanup of foods and units | Met | All handlers exist. `test_mealie_parsing.py` covers all seven methods. `conftest.py` deletes foods and units after recipes. All passed in CI except the date assertion. |
+| 12. Other active tests pass unchanged; `validate all` passes | Met | Reproduced above. bf6c37e changes one expected value in two active unit tests. `test_fake_mealie.py` now expects the list's `+00:00` and adds an assertion on the detail's `Z`, which makes it stricter. `test_mealie_client.py` follows the fake's list spelling. Neither is weakened. The testing standard requires the fake to be corrected in the same change. No acceptance test other than AT-054's skip lines is touched. |
 
 Design and standards:
 
-- The layering is followed. `services/ingredient_parsing.py` depends only on the client and domain
-  types. Raw JSON stays in `clients/mealie.py`, and the domain types are frozen slotted
-  dataclasses. `_import_and_apply` stays short.
-- Timeouts match the design standard: parser, create and PATCH use 30 s, `_patch` makes one
-  attempt, and the GET lists use the default with a retry.
-- Mealie writes stay inside the allowed `ingredient_parsing` path. The parser POST is correctly
-  left out of the fake's `writes`.
-- The diff touches nothing under `.github/`. There is no schema, route, template or dependency
-  change.
-- One difference from the ADR is recorded in the plan: the contract test sets up its recipe with
-  the full-recipe PUT instead of a notes PATCH. That is setup only, so it is acceptable.
+- The layering is followed. The new service depends only on the client and domain types, and raw
+  JSON stays in `clients/mealie.py`.
+- Timeouts match the design standard: parser, create and PATCH use 30 s with one attempt, and the
+  GET lists use the default with a retry.
+- Mealie writes stay inside the allowed `ingredient_parsing` path.
+- `_date_updated` is a narrow fix at the client boundary.
+  - It only rewrites a trailing `Z`, and leaves other spellings as they are.
+  - `LibraryService.refresh` already caches the list's spelling, so existing rows still match.
+    Classification compares the cache row's value, so it is unaffected.
+  - A row that `library.add` cached earlier with `Z` is read once more on the next refresh. That
+    happened before this fix too, so it is not a regression.
 
 ## Correctness Pass Findings
 
-1. **`clients/mealie.py:563`: a partial PATCH may 500 on v2.8.** Not confirmed as a defect. It
-   stays open as an unverified risk (Issues M1).
-   - Recorded evidence (commit 057e5f4): the 500 came from a PATCH whose body was
-     `recipeIngredient` as bare `{"note": text}` objects plus `recipeServings`. That body differs
-     from this one, which sends every line entry as read and the complete `settings` object. So
-     the record neither proves nor rules out a 500 here.
-   - The plan's fallback was conditional on a contract test showing the 500. It could not run
-     locally. PR CI runs it against v2.8.0 with `MEALIE_TEST_REQUIRED=1`, so the scenario is
-     caught before merge.
-   - The suggested fix (PUT the whole recipe) contradicts ADR-021, which rejected PUT under
-     Alternatives Considered. Switching would be a spec question, not a Build fix. Resolution: keep
-     ADR-021's PATCH. If CI shows a 500, apply the plan's fallback (PATCH the recipe as read) and
-     correct the fake in the same change.
-   - Not written to `decisions.md`, as the orchestrator instructed.
-2. **`clients/mealie.py:305`: a no-food line with user-entered quantity or unit loses them.**
-   Confirmed in mechanism. A target line is any line with no food. The no-food branch sets
-   `quantity=0` and `unit=None`, and a parsed food replaces quantity and unit with the parse of the
-   note alone. This is exactly ADR-021's rule ("no unit or food and quantity 0"). It only arises
-   when a user edits the recipe in Mealie between a failed read-back and the finishing Approve.
-   Import lines from create-from-URL have quantity 0 and no unit. Non-blocking Low (L1): an edge
-   case outside normal use, behaving as the ADR specifies.
-3. **`services/suggestion.py:298`: overlapping approvals of one suggestion.** Confirmed as an
-   edge case. B's save fails the "line has changed" guard after A has patched. B reports "weren't
-   parsed" and caches its pre-patch detail.
-   - The cache self-corrects: B's detail carries the pre-patch `date_updated`, and Mealie's list
-     has the post-patch one, so the next library refresh re-reads it.
-   - Overlapping approvals were already unguarded before this task (both could reach
-     `create_from_url` when no slug was stored). This task widens the window but adds no new kind
-     of race.
-   - Non-blocking Low (L2): concurrent double submission is outside normal use, and no data in
-     Mealie is lost, because the guard refuses to overwrite A's save.
-4. **`services/ingredient_parsing.py:80`: a PATCH that times out after Mealie applied it.**
-   Confirmed, and as specified. ADR-021 step 5 treats any `MealieError` up to and including the
-   save as a parse failure. The stale cache entry self-corrects on the next refresh, as in 3. It
-   is a misleading message in a rare case only. Non-blocking Low (L3).
-5. **`services/ingredient_parsing.py:46`: names indexed without plural, abbreviation or aliases.**
-   Confirmed, and as specified. ADR-021 step 3 says "matched by name, case ignored", and the plan
-   criterion 4 says the same. Mealie's parser normally returns an id when it matched a known food
-   or unit, so this path covers names the parser didn't recognise. A duplicate is possible only
-   when the parser returns an id-less "cups" while a "cup" unit exists with plural "cups".
-   Non-blocking Low (L4); widening the match is a spec change to ADR-021.
+1. **`services/suggestion.py:224`: the not-parsed note is lost when a later step of the run
+   errors.** Mechanism confirmed. `discover` returns only `error` (line 216) when `_process` stops
+   on a `MealieError` or the search raises `LlmError`, so `run.notes` is dropped. **This contradicts
+   a recorded decision.** The plan's Decisions section and `factory/decisions.md` (T060 plan) say:
+   "Run notes are still dropped when a later outage or auth error stops the run — changing run
+   status handling is out of scope." It treats the note the same way as the existing "imported but
+   not placed" note. Spec question, recorded below as non-blocking. Not a reason to send the work
+   back.
+2. **`clients/mealie.py:312`: a no-food line's user-typed quantity and unit are overwritten.**
+   Confirmed in mechanism. `_rewritten_entry` sets `quantity=0` and `unit=None` when no food was
+   parsed. For a parsed food, it replaces quantity and unit with the parse of the text alone.
+   - This is ADR-021's rule (plan criterion 3).
+   - It only happens when a user edits the line in Mealie between a failed read-back and the
+     finishing Approve. Lines created from a URL have quantity 0 and no unit.
+   - Non-blocking Low (L1): an edge case outside normal use, behaving as specified.
+3. **`services/suggestion.py:298`: overlapping approvals of one suggestion.** Confirmed as an edge
+   case.
+   - The second request's save fails the changed-line guard after the first has patched. It then
+     reports "weren't parsed" and caches its pre-patch detail.
+   - The cache corrects itself: the stale detail's `date_updated` differs from the list's, so the
+     next refresh reads the recipe again.
+   - Both requests may create the same food if both list before either creates.
+   - Overlapping approvals were already unguarded before this task, and no data in Mealie is lost.
+   - Non-blocking Low (L2): concurrent double submission is outside normal use.
+4. **`services/ingredient_parsing.py:80`: a PATCH that Mealie applied but that timed out is
+   reported as a parse failure.** Confirmed, and as specified. ADR-021 step 5 treats any
+   `MealieError` up to and including the save as a failure. The cache corrects itself on the next
+   refresh, as in 3. Non-blocking Low (L3): a misleading message in a rare case.
+5. **`services/ingredient_parsing.py:46`, `_Names.resolve`: names are matched without plurals,
+   abbreviations or aliases.** Confirmed, and as specified. ADR-021 step 3 and plan criterion 4 say
+   "matched by name, case ignored". The parser normally returns an id for a food or unit it knows,
+   so this path covers only names it did not recognise. Non-blocking Low (L4). Widening the match
+   would be an ADR-021 change.
 
 ## Issues
 
@@ -98,58 +105,65 @@ Blocking: none.
 
 Non-blocking:
 
-- **M1 (Medium): real Mealie v2.8 has not accepted the update PATCH in any recorded test.** Every
-  import could end in "; its ingredients weren't parsed" and leave orphan foods and units. It does
-  not block because:
-  - the design follows ADR-021 and the plan;
-  - the only recorded 500 came from a different body;
-  - PR CI runs the contract test with `MEALIE_TEST_REQUIRED=1` before merge.
+- **M1 (Medium): bf6c37e is unconfirmed against real Mealie.** It does not block because:
+  - the fix maps the exact values in the CI log to equal strings;
+  - the fake now reproduces both real spellings, so the service test would catch a regression;
+  - PR CI reruns the unchanged contract assertion with `MEALIE_TEST_REQUIRED=1` before merge.
 
-  Not run here, and not counted as passed. These criteria depend on that test: plan 2, 3 and 5,
-  plan 9 (`date_updated` parity) and plan 11, as they behave against real Mealie.
+  The contract tests were not run here and are not counted as passed. Plan criterion 9 depends on
+  this check as it behaves against real Mealie. (The first round's PATCH risk is resolved by the CI
+  log, as set out under Verdict.)
 - **L1 (Low):** a no-food line's user-entered quantity and unit are overwritten on the finishing
-  Approve (finding 2). This is ADR-specified behaviour in an edge case.
-- **L2 (Low):** overlapping approvals give a misleading suffix to the second request and a
-  temporarily stale cache entry (finding 3). This is concurrency outside normal use, and it
-  self-corrects.
-- **L3 (Low):** a PATCH that times out but was applied is reported as unparsed (finding 4). This is
-  specified by ADR-021, and the cache self-corrects.
+  Approve (finding 2). This is specified behaviour in an edge case.
+- **L2 (Low):** overlapping approvals give a misleading suffix, a stale cache entry until the next
+  refresh, and possibly a duplicate food (finding 3). This is concurrency outside normal use.
+- **L3 (Low):** a PATCH that was applied but timed out is reported as unparsed (finding 4). This is
+  specified, and the cache corrects itself.
 - **L4 (Low):** name matching ignores plurals, abbreviations and aliases (finding 5). This is
-  specified by ADR-021, and the parser usually returns ids.
-- **L5 (Low): the lock test does not exercise `list_units` or `create_unit`.** Its scripted parse
-  has no unit. The code path is the same as for foods (`_Names`), and no session is reachable from
-  `parse_imported`, so the gap is only in coverage.
+  specified, and the parser usually returns ids.
+- **L5 (Low):** the lock test does not exercise `list_units` or `create_unit`. The path is the same
+  `_Names` code, and `parse_imported` has no session, so the gap is coverage only.
 
-Spec questions (recorded here instead of `factory/decisions.md`, as the orchestrator instructed):
+Spec questions (recorded here only; the orchestrator said not to write `factory/decisions.md`):
 
-- Finding 1's suggested PUT contradicts ADR-021's rejection of PUT. Resolution: keep PATCH. Use the
-  plan's fallback only if CI's contract test shows a 500.
-- Findings 2, 4 and 5 follow ADR-021 as written. Resolution: they stand. Revisit only through an
-  ADR amendment.
+- **Finding 1** contradicts the recorded T060 plan decision that run notes are dropped when a later
+  outage or auth error stops the run. Resolution: the decision stands for this task. Keeping the
+  notes alongside the error would be a change to run status handling, so it belongs in a separate
+  task.
+- **Findings 2, 4 and 5** follow ADR-021 as written. Resolution: they stand. Revisit them only
+  through an ADR amendment.
 
 Follow-ups: one candidate task, "Harden imported-ingredient parsing". It covers:
 
-- if CI shows a 500, the PATCH fallback;
+- keeping run notes (including "weren't parsed") when a later step errors (finding 1);
 - leaving a no-food line's existing non-zero quantity and unit alone (L1);
 - matching units by abbreviation and plural, and foods by plural and aliases (L4);
 - adding units to the lock test (L5).
 
 ## Test Coverage Review
 
-- **Client (unit):** the request path, body and timeout for each new method. Reply mapping covers
-  null and blank names, a non-string note, and nine bad parser shapes, including a wrong length, a
-  bool and NaN. It also covers bad list and create replies, and the no-retry rule for POST and
-  PATCH. The PATCH body keeps keys, fills `originalText` and leaves blank and food lines unchanged.
-  It sends no PATCH for a changed line, a line that gained a food, a non-dict entry, an index out
-  of range, or a missing `settings`. Each would fail without the change.
+- **Client (unit):**
+  - request path, body and timeout for every new method;
+  - reply mapping for null and blank names, non-string notes, nine bad parser shapes, bad list and
+    create replies, and the no-retry rule for POST and PATCH;
+  - PATCH body rules, including refusals for a changed line, a line that gained a food, a non-dict
+    entry, an index out of range, and missing `settings`;
+  - new in bf6c37e: `date_updated` read the same way from the detail and the list for `Z`,
+    `+00:00`, naive, empty and null values. Each case fails without `_date_updated`.
+- **Fake:** `test_fake_mealie.py` now asserts the list's `+00:00` and the detail's `Z`, matching
+  real v2.8.
 - **Orchestration (integration, real client on FakeMealie):** existing ids, case-insensitive
-  matching, a single list call and a single create per name, and a no-food line creating no unit.
-  No targets means no request. It covers failure at each step and for 401 and unreachable, with
-  the log content checked, and the second-read fallback.
-- **Service:** suffix on an unplaced message with one import, the finishing Approve parsing,
-  auto-import notes in both directions, cache `date_updated` parity with no re-read on refresh,
-  and the extended lock test.
-- **Acceptance:** AT-054's five PRD examples through HTTP routes.
-- **Contract:** written for all seven methods, including cleanup of foods and units. Not run here
-  (M1).
+  matching, single list and create calls, a no-food line creating no unit, no targets means no
+  request, failure at each step including 401 and unreachable with the log checked, and the
+  second-read fallback.
+- **Service:**
+  - the suffix on an unplaced message, with one import;
+  - the finishing Approve parsing;
+  - auto-import notes, both when parsing fails and when it succeeds;
+  - the extended lock test;
+  - cache `date_updated` parity with no re-read on refresh. With the fake's two spellings, this
+    now guards the bf6c37e fix end to end.
+- **Acceptance:** the five PRD examples of AT-054, through HTTP routes.
+- **Contract:** written for all seven methods, with cleanup of foods and units. Not run here. In
+  CI, everything passed except the date assertion, which bf6c37e addresses (M1).
 - **Gap:** units are not covered in the lock test (L5).
