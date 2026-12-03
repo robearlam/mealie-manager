@@ -84,7 +84,7 @@ Binding decisions: `factory/adr/ADR-001` to `ADR-008`. This file is how to apply
 - Environment config only through `config.Settings` (`MEALIE_MANAGER_` prefix). Everything
   else is stored in SQLite settings.
 - Dates are `datetime.date`; timestamps are timezone-aware UTC `datetime`. "Today" comes from
-  the injected `Clock`.
+  the injected `Clock` and is the date in the process's local time zone, `TZ` (ADR-019).
 
 ## Style
 

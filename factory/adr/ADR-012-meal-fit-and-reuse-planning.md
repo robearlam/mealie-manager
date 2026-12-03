@@ -8,6 +8,9 @@ Amends ADR-006 (Objective, Algorithm, Seed, "Manual swaps offer only recipes the
 ADR-007 pipeline steps 6 and 7 (placement), and ADR-010 (what feeds the insight functions). Where
 they conflict, this ADR wins. The rest of those ADRs stands.
 
+Amended by ADR-019 (RUN-2026-12-03-PROJECT-ARCHREV): the upper bound uses the library-wide name
+weights.
+
 ## Context
 
 PRD 003 C4, C5, C5b and C6: a cooked slot only takes a recipe that suits its meal; the plan maximises

@@ -8,6 +8,8 @@ Accepted (RUN-2026-12-02-PROJECT-ARCHREV)
 
 Amends ADR-005 (ingredients, fake) and ADR-003 (how the scrape happy path is proven).
 
+Amended by ADR-019 (RUN-2026-12-03-PROJECT-ARCHREV): preview servings fall back to `recipeYield`.
+
 ## Context
 
 Mealie v2.8.0's `test-scrape-url` returns schema.org shape, with `recipeIngredient` as plain strings.
