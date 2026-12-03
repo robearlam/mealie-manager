@@ -379,7 +379,7 @@ task = "T054"
 path = "tests/acceptance/test_f41_best_reuse.py"
 milestone = "M7"
 increment = 6
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-043"
