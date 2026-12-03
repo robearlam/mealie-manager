@@ -768,3 +768,12 @@
 - T052 (RUN-2026-12-02-T052-PLAN): The smoke test plans one dinner starting tomorrow with default settings — low cost, and the suggestion target is still above zero.
 - T052 (RUN-2026-12-02-T052-PLAN): Mockup copy and size differences decided in T029 and T051 are not reopened — the task allows only layout fixes.
 - T052 (RUN-2026-12-02-T052-PLAN): A short README paragraph documents the new smoke variables — a hand-run test needs to be findable.
+
+## T059 plan (RUN-2026-12-03-T059-PLAN)
+
+- T059 (RUN-2026-12-03-T059-PLAN): Raw-key matching is `shared_ingredients` in `domain/suggestions.py`, built on the shared resolver — unit-testable and keeps reuse logic out of the service and template.
+- T059 (RUN-2026-12-03-T059-PLAN): Non-shared spans omit `data-shared` rather than carry `"false"` — the task says others do not carry it.
+- T059 (RUN-2026-12-03-T059-PLAN): The design standard is not edited; `data-shared` is noted for a later standards update — the task's scope does not clearly permit editing standards.
+- T059 (RUN-2026-12-03-T059-PLAN): Highlighting on reviewed cards keeps the current rule — how reuse is worked out is out of scope.
+- T059 (RUN-2026-12-03-T059-PLAN): The staple case is tested at unit and integration level, not in the acceptance file — the delivering task only removes skip markers there.
+- T059 (RUN-2026-12-03-T059-QA): `shared_ingredients` stays in `domain/suggestions.py` — the "plan figures come from `domain/insights.py`" rule covers summary, slot chips and savings; card highlighting is a membership view built on the shared resolver, so the plan decision stands (spec question, non-blocking).

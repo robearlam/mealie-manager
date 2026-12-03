@@ -34,7 +34,7 @@ from mealie_manager.domain.models import (
 )
 from mealie_manager.domain.planner import MAX_NODES, PlanOutcome, plan_meals, serving_note
 from mealie_manager.domain.slots import Slot, build_slots
-from mealie_manager.domain.suggestions import union_keys
+from mealie_manager.domain.suggestions import shared_ingredients, union_keys
 from mealie_manager.domain.variety import history_window, last_cooks
 from mealie_manager.services.classification import (
     ClassificationResult,
@@ -448,7 +448,7 @@ class PlanService:
                     target,
                     row.servings,
                     format_saving(delta),
-                    names_in & plan_keys,
+                    shared_ingredients(row.ingredients, labels, ignore, plan_keys),
                     label,
                     replaced,
                 )

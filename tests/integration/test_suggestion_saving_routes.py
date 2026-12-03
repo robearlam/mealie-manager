@@ -8,10 +8,11 @@ from tests.acceptance.helpers import (
     link_provider,
     page,
     post_plan,
+    set_planning,
     suggestion_id,
     suggestions,
 )
-from tests.fakes.fake_llm import FakeUrlFinder
+from tests.fakes.fake_llm import FakeClassifier, FakeUrlFinder
 from tests.fakes.fake_mealie import FakeMealie, ScrapeResult
 
 URL_A = "https://www.bbcgoodfood.com/recipes/chicken-onion"
@@ -82,6 +83,25 @@ def test_chips_for_names_the_plan_uses_and_pills_for_the_rest(
     pills = [e.text for e in spans if e.attrs["class"] == "pill-plain"]
     assert chips == ["chicken"]
     assert pills == ["onion", "salt"]
+
+
+def test_a_staple_is_not_highlighted_though_its_canonical_name_is_in_the_plan(
+    logged_in_client: TestClient,
+    fake_mealie: FakeMealie,
+    fake_finder: FakeUrlFinder,
+    fake_classifier: FakeClassifier,
+) -> None:
+    set_planning(logged_in_client, staples="chicken stock")
+    fake_classifier.label("chicken stock", "chicken", perishable=False)
+    fake_mealie.add_recipe("Chicken and rice", ["chicken", "rice"])
+    add_page(fake_mealie, URL_A, "Chicken rice soup", ["chicken stock", "rice"])
+    doc = _plan(logged_in_client, fake_finder, URL_A, days=1)
+
+    spans = {e.text: e for e in doc.elements if e.tag == "span" and e.attrs.get("class")}
+    assert spans["chicken stock"].attrs["class"] == "pill-plain"
+    assert "data-shared" not in spans["chicken stock"].attrs
+    assert spans["rice"].attrs["class"] == "chip"
+    assert spans["rice"].attrs.get("data-shared") == "true"
 
 
 def test_servings_are_shown_only_when_known_and_saving_always(
