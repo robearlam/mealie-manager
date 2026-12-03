@@ -1,5 +1,6 @@
 """Approve, deny and find-more routes for web suggestions (F07)."""
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -14,6 +15,7 @@ from tests.acceptance.helpers import (
     plan_id,
     post_plan,
     set_password,
+    set_planning,
     slot,
     suggestion_id,
     suggestions,
@@ -211,6 +213,47 @@ def test_find_more_searches_once_and_reports_no_shortfall(
     assert len(fake_finder.calls) == before + 1
     assert len(suggestions(page(response))) == 2
     assert not page(response).has("discovery-status")
+
+
+def test_find_more_shows_once_with_suggestions_and_after_a_review(
+    logged_in_client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+) -> None:
+    created, number = _propose(logged_in_client, fake_mealie, fake_finder)
+    assert len(page(logged_in_client.get(f"/plans/{created}")).all("find-more")) == 1
+    doc = page(logged_in_client.post(f"/suggestions/{number}/deny", headers=HX))
+    assert len(doc.all("find-more")) == 1
+    assert len(doc.all("suggestion-status")) == 1
+
+
+def test_find_more_shows_without_suggestions(
+    logged_in_client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+) -> None:
+    fake_mealie.add_recipe("Chicken stir-fry", ["chicken", "rice"])
+    fake_finder.urls = []
+    link_provider(logged_in_client)
+    doc = page(post_plan(logged_in_client, days=1))
+    assert len(doc.all("find-more")) == 1
+    assert not doc.has("suggestions")
+
+
+@pytest.mark.parametrize("headers", [{}, HX])
+def test_find_more_with_nothing_to_search_for_does_nothing(
+    logged_in_client: TestClient,
+    fake_mealie: FakeMealie,
+    fake_finder: FakeUrlFinder,
+    headers: dict[str, str],
+) -> None:
+    fake_mealie.add_recipe("Chicken stir-fry", ["chicken", "rice"])
+    link_provider(logged_in_client)
+    set_planning(logged_in_client, suggestion_count=0)
+    created = plan_id(post_plan(logged_in_client, days=1))
+    response = logged_in_client.post(f"/plans/{created}/suggestions/find", headers=headers)
+    assert response.status_code == 200
+    assert fake_finder.calls == []
+    assert not [r for r in fake_mealie.requests if r.url.path.endswith("test-scrape-url")]
+    doc = page(response)
+    assert not doc.has("discovery-status")
+    assert len(doc.all("find-more")) == 1
 
 
 def test_find_more_shows_a_provider_failure(

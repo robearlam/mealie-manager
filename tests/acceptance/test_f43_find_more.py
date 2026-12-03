@@ -2,8 +2,6 @@
 
 from collections.abc import Sequence
 
-import pytest
-
 from mealie_manager.clients.llm.base import LlmUnavailableError
 from tests.acceptance.helpers import (
     add_page,
@@ -17,7 +15,6 @@ from tests.acceptance.helpers import (
 URL = "https://www.bbcgoodfood.com/recipes/chicken-rice"
 
 
-@pytest.mark.skip(reason="pending: F43 find more")
 def test_f43_find_more_after_a_failed_search_finds_suggestions(
     logged_in_client, fake_mealie, fake_finder, monkeypatch
 ):
@@ -50,7 +47,6 @@ def test_f43_find_more_after_a_failed_search_finds_suggestions(
     assert len(suggestions(page(again))) == 1
 
 
-@pytest.mark.skip(reason="pending: F43 find more")
 def test_f43_no_provider_means_no_find_more(logged_in_client, fake_mealie):
     """PRD C4: no AI provider linked → no Find more."""
     fake_mealie.add_recipe("Chicken stir-fry", ["chicken", "rice"])

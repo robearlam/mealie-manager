@@ -388,7 +388,7 @@ task = "T056"
 path = "tests/acceptance/test_f42_auto_import_slots.py"
 milestone = "M7"
 increment = 6
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-044"
@@ -397,7 +397,7 @@ task = "T056"
 path = "tests/acceptance/test_f43_find_more.py"
 milestone = "M7"
 increment = 6
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-045"

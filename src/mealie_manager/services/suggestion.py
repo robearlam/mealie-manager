@@ -107,16 +107,38 @@ class _Run:
     stored: int = 0
     notes: list[str] = field(default_factory=list)
     replied: bool = False  # whether any search has answered
+    # this run's pending suggestions: target slot -> (fake recipe id, title)
+    virtual: dict[SlotKey, tuple[str, str]] = field(default_factory=dict)
 
     def extend(self, names: Mapping[str, int], title: str, key: SlotKey | None) -> None:
-        """Count an accepted suggestion as cooked in its target slot, if it has one."""
+        """Count a pending suggestion as cooked in its target slot, if it has one."""
         if key is None:
             return
         self.claimed.add(key)
         fake_id = f"web:{self.stored}"
         self.resolved[fake_id] = names
+        self.virtual[key] = (fake_id, title)
+        self._put(key, fake_id, title)
+
+    def reload(
+        self,
+        states: dict[SlotKey, SlotState],
+        key: SlotKey,
+        recipe_id: str,
+        names: Mapping[str, int],
+    ) -> None:
+        """Take the stored slots after an auto-import into ``key``, keeping this run's pending
+        suggestions in place except where leftovers now are (ADR-019)."""
+        self.claimed.add(key)
+        self.resolved[recipe_id] = names
+        self.states = states
+        for slot, (fake_id, title) in self.virtual.items():
+            if states[slot].kind is not SlotKind.LEFTOVER:
+                self._put(slot, fake_id, title)
+
+    def _put(self, key: SlotKey, recipe_id: str, title: str) -> None:
         old = self.states[key]
-        self.states[key] = SlotState(old.date, old.meal, SlotKind.RECIPE, fake_id, title)
+        self.states[key] = SlotState(old.date, old.meal, SlotKind.RECIPE, recipe_id, title)
 
 
 class SuggestionService:
@@ -242,8 +264,8 @@ class SuggestionService:
             return ReviewResult(row.plan_id, ReviewOutcome.UNCHANGED, SUGGESTION_ALREADY_DENIED)
         return self._import_and_apply(row, "approved")[0]
 
-    def _import_and_apply(self, row: Suggestion, status: str) -> tuple[ReviewResult, bool]:
-        """Import the row's URL, record ``status`` and place it; whether it was placed (F07, F08).
+    def _import_and_apply(self, row: Suggestion, status: str) -> tuple[ReviewResult, str | None]:
+        """Import the row's URL, record ``status`` and place it; the recipe id if placed (F07, F08).
 
         The one path shared by approval and allow-listed auto-import. A Mealie failure writes
         nothing to the row.
@@ -252,12 +274,13 @@ class SuggestionService:
             detail = self._client.get_recipe(self._client.create_from_url(row.url))
         except MealieError as exc:
             text = SUGGESTION_IMPORT_FAILED.format(title=row.title, error=exc.user_message)
-            return ReviewResult(row.plan_id, ReviewOutcome.FAILED, text), False
+            return ReviewResult(row.plan_id, ReviewOutcome.FAILED, text), None
         self._library.add(detail)
         self._suggestions.set_status(row.id, status, mealie_recipe_id=detail.id)
         self._session.commit()
         applied = self._apply(row, detail.id)
-        return ReviewResult(row.plan_id, ReviewOutcome.IMPORTED, applied.message), applied.placed
+        result = ReviewResult(row.plan_id, ReviewOutcome.IMPORTED, applied.message)
+        return result, detail.id if applied.placed else None
 
     def _apply(self, row: Suggestion, recipe_id: str) -> _Applied:
         """Put the imported recipe in its target slot when still valid; the message to show."""
@@ -308,6 +331,7 @@ class SuggestionService:
         if plan is None:
             return None
         rows = self._plans.slots(plan_id)
+        states = self._states(plan_id)
         settings = self._settings.get()
         library = self._library.cached()
         staple_keys = staple_set(settings.staples)
@@ -315,7 +339,6 @@ class SuggestionService:
         resolved: dict[str, Mapping[str, int]] = {
             recipe.id: resolve(recipe.ingredient_keys, labels, staple_keys) for recipe in library
         }
-        states = {(row.date, row.meal): _state(row) for row in rows}
         cooked = {s.recipe_id for s in states.values() if s.kind is SlotKind.RECIPE}
         plan_keys = frozenset().union(*(resolved.get(i or "", {}).keys() for i in cooked))
         known = {normalise_url(r.org_url) for r in library if r.org_url}
@@ -342,6 +365,10 @@ class SuggestionService:
             seen={url for url in stored if url},
             claimed=pending,
         )
+
+    def _states(self, plan_id: int) -> dict[SlotKey, SlotState]:
+        """The plan's slots as stored now."""
+        return {(row.date, row.meal): _state(row) for row in self._plans.slots(plan_id)}
 
     def _process(
         self, run: _Run, urls: list[str], target: int, reporter: ProgressReporter
@@ -394,22 +421,31 @@ class SuggestionService:
             target_slot_id=target,
         )
         self._session.commit()  # before any further call to Mealie or the classifier (ADR-015)
-        placed = True
         if self._sites.rule_for(host) is SiteRuleKind.ALLOW:
-            row = self._suggestions.get(suggestion_id)
-            if row is None:
-                return
-            result, placed = self._import_and_apply(row, "auto_imported")
-            if result.outcome is ReviewOutcome.FAILED:
-                self._suggestions.delete(suggestion_id)
-                self._session.commit()
-                logger.warning("Auto-import dropped %s: %s", url, result.message)
-                return
-            if not placed:
-                run.notes.append(result.message)
+            self._auto_import(run, suggestion_id, names, choice.slot)
+            return
         run.stored += 1
-        if placed:
-            run.extend(names, title, choice.slot)
+        run.extend(names, title, choice.slot)
+
+    def _auto_import(
+        self, run: _Run, suggestion_id: int, names: Mapping[str, int], key: SlotKey | None
+    ) -> None:
+        """Import an allow-listed suggestion at once; a placed one reloads the slots (F08)."""
+        row = self._suggestions.get(suggestion_id)
+        if row is None:
+            return
+        url = row.url
+        result, recipe_id = self._import_and_apply(row, "auto_imported")
+        if result.outcome is ReviewOutcome.FAILED:
+            self._suggestions.delete(suggestion_id)
+            self._session.commit()
+            logger.warning("Auto-import dropped %s: %s", url, result.message)
+            return
+        run.stored += 1
+        if recipe_id is None:
+            run.notes.append(result.message)
+        elif key is not None:
+            run.reload(self._states(run.plan_id), key, recipe_id, names)
 
     def _fit(self, run: _Run, title: str, keys: frozenset[str]) -> SuggestionFit | None:
         """The suggestion's names and meals, or None when it is dropped (N2, C8).
