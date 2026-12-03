@@ -1,46 +1,65 @@
 # T056 Build — Auto-import slots and Find more
 
 Task: T056
-Run: RUN-2026-12-03-T056-BUILD
+Run: RUN-2026-12-03-T056-BUILD-2
 Base commit: c9dd3cb43234bc27000b27c1143991eaab4f09dc
+Previous pass: RUN-2026-12-03-T056-BUILD (code commit 86ac198)
 
 ## Summary
 
-- After a placed auto-import, discovery reloads the slot states from the database, counts the
-  imported recipe's names under its Mealie id, and re-applies this run's pending placements except
-  on slots that are now leftovers (`_Run.reload`, `SuggestionService._auto_import` and `_states`).
-- `_import_and_apply` now returns the recipe id when it was placed, else `None`.
-- The suggestion status line and the Find more form moved out of the `suggestions` section, so both
-  show on a plan with no suggestions. No CSS, route, schema or CI change.
+Fix pass after Ship (RUN-2026-12-03-T056-SHIP) sent the task back: "factory/validate all failed
+before push". **The failure was not reproduced, its cause is unknown, and nothing was fixed.** No
+source, test or CI file changed in this pass; only this record did.
+
+What is known about the failed run, from the factory's trace (`.factory/traces/events.jsonl`,
+2026-12-03T04:37:53Z):
+
+- lint passed and typecheck passed; only `test` failed (exit 1, 118.96s). Passing runs in the same
+  task took 115s to 118s, so the duration says nothing about the cause.
+- The trace records no test names or output. No Ship log with the pytest output was found; the
+  session log read (`.factory/logs/session-20261203T042148Z.json`) holds only the orchestrator's
+  summary. So the failing test is unknown, and it may or may not be one this task touched.
+
+The T056 work itself, unchanged from the previous pass: after a placed auto-import, discovery
+reloads the slot states and re-applies this run's pending placements except on leftover slots; the
+suggestion status line and the Find more form now show on a plan with no suggestions.
+
+An intermittent failure is suspected, since the same code has passed every other run, but that is
+an inference. It can recur at Ship.
 
 ## Files Changed
 
-- `src/mealie_manager/services/suggestion.py`
-- `src/mealie_manager/web/templates/partials/plan_grid.html`
-- `factory/backlog/acceptance.toml`
-- `tests/acceptance/test_f42_auto_import_slots.py`, `tests/acceptance/test_f43_find_more.py`: skip
-  markers removed, plus the `import pytest` that then became unused (lint F401).
-- `tests/integration/test_suggestion_service.py`: four new tests; `Env.plan` takes a leftover mode.
-- `tests/integration/test_suggestion_routes.py`: new tests for criteria 6 to 8.
-- `tests/browser/test_suggestions.py`: plan with no suggestions, screenshots at 1280 and 390,
-  button height of at least 44px and no horizontal scroll at 390.
+- This pass: `factory/work/T056/build.md` only.
+- Task so far (86ac198): `src/mealie_manager/services/suggestion.py`,
+  `src/mealie_manager/web/templates/partials/plan_grid.html`, `factory/backlog/acceptance.toml`,
+  `tests/acceptance/test_f42_auto_import_slots.py`, `tests/acceptance/test_f43_find_more.py`,
+  `tests/integration/test_suggestion_service.py`, `tests/integration/test_suggestion_routes.py`,
+  `tests/browser/test_suggestions.py`.
 
 ## Validation Evidence
 
-- First `factory/validate all`: lint FAIL (two unused `pytest` imports), typecheck FAIL (slot key
-  type in a new test), test PASS. Both fixed in one round.
-- `uv run pytest tests/browser/test_suggestions.py -q`: 1 passed.
-- Final `factory/validate all`: PASS (3/3).
+All runs below were on the code at 28df6a4, and all passed.
+
+- `factory/validate all`, four times in this pass: each PASS (3/3).
   - lint: PASS (234 files formatted)
   - typecheck: PASS (229 source files)
-  - test: PASS, 1664 passed, 46 skipped, 12 deselected. Contract tests skip without
-    `MEALIE_TEST_URL`.
-- Visual check (criterion 9): read `test-results/suggestion-cards-{1280,390}.png` and
-  `test-results/find-more-no-suggestions-{1280,390}.png` against
-  `factory/design/screens/web-suggestions.png`. Cards are unchanged by this task; Find more sits
-  below the cards, or below the notice when there are none. The mockup has no Find more control.
-- `factory/validate screens` is not configured in this project, so it was not run and no
-  `factory/screens/` image was saved.
+  - test: PASS each time, 1664 passed, 46 skipped, 12 deselected (116s to 117s of pytest time).
+    Contract tests skip without `MEALIE_TEST_URL`.
+- The orchestrator reported one more `factory/validate all` PASS (3/3) with the same counts before
+  this pass.
+- `uv run --locked pytest tests/browser/test_suggestions.py` listed 15 times with
+  `--keep-duplicates -q`: 15 passed.
+- `uv run --locked pytest tests/browser`, twice: 33 passed each time.
+- `uv run --locked pytest tests/integration/test_suggestion_service.py
+  tests/integration/test_suggestion_routes.py tests/acceptance/test_f42_auto_import_slots.py
+  tests/acceptance/test_f43_find_more.py -q`, four separate processes (so four hash seeds): 90
+  passed each time.
+
+Not tried: running under CPU load, forcing particular `PYTHONHASHSEED` values or another `TZ`, and
+reproducing the environment of the factory process that runs Ship.
+
+By reading only: the T056 tests use `FixedClock` and explicit seeds, and the failed run was at
+15:37 local (04:37 UTC), not near midnight in either, so a date boundary looks unlikely.
 
 ## Acceptance Tests Enabled
 
@@ -49,9 +68,14 @@ Base commit: c9dd3cb43234bc27000b27c1143991eaab4f09dc
 
 ## Assumptions and Follow-ups
 
+- Follow-up for the factory: Ship keeps no output from a failed `factory/validate all`, although its
+  send-back reason points to the Build report. Saving that output would make a recurrence
+  diagnosable.
+- If Ship fails again, capture the failing test name before another fix pass.
 - A status message on a plan with no suggestions has no route test of its own; the template holds a
   single copy of the line, and the with-suggestions test asserts it appears once.
-- `factory/decisions.md` was already modified before this pass and is not in the commit.
+- The visual check from the previous pass was not repeated, as no UI file changed.
+  `factory/validate screens` is not configured in this project.
 
 ## Standards Additions
 
