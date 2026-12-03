@@ -797,3 +797,11 @@
 - T057 (RUN-2026-12-03-T057-PLAN): A successful second Approve of a former auto-import sets `approved` — the increment 6 intake says so and AT-048 asserts it.
 - T057 (RUN-2026-12-03-T057-PLAN): An auto-import whose read-back fails is logged at warning with its URL and error text — this matches the existing dropped-import log and holds no secret.
 - T057 (RUN-2026-12-03-T057-QA): After Regenerate, an unread import (slug stored, read-back still failing) is deleted as ADR-018 decides, so if Mealie keeps failing to return that recipe a later search can import its URL again — spec question, non-blocking; needs a persistent detail-read failure, and keeping such URLs out of later searches would need an ADR-018 amendment.
+
+## T058 plan (RUN-2026-12-03-T058-PLAN)
+
+- T058 (RUN-2026-12-03-T058-PLAN): A "Nothing new to save" save sets the plan to `saved` — all of ADR-018's conditions hold there, and a plan left `partial` by the upgrade or by clearing a failed slot would otherwise never leave it.
+- T058 (RUN-2026-12-03-T058-PLAN): The plan status is decided from the recipes still left to add, not from `list_error` — it is the ADR's wording, and a failed creation or addition always leaves a recipe to add.
+- T058 (RUN-2026-12-03-T058-PLAN): The `0011` backfill is raw SQL with ids in date then slot-id order — revisions must not depend on current models, and the record is only tested for membership.
+- T058 (RUN-2026-12-03-T058-QA): The `0011` backfill counts only `saved` recipe slots, as ADR-018 says, so a recipe that reached the list before the upgrade and whose slot was edited (now `pending`) is added again on the next save — spec question, non-blocking; the code before T058 re-added such rows too, so it is no regression, and covering it would need an ADR-018 amendment (for example, counting every recipe slot with a stored entry id).
+- T058 (RUN-2026-12-03-T058-QA): A list deleted by hand in Mealie, or a saved recipe deleted there, makes every later save retry the addition, report "Shopping list failed" and keep the plan `partial` — spec question, non-blocking; it follows ADR-018's retry rule and the task's out-of-scope list, and recreating a missing list would need a new decision.
