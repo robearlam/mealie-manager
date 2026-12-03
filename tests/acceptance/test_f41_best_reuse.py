@@ -13,7 +13,6 @@ LIBRARY = {
 }
 
 
-@pytest.mark.skip(reason="pending: F41 best reuse")
 @pytest.mark.parametrize("seed", [1, 2, 3, 4, 5, 6, 7, 8])
 def test_f41_labels_that_merge_names_still_give_the_best_plan(
     logged_in_client, fake_mealie, fake_classifier, seed

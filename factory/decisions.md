@@ -825,3 +825,10 @@
 - T053 (RUN-2026-12-03-T053-PLAN): `FakeMealie` sends `recipeYield` as `"<n> servings"` with no switch for other shapes — it matches the recorded reply, and tests needing other shapes script their own reply.
 - T053 (RUN-2026-12-03-T053-PLAN): The existing recorded-reply assertion `servings is None` becomes `== 6` — the task requires it.
 - T053 (RUN-2026-12-03-T053-QA): A second measure whose unit is not in `_UNITS` loses only `/ <quantity>` and keeps its unit (`1 cup / 8 fl oz milk` → `fl oz milk`) — spec question, non-blocking; ADR-019 makes the unit optional, the plan lists unknown units as out of scope, and such lines were as bad or worse before T053.
+
+## T054 plan (RUN-2026-12-03-T054-PLAN)
+
+- T054 (RUN-2026-12-03-T054-PLAN): The fix changes only how `_library` computes `totals`; no tighter bound is added — ADR-019 rejects one as not needed for correctness.
+- T054 (RUN-2026-12-03-T054-PLAN): The 3,000 cases run in one looping test in `tests/unit/test_planner_bound.py`, allowed to exceed the 50 ms unit guideline — the task asks for a unit test of that size, and 3,000 parametrised items would swamp the test report.
+- T054 (RUN-2026-12-03-T054-PLAN): The random cases also vary the no-repeat window, history and meal fit — these shape the search space that "complete" covers, including when slots are empty.
+- T054 (RUN-2026-12-03-T054-PLAN): The test fixes `monotonic` and keeps the default node budget, and requires every case to be complete — the result must not depend on machine speed, and no case may pass by being skipped.

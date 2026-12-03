@@ -59,7 +59,11 @@ class PlanOutcome:
 
 @dataclass(frozen=True, slots=True)
 class _Library:
-    """Per recipe (in planner order): resolved name ids, their total weight, last cook, fits."""
+    """Per recipe (in planner order): resolved name ids, their total weight, last cook, fits.
+
+    A total sums the library-wide weights of the recipe's names, the same weights the score uses,
+    so the search bound is never below what the recipe can add (ADR-019).
+    """
 
     names: list[tuple[int, ...]]
     totals: list[int]
@@ -258,7 +262,7 @@ def _library(
     every_meal = frozenset(Meal)
     return _Library(
         names=[tuple(ids[name] for name in recipe) for recipe in resolved],
-        totals=[sum(recipe.values()) for recipe in resolved],
+        totals=[sum(weights[name] for name in recipe) for recipe in resolved],
         weight=list(weights.values()),
         last_cook=[history.get(recipe.id) for recipe in ordered],
         has_leftover=[leftover_portions(r.servings, people) >= people for r in ordered],
