@@ -13,14 +13,17 @@ from sqlalchemy.orm import Session
 from mealie_manager.clients.llm.base import LlmUnavailableError
 from mealie_manager.clients.mealie import MealieAuthError, MealieClient
 from mealie_manager.clock import FixedClock
-from mealie_manager.db.models import AppSettings, PlanSlot, Suggestion
+from mealie_manager.db.models import AppSettings, PlanSlot, RecipeCache, Suggestion
 from mealie_manager.db.repositories import DeniedUrlRepository
 from mealie_manager.db.session import make_engine, make_session_factory, run_migrations
 from mealie_manager.domain.edits import SlotState
 from mealie_manager.domain.models import (
+    IngredientUpdate,
     LeftoverMode,
     Meal,
     MealplanEntry,
+    NamedRef,
+    ParsedIngredient,
     PlanRequest,
     RecipeToClassify,
     ScrapePreview,
@@ -1203,6 +1206,23 @@ def test_no_write_transaction_is_open_during_network_calls(cenv: ClassifiedEnv) 
             unlocked("create")
             return super().create_from_url(url)
 
+        def parse_ingredients(self, lines: Sequence[str]) -> tuple[ParsedIngredient, ...]:
+            unlocked("parse")
+            return super().parse_ingredients(lines)
+
+        def list_foods(self) -> tuple[NamedRef, ...]:
+            unlocked("foods")
+            return super().list_foods()
+
+        def create_food(self, name: str) -> NamedRef:
+            unlocked("food")
+            return super().create_food(name)
+
+        def save_parsed_ingredients(self, slug: str, updates: Sequence[IngredientUpdate]) -> None:
+            unlocked("save")
+            super().save_parsed_ingredients(slug, updates)
+
+    cenv.mealie.parse_as("rice", quantity=1, unit=None, food="rice", note="")
     _pages(cenv)
     cenv.attach(Classifier())
     cenv.finder = Finder(replies=[[URL, URL2, URL3]])
@@ -1213,6 +1233,7 @@ def test_no_write_transaction_is_open_during_network_calls(cenv: ClassifiedEnv) 
     result = cenv.service(client).discover(cenv.plan(), max_requests=3)
     assert result.stored == 2
     assert {"search", "classify", "scrape", "create"} <= set(checked)
+    assert {"parse", "foods", "food", "save"} <= set(checked)
     assert (checked.count("scrape"), checked.count("create")) == (3, 2)
 
 
@@ -1227,3 +1248,70 @@ def test_reply_text_is_never_stored_or_sent_to_mealie(env: Env) -> None:
         values = [stored.url, stored.domain, stored.title, stored.status, *stored.ingredients]
         assert not any("FULLRECIPE" in str(value) for value in values)
     assert not any(b"FULLRECIPE" in request.content for request in env.mealie.requests)
+
+
+# -- parsed ingredients (F53, ADR-021) -----------------------------------------------------------
+
+NOT_PARSED = "; its ingredients weren't parsed"
+
+
+def test_failed_parse_suffixes_an_unplaced_message_and_imports_once(env: Env) -> None:
+    _, row = _proposed(env)
+    env.session.execute(update(Suggestion).values(target_slot_id=None))
+    env.session.commit()
+    env.mealie.fail_parser()
+    result = env.service().approve(row.id)
+    assert result is not None
+    assert result.unparsed
+    assert result.message == (
+        "Imported Chicken rice bowl. Pick it from a slot's options" + NOT_PARSED
+    )
+    assert env.rows()[0].status == "approved"
+    assert "Chicken rice bowl" in _cached_names(env)
+    assert len(_creates(env)) == 1
+
+
+def test_finishing_approve_after_a_failed_read_back_parses(env: Env) -> None:
+    env.mealie.parse_as("rice", quantity=1, unit=None, food="rice", note="")
+    _, row = _proposed(env)
+    _read_back_failed(env, row)
+    assert env.mealie.food_names == []
+    env.mealie.allow_detail_on("chicken-rice-bowl")
+    result = env.service().approve(row.id)
+    assert result is not None
+    assert not result.unparsed
+    assert env.mealie.food_names == ["rice"]
+    assert len(_creates(env)) == 1
+
+
+def test_unplaced_auto_import_with_a_failed_parse_gives_one_note(env: Env) -> None:
+    _chicken(env)
+    add_page(env.mealie, URL, "Tofu", ["tofu"])
+    env.sites.add("bbcgoodfood.com", "allow")
+    env.mealie.fail_parser()
+    env.finder.urls = [URL]
+    result = env.service().discover(env.plan())
+    assert result.status == "Imported Tofu. Pick it from a slot's options" + NOT_PARSED
+
+
+def test_successful_placed_auto_import_gives_no_note(env: Env) -> None:
+    _chicken(env)
+    add_page(env.mealie, URL, "One", ["chicken", "rice"])
+    env.sites.add("bbcgoodfood.com", "allow")
+    env.finder.urls = [URL]
+    result = env.service().discover(env.plan(2))
+    assert (result.stored, result.status) == (1, None)
+
+
+def test_the_parsed_recipe_is_cached_as_mealie_lists_it(env: Env) -> None:
+    env.mealie.parse_as("rice", quantity=1, unit=None, food="rice", note="")
+    _, row = _proposed(env)
+    env.service().approve(row.id)
+    recipe = _imported(env)
+    library = LibraryService(env.session, env.client)
+    cached = {r.mealie_id: r.date_updated for r in env.session.scalars(select(RecipeCache))}
+    assert cached[recipe.id] == recipe.date_updated
+    before = len(env.mealie.requests)
+    library.refresh()
+    paths = [r.url.path for r in env.mealie.requests[before:]]
+    assert f"/api/recipes/{recipe.slug}" not in paths

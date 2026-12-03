@@ -100,6 +100,33 @@ class IngredientLine:
 
 
 @dataclass(frozen=True, slots=True)
+class NamedRef:
+    """A Mealie food or unit; the parser may name one that has no id yet."""
+
+    name: str
+    id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ParsedIngredient:
+    """One result of Mealie's ingredient parser (ADR-021)."""
+
+    quantity: float
+    unit: NamedRef | None
+    food: NamedRef | None
+    note: str
+
+
+@dataclass(frozen=True, slots=True)
+class IngredientUpdate:
+    """One recipe line to rewrite: its position, the text that was parsed and the result."""
+
+    index: int
+    text: str
+    parsed: ParsedIngredient
+
+
+@dataclass(frozen=True, slots=True)
 class ScrapePreview:
     """What Mealie's test-scrape found at a URL; nothing was written."""
 
