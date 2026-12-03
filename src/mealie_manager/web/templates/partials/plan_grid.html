@@ -105,15 +105,13 @@
       </li>
       {% endfor %}
     </ul>
-    {% if suggestion_status %}<p role="status" data-testid="suggestion-status">{{ suggestion_status }}</p>{% endif %}
-    {% if ai_enabled %}
-    <form method="post" action="/plans/{{ plan.id }}/suggestions/find" hx-post="/plans/{{ plan.id }}/suggestions/find" hx-target="#plan-grid" hx-swap="outerHTML" hx-disabled-elt="find button" data-testid="find-more">
-      <button type="submit" class="btn btn-secondary">Find more</button>
-    </form>
-    {% endif %}
   </section>
-  {% elif suggestion_status %}
-  <p role="status" data-testid="suggestion-status">{{ suggestion_status }}</p>
+  {% endif %}
+  {% if suggestion_status %}<p role="status" data-testid="suggestion-status">{{ suggestion_status }}</p>{% endif %}
+  {% if ai_enabled %}
+  <form method="post" action="/plans/{{ plan.id }}/suggestions/find" hx-post="/plans/{{ plan.id }}/suggestions/find" hx-target="#plan-grid" hx-swap="outerHTML" hx-disabled-elt="find button" data-testid="find-more">
+    <button type="submit" class="btn btn-secondary">Find more</button>
+  </form>
   {% endif %}
   <div class="plan-actions">
     <form method="post" action="/plans/{{ plan.id }}/regenerate" hx-post="/plans/{{ plan.id }}/regenerate" hx-target="#run-overlay" hx-swap="innerHTML" hx-disabled-elt="find button" data-testid="regenerate">

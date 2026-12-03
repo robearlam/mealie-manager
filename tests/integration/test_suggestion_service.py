@@ -16,6 +16,7 @@ from mealie_manager.clock import FixedClock
 from mealie_manager.db.models import AppSettings, PlanSlot, Suggestion
 from mealie_manager.db.repositories import DeniedUrlRepository
 from mealie_manager.db.session import make_engine, make_session_factory, run_migrations
+from mealie_manager.domain.edits import SlotState
 from mealie_manager.domain.models import (
     LeftoverMode,
     Meal,
@@ -23,6 +24,7 @@ from mealie_manager.domain.models import (
     PlanRequest,
     RecipeToClassify,
     ScrapePreview,
+    SlotKind,
 )
 from mealie_manager.services.classification import ClassificationService
 from mealie_manager.services.denied_urls import DeniedUrlsService
@@ -30,7 +32,7 @@ from mealie_manager.services.library import LibraryService
 from mealie_manager.services.planning import PlanService
 from mealie_manager.services.providers import ProviderService
 from mealie_manager.services.site_rules import SiteRulesService
-from mealie_manager.services.suggestion import SuggestionService
+from mealie_manager.services.suggestion import SuggestionService, _Run
 from tests.acceptance.helpers import add_page
 from tests.conftest import TEST_SECRET_KEY
 from tests.fakes.fake_llm import FakeClassifier, FakeUrlFinder
@@ -95,11 +97,9 @@ class Env:
             self.clock,
         )
 
-    def plan(self, days: int = 1) -> int:
+    def plan(self, days: int = 1, leftovers: LeftoverMode = LeftoverMode.NONE) -> int:
         library = LibraryService(self.session, self.client)
-        request = PlanRequest(
-            dt.date(2026, 12, 1), days, 2, (Meal.DINNER,), LeftoverMode.NONE, seed=1
-        )
+        request = PlanRequest(dt.date(2026, 12, 1), days, 2, (Meal.DINNER,), leftovers, seed=1)
         return PlanService(self.session, library, self.clock, self.client).create(request)
 
     def count(self, value: int) -> None:
@@ -964,6 +964,83 @@ def test_a_mealie_error_ends_the_searches_with_only_its_message(env: Env) -> Non
     result = env.service(flaky).discover(env.plan(), max_requests=3)
     assert (result.stored, result.status) == (1, "Mealie rejected the API key (401)")
     assert len(env.finder.calls) == 1
+
+
+# -- slots after an auto-import (ADR-019) --------------------------------------------------------
+
+
+def _slot_ids(env: Env) -> list[int]:
+    """Slot ids in date order."""
+    return [row.id for row in env.session.scalars(select(PlanSlot).order_by(PlanSlot.date))]
+
+
+def test_second_auto_import_targets_the_slot_leftovers_did_not_take(env: Env) -> None:
+    add_page(env.mealie, URL, "One", ["beef", "carrot"], servings=4)
+    add_page(env.mealie, URL2, "Two", ["lentils", "onion"], servings=4)
+    env.sites.add("bbcgoodfood.com", "allow")
+    env.sites.add("seriouseats.com", "allow")
+    env.finder.urls = [URL, URL2]
+    plan_id = env.plan(3, LeftoverMode.SAME_MEAL)
+    assert env.service().discover(plan_id).status is None
+    second = env.rows()[1]
+    assert (second.placement, second.target_slot_id) == ("fill", _slot_ids(env)[2])
+
+
+def test_pending_slots_and_the_imported_slot_stay_taken_after_a_reload(env: Env) -> None:
+    add_page(env.mealie, URL, "One", ["chicken", "rice"])
+    add_page(env.mealie, URL2, "Two", ["chicken", "peppers"])
+    add_page(env.mealie, URL3, "Three", ["rice", "peppers"])
+    env.sites.add("bbcgoodfood.com", "allow")
+    env.finder.urls = [URL2, URL, URL3]
+    assert env.service().discover(env.plan(3)).stored == 3
+    assert [row.target_slot_id for row in env.rows()] == _slot_ids(env)
+
+
+def test_no_fill_target_on_a_slot_that_became_a_leftover(env: Env) -> None:
+    add_page(env.mealie, URL, "One", ["chicken", "rice"], servings=4)
+    add_page(env.mealie, URL2, "Two", ["chicken", "peppers"], servings=4)
+    add_page(env.mealie, URL3, "Three", ["rice", "peppers"], servings=4)
+    env.sites.add("bbcgoodfood.com", "allow")
+    env.finder.urls = [URL2, URL, URL3]
+    assert env.service().discover(env.plan(3, LeftoverMode.SAME_MEAL)).stored == 3
+    first, imported, third = env.rows()
+    days = _slot_ids(env)
+    assert (first.target_slot_id, imported.target_slot_id) == (days[0], days[1])
+    assert _slot(env, days[2]).kind == "leftover"
+    assert (third.placement, third.target_slot_id) == ("none", None)
+
+
+def test_reload_keeps_virtual_placements_except_over_leftovers() -> None:
+    first, second, third = ((dt.date(2026, 12, day), "dinner") for day in (1, 2, 3))
+
+    def state(key: tuple[dt.date, str], kind: SlotKind) -> SlotState:
+        return SlotState(key[0], key[1], kind, None, None)
+
+    run = _Run(
+        plan_id=1,
+        states={key: state(key, SlotKind.EMPTY) for key in (first, second, third)},
+        slot_ids={},
+        resolved={},
+        plan_keys=frozenset(),
+        labels={},
+        staple_keys=frozenset(),
+        no_repeat_days=14,
+        library_urls=frozenset(),
+        seen=set(),
+    )
+    run.extend({"rice": 1}, "A", first)
+    run.stored = 1
+    run.extend({"egg": 1}, "B", second)
+    fresh = {
+        first: state(first, SlotKind.LEFTOVER),
+        second: state(second, SlotKind.EMPTY),
+        third: state(third, SlotKind.EMPTY),
+    }
+    run.reload(fresh, third, "real", {"beef": 1})
+    assert run.states[first].kind is SlotKind.LEFTOVER
+    assert (run.states[second].kind, run.states[second].recipe_id) == (SlotKind.RECIPE, "web:1")
+    assert run.claimed == {first, second, third}
+    assert run.resolved["real"] == {"beef": 1}
 
 
 def test_no_write_transaction_is_open_during_network_calls(cenv: ClassifiedEnv) -> None:

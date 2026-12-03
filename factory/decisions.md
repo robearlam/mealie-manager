@@ -777,3 +777,13 @@
 - T059 (RUN-2026-12-03-T059-PLAN): Highlighting on reviewed cards keeps the current rule — how reuse is worked out is out of scope.
 - T059 (RUN-2026-12-03-T059-PLAN): The staple case is tested at unit and integration level, not in the acceptance file — the delivering task only removes skip markers there.
 - T059 (RUN-2026-12-03-T059-QA): `shared_ingredients` stays in `domain/suggestions.py` — the "plan figures come from `domain/insights.py`" rule covers summary, slot chips and savings; card highlighting is a membership view built on the shared resolver, so the plan decision stands (spec question, non-blocking).
+
+## T056 plan (RUN-2026-12-03-T056-PLAN)
+
+- T056 (RUN-2026-12-03-T056-PLAN): Slot states are reloaded only after a placed auto-import — ADR-019 says "placed", and an unplaced one changes no slot.
+- T056 (RUN-2026-12-03-T056-PLAN): The imported recipe's `resolved` entry uses the suggestion's fit names — placement and classification already worked them out; the new Mealie keys have no labels yet.
+- T056 (RUN-2026-12-03-T056-PLAN): Only this run's pending suggestions have virtual placements re-applied; earlier pending ones stay claimed only — they never had one.
+- T056 (RUN-2026-12-03-T056-PLAN): The status line and `find-more` form sit after the `suggestions` section in all cases — one copy of each in the template.
+- T056 (RUN-2026-12-03-T056-PLAN): The mockup check covers the existing cards and Find more's placement only — the mockup has no Find more control, and its separate page is out of scope.
+- T056 (RUN-2026-12-03-T056-QA): A pending suggestion keeps its stored placement and target when a later auto-import's leftovers take that slot — re-targeting stored rows is out of scope and approval reports the change (spec question, non-blocking).
+- T056 (RUN-2026-12-03-T056-QA): Find more stays visible and shows no message when there is nothing to search for — the task requires the button on every plan with AI on and does not change what it does (spec question, non-blocking).

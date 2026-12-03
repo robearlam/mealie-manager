@@ -73,3 +73,18 @@ def test_approve_one_suggestion_and_deny_another(
     expect(page.locator(tid(f"approve-{second_id}"))).to_have_count(0)
     expect(page.locator(tid(f"deny-{second_id}"))).to_have_count(0)
     assert all(r.org_url != second_url for r in fake_mealie.recipes)
+
+    # Find more stays on a plan with no suggestions.
+    fake_finder.urls = []
+    page.goto(live_server.url + "/")
+    page.get_by_role("button", name="Make plan").click()
+    button = page.locator(tid("find-more")).get_by_role("button", name="Find more")
+    expect(button).to_be_visible()
+    expect(page.locator(tid("suggestions"))).to_have_count(0)
+    for width in (1280, 390):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.screenshot(path=f"test-results/find-more-no-suggestions-{width}.png", full_page=True)
+    box = button.bounding_box()
+    assert box is not None
+    assert box["height"] >= 44
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")

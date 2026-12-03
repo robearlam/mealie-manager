@@ -1,7 +1,5 @@
 """Change PRD 006, C3: each auto-import is aimed at a slot that is still empty."""
 
-import pytest
-
 from tests.acceptance.helpers import (
     add_page,
     kind,
@@ -18,7 +16,6 @@ URLS = [
 ]
 
 
-@pytest.mark.skip(reason="pending: F42 auto-import slots")
 def test_f42_second_auto_import_fills_the_slot_that_is_still_empty(
     logged_in_client, fake_mealie, fake_finder
 ):
