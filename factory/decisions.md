@@ -814,3 +814,14 @@
 - T055 (RUN-2026-12-03-T055-PLAN): The settings page's initial status for a stored non-ASCII key is unchanged — the PRD asks for the message when the key is checked or used from Settings, not on page load.
 - T055 (RUN-2026-12-03-T055-QA): A stored non-ASCII provider key with a chosen model makes Make plan and Find more skip web search with no note and classification report only its generic failure, while AI still shows as on — spec question, non-blocking; it is the "same treatment as an unreadable key" the plan decided (criterion 6), the run failed outright before T055, and telling the user on the plan page to paste the key again would need a new decision.
 - T055 (RUN-2026-12-03-T055-QA): The Mealie and provider settings cards keep their normal initial status ("Connection saved", "Key saved") for a stored non-ASCII key until Test connection, Check key or Change model is pressed — spec question, non-blocking; it follows the plan's recorded decision, and PRD 006 C7 asks for the message on those actions only.
+
+## T053 plan (RUN-2026-12-03-T053-PLAN)
+
+- T053 (RUN-2026-12-03-T053-PLAN): Only string entries of a `recipeYield` list are read, and the first one holding a number decides, even if it is 0 — the ADR names a string or list of strings, and "0 gives none".
+- T053 (RUN-2026-12-03-T053-PLAN): A `recipeYield` digit run longer than 6 characters gives no servings — page-controlled text must not overflow the SQLite integer or `int()` and break a plan run.
+- T053 (RUN-2026-12-03-T053-PLAN): The second measure is removed only when both a quantity and a unit were matched first — ADR-019 says "after the first quantity and unit".
+- T053 (RUN-2026-12-03-T053-PLAN): A `/` ends a unit only when a quantity follows it — this covers `500 g/1 lb` without turning `can/tin tomatoes` into `/tin tomatoes`.
+- T053 (RUN-2026-12-03-T053-PLAN): A second quantity with no recognised unit or `"` must be followed by a space or the end of the line — otherwise an unknown unit would be left glued to the name.
+- T053 (RUN-2026-12-03-T053-PLAN): `FakeMealie` sends `recipeYield` as `"<n> servings"` with no switch for other shapes — it matches the recorded reply, and tests needing other shapes script their own reply.
+- T053 (RUN-2026-12-03-T053-PLAN): The existing recorded-reply assertion `servings is None` becomes `== 6` — the task requires it.
+- T053 (RUN-2026-12-03-T053-QA): A second measure whose unit is not in `_UNITS` loses only `/ <quantity>` and keeps its unit (`1 cup / 8 fl oz milk` → `fl oz milk`) — spec question, non-blocking; ADR-019 makes the unit optional, the plan lists unknown units as out of scope, and such lines were as bad or worse before T053.
