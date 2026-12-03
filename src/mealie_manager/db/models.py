@@ -67,6 +67,10 @@ class Plan(Base):
         Boolean, nullable=False, server_default=false()
     )
     discovery_status: Mapped[str | None] = mapped_column(String, nullable=True)
+    # recipe ids that reached the plan's shopping list; never removed (ADR-018)
+    listed_recipe_ids: Mapped[list[str]] = mapped_column(
+        JSON, nullable=False, server_default=text("'[]'")
+    )
 
 
 class PlanSlot(Base):

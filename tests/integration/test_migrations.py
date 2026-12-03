@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from datetime import date
 from pathlib import Path
@@ -44,6 +45,7 @@ EXPECTED = {
         "classification_failed",
         "ingredients_failed",
         "discovery_status",
+        "listed_recipe_ids",
     },
     "plan_slots": {
         "id",
@@ -162,7 +164,7 @@ def test_existing_plans_read_as_exhaustive_after_0002(tmp_path: Path) -> None:
     run_migrations(path)
     with engine.connect() as conn:
         assert conn.execute(text("SELECT exhaustive FROM plans")).scalar_one() == 1
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0010"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0011"
 
 
 def test_m1_saved_plan_survives_0004(tmp_path: Path) -> None:
@@ -190,7 +192,7 @@ def test_m1_saved_plan_survives_0004(tmp_path: Path) -> None:
         assert conn.execute(text("SELECT count(*) FROM suggestions")).scalar_one() == 0
         assert conn.execute(text("SELECT count(*) FROM site_rules")).scalar_one() == 0
         assert conn.execute(text("SELECT count(*) FROM llm_providers")).scalar_one() == 0
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0010"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0011"
 
 
 def test_existing_saved_plans_get_empty_tracking_after_0003(tmp_path: Path) -> None:
@@ -322,7 +324,7 @@ def test_0009_keeps_plans_and_adds_the_new_columns_empty(tmp_path: Path) -> None
             text("SELECT days, ingredients_failed, discovery_status FROM plans")
         ).one()
         assert tuple(row) == (1, 0, None)
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0010"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0011"
 
 
 def test_0010_keeps_suggestions_and_adds_empty_columns(tmp_path: Path) -> None:
@@ -349,7 +351,53 @@ def test_0010_keeps_suggestions_and_adds_empty_columns(tmp_path: Path) -> None:
             text("SELECT url, status, title, imported_slug, readback_error FROM suggestions")
         ).one()
         assert tuple(row) == ("https://example.com/r", "pending", "Stew", None, None)
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0010"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0011"
+
+
+def test_0011_backfills_the_recipes_of_plans_with_a_list(tmp_path: Path) -> None:
+    path = tmp_path / "old.db"
+    command.upgrade(alembic_config(path), "0010")
+    engine = make_engine(path)
+    # (plan, day, kind, recipe id, save status)
+    slots = [
+        (1, 1, "recipe", "A", "saved"),
+        (1, 2, "recipe", "A", "saved"),
+        (1, 3, "recipe", "B", "saved"),
+        (1, 4, "recipe", "C", "failed"),
+        (1, 5, "recipe", "D", "pending"),
+        (1, 6, "leftover", "E", "saved"),
+        (1, 7, "empty", None, "pending"),
+        (2, 1, "recipe", "F", "saved"),
+    ]
+    with engine.begin() as conn:
+        for list_id in ("list-1", None, "list-3"):
+            conn.execute(
+                text(
+                    "INSERT INTO plans (created_at, start_date, days, people, meals, leftovers,"
+                    " seed, mealie_list_id) VALUES ('2026-11-30 00:00:00', '2026-12-01', 7, 2,"
+                    " '[\"dinner\"]', 'none', 1, :list_id)"
+                ),
+                {"list_id": list_id},
+            )
+        for plan, day, kind, recipe, status in slots:
+            conn.execute(
+                text(
+                    "INSERT INTO plan_slots (plan_id, date, meal, kind, mealie_recipe_id,"
+                    " save_status) VALUES (:p, :d, 'dinner', :k, :r, :s)"
+                ),
+                {"p": plan, "d": date(2026, 12, day), "k": kind, "r": recipe, "s": status},
+            )
+    run_migrations(path)
+    with engine.connect() as conn:
+        plans = conn.execute(
+            text("SELECT mealie_list_id, listed_recipe_ids FROM plans ORDER BY id")
+        ).all()
+        assert [(p.mealie_list_id, json.loads(p.listed_recipe_ids)) for p in plans] == [
+            ("list-1", ["A", "B"]),
+            (None, []),
+            ("list-3", []),
+        ]
+        assert conn.execute(text("SELECT count(*) FROM plan_slots")).scalar_one() == len(slots)
 
 
 def test_foreign_key_check_is_clean(db_path: Path) -> None:

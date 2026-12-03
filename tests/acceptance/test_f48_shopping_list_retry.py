@@ -1,7 +1,6 @@
 """Change PRD 006, C9: recipes that missed the shopping list are retried on the next save."""
 
 import httpx
-import pytest
 
 from tests.acceptance.helpers import page, plan_id, post_plan
 
@@ -9,7 +8,6 @@ LIST_NAME = f"Mealie Manager 2026-12-01{chr(0x2013)}2026-12-05"
 NOTHING_NEW = f"Nothing new to save {chr(0x2014)} every entry is already in Mealie"
 
 
-@pytest.mark.skip(reason="pending: F48 shopping list retry")
 def test_f48_a_recipe_that_missed_the_list_is_added_on_the_next_save(
     app, logged_in_client, fake_mealie
 ):
