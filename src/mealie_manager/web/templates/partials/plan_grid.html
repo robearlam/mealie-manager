@@ -88,7 +88,7 @@
         <small class="data card-url" data-testid="suggestion-url">{{ item.url }}</small>
         <span class="place" data-testid="suggestion-placement">{% if item.placement == "fill" and item.placement_label %}Would fill <b>{{ item.placement_label }}</b> (empty){% elif item.placement == "swap" and item.placement_label %}Swap for <b>{{ item.placement_label }}</b>{% if item.replaced_name %} ({{ item.replaced_name }}){% endif %}{% else %}Shares ingredients · no slot to improve{% endif %}</span>
         {% if item.placement == "none" %}<small class="tag">extra option</small>{% endif %}
-        <span class="ingredients" data-testid="suggestion-ingredients">{% for name in item.ingredients %}<span class="{{ 'chip' if name in item.shared_keys else 'pill-plain' }}">{{ name }}</span> {% endfor %}</span>
+        <span class="ingredients" data-testid="suggestion-ingredients">{% for name in item.ingredients %}<span class="{{ 'chip' if name in item.shared_keys else 'pill-plain' }}"{% if name in item.shared_keys %} data-shared="true"{% endif %}>{{ name }}</span> {% endfor %}</span>
         <p class="data card-figures">{% if item.servings %}<span data-testid="suggestion-servings">Serves {{ item.servings }}</span>{% endif %}{% if item.status == "pending" %}{% if item.servings %} · {% endif %}<span data-testid="suggestion-saving">{{ item.saving_text }}</span>{% endif %}</p>
         <div class="card-actions">
         {% if item.status == "pending" %}

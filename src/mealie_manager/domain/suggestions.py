@@ -1,10 +1,11 @@
 """Where a web suggestion would go in a plan (F06). Pure: standard library and domain only."""
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
 from mealie_manager.domain.edits import SlotKey, SlotState
+from mealie_manager.domain.ingredients import IngredientLabel, resolve
 from mealie_manager.domain.models import MEAL_ORDER, Meal, Placement, SlotKind
 from mealie_manager.domain.reuse import name_weights, reuse_score
 from mealie_manager.domain.variety import swap_allowed
@@ -49,6 +50,21 @@ def union_keys(
         if slot.kind is SlotKind.RECIPE and slot.recipe_id is not None:
             keys.update(recipe_keys.get(slot.recipe_id, ()))
     return frozenset(keys) - staples
+
+
+def shared_ingredients(
+    keys: Iterable[str],
+    labels: Mapping[str, IngredientLabel],
+    staples: frozenset[str],
+    plan_names: Collection[str],
+) -> frozenset[str]:
+    """The raw keys whose resolved name the plan already uses; staples never (C10).
+
+    ``staples`` must already be normalised (``staple_set``).
+    """
+    return frozenset(
+        key for key in keys if any(name in plan_names for name in resolve((key,), labels, staples))
+    )
 
 
 @dataclass(frozen=True, slots=True)

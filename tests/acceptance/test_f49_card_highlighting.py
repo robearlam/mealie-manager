@@ -6,8 +6,6 @@ highlighted (shared) one also carries ``data-shared="true"``, and the others do 
 
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import Page, add_page, link_provider, page, post_plan
 
 URL = "https://www.bbcgoodfood.com/recipes/chicken-lentils"
@@ -31,7 +29,6 @@ def _suggest(client: Any, fake_mealie: Any, fake_finder: Any, lines: list[str]) 
     return page(post_plan(client, days=1))
 
 
-@pytest.mark.skip(reason="pending: F49 card highlighting")
 def test_f49_an_ingredient_with_the_same_canonical_name_is_highlighted(
     logged_in_client, fake_mealie, fake_finder, fake_classifier
 ):
@@ -50,7 +47,6 @@ def test_f49_an_ingredient_with_the_same_canonical_name_is_highlighted(
     assert card["lentils"] is False
 
 
-@pytest.mark.skip(reason="pending: F49 card highlighting")
 def test_f49_without_ai_highlighting_is_by_name(logged_in_client, fake_mealie, fake_finder):
     """PRD C10: no AI provider → highlighting works as today, by name. Suggestions are only
     found with a provider, so the provider is removed after the plan is made."""

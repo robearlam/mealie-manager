@@ -14,6 +14,7 @@ from mealie_manager.domain.suggestions import (
     SuggestionFit,
     place,
     placement_fits,
+    shared_ingredients,
 )
 
 D1, D2, D3, D4 = (date(2026, 12, 1) + timedelta(days=i) for i in range(4))
@@ -261,3 +262,36 @@ def test_none_or_a_missing_slot_never_fits() -> None:
         assert not placement_fits(Placement.NONE, kind)
     assert not placement_fits(Placement.FILL, None)
     assert not placement_fits(Placement.SWAP, None)
+
+
+def test_shared_keeps_the_raw_key_whose_canonical_name_is_in_the_plan() -> None:
+    labels = {"chicken breasts, diced": IngredientLabel("chicken breast", True)}
+
+    shared = shared_ingredients(
+        ("chicken breasts, diced", "lentils"), labels, frozenset(), {"chicken breast"}
+    )
+
+    assert shared == {"chicken breasts, diced"}
+
+
+def test_shared_matches_an_unlabelled_key_by_its_own_text() -> None:
+    assert shared_ingredients(("rice", "lentils"), {}, frozenset(), {"rice"}) == {"rice"}
+
+
+def test_shared_never_includes_a_staple_key() -> None:
+    labels = {"chicken stock": IngredientLabel("chicken", False)}
+    staples = frozenset({"chicken stock"})
+
+    assert shared_ingredients(("chicken stock",), labels, staples, {"chicken"}) == frozenset()
+
+
+def test_shared_never_includes_a_key_whose_canonical_name_is_a_staple() -> None:
+    labels = {"sea salt flakes": IngredientLabel("salt", False)}
+    staples = frozenset({"salt"})
+
+    assert shared_ingredients(("sea salt flakes",), labels, staples, {"salt"}) == frozenset()
+
+
+def test_shared_is_empty_without_keys_or_plan_names() -> None:
+    assert shared_ingredients((), {}, frozenset(), {"rice"}) == frozenset()
+    assert shared_ingredients(("rice",), {}, frozenset(), frozenset()) == frozenset()
