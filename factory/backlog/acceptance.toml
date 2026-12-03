@@ -442,7 +442,7 @@ task = "T058"
 path = "tests/acceptance/test_f48_shopping_list_retry.py"
 milestone = "M7"
 increment = 6
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-050"

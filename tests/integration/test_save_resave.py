@@ -160,9 +160,13 @@ def test_regenerating_a_saved_plan_deletes_the_old_entries(
     pid, _ = _plan(logged_in_client, fake_mealie)
     logged_in_client.post(f"/plans/{pid}/save")
     old_ids = {entry.id for entry in fake_mealie.mealplans}
+    listed = set(_stored_plan(app, pid).listed_recipe_ids)
     before = len(fake_mealie.writes)
     logged_in_client.post(f"/plans/{pid}/regenerate")
     logged_in_client.post(f"/plans/{pid}/save")
+    on_list = fake_mealie.shopping_lists[0].recipe_ids
+    assert len(on_list) == len(set(on_list))
+    assert listed <= set(_stored_plan(app, pid).listed_recipe_ids)
     calls = _calls(fake_mealie, before)
     assert calls.count(("DELETE", "entry-id")) == 3
     assert calls.count(("POST", "entry")) == 3
@@ -250,9 +254,13 @@ def test_a_failed_list_create_is_retried_once_on_the_next_save(
     assert first is not None
     assert (first.plan_status, first.list_error) == ("partial", "Mealie returned an error (500)")
     assert _stored_plan(app, pid).mealie_list_id is None
+    assert _stored_plan(app, pid).listed_recipe_ids == []
     result = page(logged_in_client.post(f"/plans/{pid}/save"))
     assert len(fake_mealie.shopping_lists) == 1
     assert len(fake_mealie.shopping_lists[0].recipe_ids) == 2
+    assert sorted(_stored_plan(app, pid).listed_recipe_ids) == sorted(
+        fake_mealie.shopping_lists[0].recipe_ids
+    )
     assert _stored_plan(app, pid).status == "saved"
     assert result.text("save-status").startswith("Shopping list: ")
     assert len(fake_mealie.mealplans) == 2
@@ -278,6 +286,105 @@ def test_a_plan_with_its_only_recipe_cleared_makes_no_list(
     result = page(logged_in_client.post(f"/plans/{pid}/save"))
     assert result.text("save-status") == "Nothing to save — the plan has no recipes"
     assert fake_mealie.writes == []
+
+
+# -- shopping-list retry (T058, ADR-018) ---------------------------------------------------------
+
+
+def _saved_recipe_ids(app: FastAPI, pid: int, days: int = 3) -> list[str]:
+    found: list[str] = []
+    for day in range(1, days + 1):
+        recipe_id = _row(app, pid, f"2026-12-0{day}").mealie_recipe_id
+        assert recipe_id is not None
+        found.append(recipe_id)
+    return found
+
+
+def test_a_failed_addition_is_retried_and_the_partial_plan_becomes_saved(
+    app: FastAPI, logged_in_client: TestClient, fake_mealie: FakeMealie
+) -> None:
+    pid, _ = _plan(logged_in_client, fake_mealie)
+    first_id, missed, last_id = _saved_recipe_ids(app, pid)
+    failing = [True]
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if failing[0] and request.url.path.endswith(f"/recipe/{missed}"):
+            return httpx.Response(500, json={"detail": "boom"})
+        return fake_mealie.handle(request)
+
+    app.state.mealie_transport = httpx.MockTransport(handle)
+    first = page(logged_in_client.post(f"/plans/{pid}/save"))
+    assert "Shopping list failed" in first.text("save-status")
+    assert _stored_plan(app, pid).status == "partial"
+    assert _stored_plan(app, pid).listed_recipe_ids == [first_id, last_id]
+
+    failing[0] = False
+    before = len(fake_mealie.writes)
+    retry = page(logged_in_client.post(f"/plans/{pid}/save"))
+    assert _calls(fake_mealie, before) == [("POST", "list-add")]
+    assert retry.text("save-status").startswith("Shopping list: ")
+    assert _stored_plan(app, pid).status == "saved"
+    assert _stored_plan(app, pid).listed_recipe_ids == [first_id, last_id, missed]
+
+    before = len(fake_mealie.writes)
+    third = page(logged_in_client.post(f"/plans/{pid}/save"))
+    assert third.text("save-status") == NOTHING_NEW
+    assert len(fake_mealie.writes) == before
+
+
+def test_each_addition_is_committed_before_the_next(
+    app: FastAPI, logged_in_client: TestClient, fake_mealie: FakeMealie
+) -> None:
+    pid, _ = _plan(logged_in_client, fake_mealie, days=2)
+    first_id, _second_id = _saved_recipe_ids(app, pid, days=2)
+    seen: list[list[str]] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST" and "/recipe/" in request.url.path:
+            seen.append(_stored_plan(app, pid).listed_recipe_ids)
+        return fake_mealie.handle(request)
+
+    app.state.mealie_transport = httpx.MockTransport(handle)
+    logged_in_client.post(f"/plans/{pid}/save")
+    assert seen == [[], [first_id]]
+
+
+def test_a_nothing_new_save_marks_a_complete_partial_plan_saved(
+    app: FastAPI, logged_in_client: TestClient, fake_mealie: FakeMealie
+) -> None:
+    pid, _ = _plan(logged_in_client, fake_mealie)
+    logged_in_client.post(f"/plans/{pid}/save")
+    with app.state.session_factory() as session:
+        plan = session.get(Plan, pid)
+        assert plan is not None
+        plan.status = "partial"
+        session.commit()
+    before = len(fake_mealie.writes)
+    again = page(logged_in_client.post(f"/plans/{pid}/save"))
+    assert again.text("save-status") == NOTHING_NEW
+    assert len(fake_mealie.writes) == before
+    assert _stored_plan(app, pid).status == "saved"
+
+
+def test_a_recipe_swapped_out_and_back_is_not_added_again(
+    app: FastAPI, logged_in_client: TestClient, fake_mealie: FakeMealie
+) -> None:
+    pid, doc = _plan(logged_in_client, fake_mealie)
+    logged_in_client.post(f"/plans/{pid}/save")
+    original = _row(app, pid, "2026-12-02").mealie_recipe_id
+    assert original is not None
+    new_recipe = _swap(logged_in_client, doc, "2026-12-02")
+    logged_in_client.post(f"/plans/{pid}/save")
+    logged_in_client.post(f"{_base(doc, '2026-12-02')}/swap", data={"recipe_id": original})
+    assert _row(app, pid, "2026-12-02").mealie_recipe_id == original
+    before = len(fake_mealie.writes)
+    logged_in_client.post(f"/plans/{pid}/save")
+    assert ("POST", "list-add") not in _calls(fake_mealie, before)
+    assert ("POST", "entry") in _calls(fake_mealie, before)
+    on_list = fake_mealie.shopping_lists[0].recipe_ids
+    assert on_list.count(original) == 1
+    assert on_list.count(new_recipe) == 1
+    assert {original, new_recipe} <= set(_stored_plan(app, pid).listed_recipe_ids)
 
 
 # -- criterion 8 ---------------------------------------------------------------------------------

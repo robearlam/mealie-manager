@@ -234,6 +234,13 @@ class PlanRepository:
     def set_list_id(self, plan_id: int, list_id: str) -> None:
         self._session.execute(update(Plan).where(Plan.id == plan_id).values(mealie_list_id=list_id))
 
+    def add_listed_recipe(self, plan_id: int, recipe_id: str) -> None:
+        """Record that the recipe reached the plan's shopping list (ADR-018)."""
+        plan = self.get(plan_id)
+        if plan is not None and recipe_id not in plan.listed_recipe_ids:
+            # reassigned: an in-place append on a JSON column is not detected
+            plan.listed_recipe_ids = [*plan.listed_recipe_ids, recipe_id]
+
     def set_seed(self, plan_id: int, seed: int) -> None:
         self._session.execute(update(Plan).where(Plan.id == plan_id).values(seed=seed))
 
