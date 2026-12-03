@@ -51,7 +51,6 @@ def _plan(app: Any, client: Any, fake_mealie: Any, fake_finder: Any, lines: list
     return post_plan(client, days=1)
 
 
-@pytest.mark.skip(reason="pending: F44 clean ingredient names")
 def test_f44_plain_string_lines_give_clean_names(app, logged_in_client, fake_mealie, fake_finder):
     """PRD C5: `1.2 kg / 2.4lb chuck beef (, cut into ... (Note 1))` → `chuck beef`;
     `3 tbsp olive oil (, divided)` → `olive oil`; `1/2 tsp black pepper` → `black pepper`."""
@@ -63,7 +62,6 @@ def test_f44_plain_string_lines_give_clean_names(app, logged_in_client, fake_mea
     assert sorted(_card_ingredients(doc)) == ["black pepper", "chuck beef", "olive oil"]
 
 
-@pytest.mark.skip(reason="pending: F44 clean ingredient names")
 @pytest.mark.parametrize(
     ("line", "name"),
     [("500 g / 1 lb chicken thighs", "chicken thighs")],
@@ -77,7 +75,6 @@ def test_f44_a_second_measure_after_a_slash_is_removed(
     assert _card_ingredients(page(response)) == [name]
 
 
-@pytest.mark.skip(reason="pending: F44 clean ingredient names")
 def test_f44_a_page_with_only_blank_lines_is_still_dropped(
     app, logged_in_client, fake_mealie, fake_finder
 ):

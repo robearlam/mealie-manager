@@ -370,7 +370,7 @@ task = "T053"
 path = "tests/acceptance/test_f40_preview_servings.py"
 milestone = "M7"
 increment = 6
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-042"
@@ -406,7 +406,7 @@ task = "T053"
 path = "tests/acceptance/test_f44_clean_ingredient_names.py"
 milestone = "M7"
 increment = 6
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-046"

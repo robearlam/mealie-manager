@@ -11,6 +11,8 @@ Registered so far: ``GET /api/app/about`` (T001), ``GET /api/recipes`` with pagi
 both answer 400 for a URL not in ``pages`` and 500 for a host marked with ``mark_local``;
 ``create/url`` answers 409 for a URL already imported). test-scrape returns ``recipeIngredient`` as
 plain strings by default, as real Mealie does (ADR-017); set ``scrape_object_entries`` for objects.
+test-scrape sends servings as ``recipeYield`` (``"4 servings"``, omitted when there are none) and
+never ``recipeServings`` (ADR-019).
 The task that adds a
 ``MealieClient`` method adds the matching handler here, together with its contract test.
 """
@@ -365,10 +367,11 @@ class FakeMealie:
         body = {
             "name": page.name,
             "slug": slugify(page.name),
-            "recipeServings": float(page.servings) if page.servings is not None else 0.0,
             "orgURL": page.url,
             "recipeIngredient": lines,
         }
+        if page.servings is not None:
+            body["recipeYield"] = f"{page.servings} servings"
         return httpx.Response(200, content=json.dumps(body))
 
     def _create_from_url(self, request: httpx.Request) -> httpx.Response:

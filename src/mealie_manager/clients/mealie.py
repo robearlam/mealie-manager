@@ -1,5 +1,6 @@
 """Mealie API client. Raw JSON stays in this file (ADR-005)."""
 
+import re
 from datetime import date
 from types import TracebackType
 from typing import Any, Self
@@ -24,6 +25,8 @@ TIMEOUT = httpx.Timeout(10.0)
 SCRAPE_TIMEOUT = httpx.Timeout(30.0)
 RETRY_STATUSES = {502, 503, 504}
 MIN_MAJOR_VERSION = 2
+MAX_YIELD_DIGITS = 6
+_WHOLE_NUMBER = re.compile(r"[0-9]+")
 
 
 class MealieError(Exception):
@@ -97,6 +100,22 @@ def _servings(value: object) -> int | None:
         return None
     whole = int(value)
     return whole if whole >= 1 else None
+
+
+def _yield_servings(value: object) -> int | None:
+    """Servings from a preview's ``recipeYield``: its first whole number (PRD 006 C1, ADR-019).
+
+    A string, or the first string entry of a list that holds a number. The text is controlled by
+    the page, so a number too long to be servings gives None.
+    """
+    candidates = value if isinstance(value, list) else [value]
+    for candidate in candidates:
+        if isinstance(candidate, str) and (found := _WHOLE_NUMBER.search(candidate)):
+            digits = found.group()
+            if len(digits) > MAX_YIELD_DIGITS:
+                return None
+            return int(digits) or None
+    return None
 
 
 def _optional_str(value: object) -> str | None:
@@ -187,7 +206,7 @@ def _scrape_preview(body: dict[str, Any], url: str) -> ScrapePreview:
     return ScrapePreview(
         name=name,
         ingredients=ingredients,
-        servings=_servings(body.get("recipeServings")),
+        servings=_servings(body.get("recipeServings")) or _yield_servings(body.get("recipeYield")),
         url=url,
     )
 

@@ -68,6 +68,33 @@ def test_nothing_left_gives_empty_key(text: str) -> None:
     assert _text(text) == ""
 
 
+@pytest.mark.parametrize(
+    ("text", "key"),
+    [
+        ("chuck beef (, cut into cubes (Note 1))", "chuck beef"),
+        ("onion (a (b (c))) chopped", "onion chopped"),
+        ("2 onions (chopped", "onions (chopped"),
+        ("chuck beef (see (note 1)", "chuck beef (see"),
+        ('100 g / 1.5" ginger', "ginger"),
+        ("1.2 kg / 2.4lb    chuck beef", "chuck beef"),
+        ("500 g/1 lb chicken thighs", "chicken thighs"),
+        ("1 cup / 240 ml of milk", "milk"),
+        ("500 g / 2 large onions", "large onions"),
+        ("1 cup / 1-2 oz / 30 ml milk", "/ 30 ml milk"),
+        ("1/2 tsp black pepper", "black pepper"),
+        ("2 cups and/or stock", "and/or stock"),
+        ("can/tin tomatoes", "can/tin tomatoes"),
+        ("1 cup half / half", "half / half"),
+    ],
+)
+def test_text_drops_brackets_and_a_second_measure(text: str, key: str) -> None:
+    assert _text(text) == key
+
+
+def test_food_name_keeps_its_brackets() -> None:
+    assert ingredient_key(IngredientLine("Beef (chuck)", "500 g / 1 lb beef")) == "beef (chuck)"
+
+
 def test_keys_drop_empty_and_deduplicate() -> None:
     lines = [
         IngredientLine("Onion", "1 onion"),

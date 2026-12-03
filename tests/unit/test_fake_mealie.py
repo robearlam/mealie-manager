@@ -3,7 +3,7 @@ from datetime import date
 import httpx
 import pytest
 
-from tests.fakes.fake_mealie import FakeMealie, UnexpectedRequestError
+from tests.fakes.fake_mealie import FakeMealie, ScrapeResult, UnexpectedRequestError
 
 
 def _client(fake: FakeMealie, key: str | None = None) -> httpx.Client:
@@ -82,6 +82,19 @@ def test_wrong_api_key_gives_401() -> None:
 def test_about_is_public_like_real_mealie() -> None:
     fake = FakeMealie()
     assert _client(fake, "wrong").get("/api/app/about").status_code == 200
+
+
+@pytest.mark.parametrize(("servings", "recipe_yield"), [(4, "4 servings"), (None, None)])
+def test_test_scrape_sends_recipe_yield_and_no_recipe_servings(
+    servings: int | None, recipe_yield: str | None
+) -> None:
+    fake = FakeMealie()
+    url = "https://x.test/soup"
+    fake.pages[url] = ScrapeResult("Soup", ["leek"], servings, url)
+    body = _client(fake).post("/api/recipes/test-scrape-url", json={"url": url}).json()
+    assert "recipeServings" not in body
+    assert body.get("recipeYield") == recipe_yield
+    assert ("recipeYield" in body) is (servings is not None)
 
 
 def test_recipe_listing_returns_pagination_envelope() -> None:
