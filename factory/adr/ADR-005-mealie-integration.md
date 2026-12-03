@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (RUN-2026-11-29-PROJECT-ARCH); amended by ADR-011 (RUN-2026-12-01-PROJECT-ARCHREV): the client and `FakeMealie` carry recipe tags and categories. Amended by ADR-017 (RUN-2026-12-02-PROJECT-ARCHREV): test-scrape ingredient lines may be plain strings. Amended by ADR-018 (which recipes a save adds to the list) and ADR-019 (preview servings, ingredient text) (RUN-2026-12-03-PROJECT-ARCHREV).
+Accepted (RUN-2026-11-29-PROJECT-ARCH); amended by ADR-011 (RUN-2026-12-01-PROJECT-ARCHREV): the client and `FakeMealie` carry recipe tags and categories. Amended by ADR-017 (RUN-2026-12-02-PROJECT-ARCHREV): test-scrape ingredient lines may be plain strings. Amended by ADR-018 (which recipes a save adds to the list) and ADR-019 (preview servings, ingredient text) (RUN-2026-12-03-PROJECT-ARCHREV). Amended by ADR-021 (ingredient parser, foods, units and recipe update) (RUN-2026-12-03-PROJECT-ARCHREV).
 
 ## Context
 

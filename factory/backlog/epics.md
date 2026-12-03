@@ -100,6 +100,10 @@ feature tasks must provide.
 | AT-048 | M7 | C8: failed read-back kept, Approve finishes without a second import | `test_f47_import_readback.py` | T057 |
 | AT-049 | M7 | C9: a recipe that missed the list is added on the next save | `test_f48_shopping_list_retry.py` | T058 |
 | AT-050 | M7 | C10: card highlighting by canonical name | `test_f49_card_highlighting.py` | T059 |
+| AT-051 | M8 | C1: web recipes for dishes the library has are dropped | `test_f50_same_dish.py` | T061 |
+| AT-052 | M8 | C2: Deny can block the site | `test_f51_deny_block_site.py` | T062 |
+| AT-053 | M8 | C3: Approve can always allow the site | `test_f52_approve_allow_site.py` | T062 |
+| AT-054 | M8 | C4: imported recipes have parsed ingredients | `test_f53_parse_ingredients.py` | T060 |
 
 ## E1 — Foundation and access
 
@@ -258,6 +262,20 @@ canonical name.
 Goal: recipes that missed the shopping list are retried and never added twice (ADR-018).
 
 Tasks: T058 Shopping-list retry.
+
+## E22 — Parsed imports
+
+Goal: every recipe the app imports has its ingredients parsed in Mealie, and a parse failure never
+blocks the import (ADR-021).
+
+Tasks: T060 Parse imported ingredients.
+
+## E23 — Web recipe feedback
+
+Goal: dishes the library already has are not suggested, and a site can be blocked or allowed from
+the suggestion card (ADR-020, ADR-022).
+
+Tasks: T061 Drop same-dish web recipes; T062 Block or allow a site from the card.
 
 ## E7 — Web suggestions verification
 

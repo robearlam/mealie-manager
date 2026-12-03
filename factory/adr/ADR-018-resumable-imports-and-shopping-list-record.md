@@ -4,7 +4,8 @@ Date: 2026-12-03
 
 ## Status
 
-Accepted (RUN-2026-12-03-PROJECT-ARCHREV)
+Accepted (RUN-2026-12-03-PROJECT-ARCHREV). Amended by ADR-021: ingredients are parsed after the
+read-back.
 
 Amends ADR-004 (`suggestions` and `plans` columns), ADR-005 (Save and Re-save: which recipes are
 added to the list) and ADR-007 (Approve, Deny and allow-list import).

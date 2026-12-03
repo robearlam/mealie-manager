@@ -8,6 +8,9 @@ Accepted (RUN-2026-12-02-PROJECT-ARCHREV)
 
 Amends ADR-007 (finder protocol and pipeline) and ADR-011 (batch size, failure flag and message).
 
+Amended by ADR-020 (RUN-2026-12-03-PROJECT-ARCHREV): the finder also takes library dish names, and
+dish names are a third classification step.
+
 ## Context
 
 PRD 005 C2: the suggestion count is a target, reached with at most 3 web searches. C3: 200 ingredient

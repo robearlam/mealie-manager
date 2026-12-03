@@ -3,7 +3,7 @@
 ## Status
 
 Accepted (RUN-2026-11-29-PROJECT-ARCH); amended by ADR-011 (one provider, no "active", app-chosen model replacing the default models, `RecipeClassifier`, stored labels) and ADR-012 (pipeline steps 6 and 7 use meal fit and reuse) (RUN-2026-12-01-PROJECT-ARCHREV); `list_models` now returns `ModelInfo` and the model is chosen
-by the user from the key's own list (ADR-014). The finder takes excluded URLs and discovery makes up to 3 requests towards a target (ADR-016). Amended by ADR-018 (approve, deny and auto-import with a failed read-back) and ADR-019 (slot states reloaded after an auto-import) (RUN-2026-12-03-PROJECT-ARCHREV).
+by the user from the key's own list (ADR-014). The finder takes excluded URLs and discovery makes up to 3 requests towards a target (ADR-016). Amended by ADR-018 (approve, deny and auto-import with a failed read-back) and ADR-019 (slot states reloaded after an auto-import) (RUN-2026-12-03-PROJECT-ARCHREV). Amended by ADR-020 (same-dish drop) and ADR-022 (block or allow a site from the card) (RUN-2026-12-03-PROJECT-ARCHREV).
 
 ## Context
 
