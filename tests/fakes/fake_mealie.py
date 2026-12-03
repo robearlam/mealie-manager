@@ -13,6 +13,11 @@ both answer 400 for a URL not in ``pages`` and 500 for a host marked with ``mark
 plain strings by default, as real Mealie does (ADR-017); set ``scrape_object_entries`` for objects.
 test-scrape sends servings as ``recipeYield`` (``"4 servings"``, omitted when there are none) and
 never ``recipeServings`` (ADR-019).
+T060 adds ``POST /api/parser/ingredients`` (never a write; finds no food unless scripted with
+``parse_as``), ``GET``/``POST /api/foods`` and ``/api/units``, and ``PATCH /api/recipes/{slug}``
+with only ``recipeIngredient`` and ``settings``. Imported recipes have full ingredient lines.
+``fail_request`` makes any method and path answer an error.
+As in real Mealie, the list ends ``dateUpdated`` with ``+00:00`` and the detail with ``Z``.
 The task that adds a
 ``MealieClient`` method adds the matching handler here, together with its contract test.
 """
@@ -38,10 +43,31 @@ class FakeRecipe:
     ingredients: list[str]
     servings: int | None = None
     org_url: str | None = None
-    date_updated: str = "2026-01-01T00:00:00Z"
+    date_updated: str = "2026-01-01T00:00:00+00:00"  # as the list spells it
     foods: dict[str, str] = field(default_factory=dict)
     tags: list[str] = field(default_factory=list)
     categories: list[str] = field(default_factory=list)
+    entries: list[dict[str, object]] | None = None  # full lines, once imported or patched
+    settings: dict[str, object] = field(
+        default_factory=lambda: {
+            "public": True,
+            "locked": False,
+            "showNutrition": False,
+            "disableAmount": True,
+        }
+    )
+
+
+@dataclass(frozen=True)
+class FakeLine:
+    quantity: float
+    unit: str | None
+    food: str | None
+    note: str
+
+
+def _entry_name(value: object) -> str | None:
+    return str(value["name"]) if isinstance(value, dict) else None
 
 
 @dataclass
@@ -98,7 +124,12 @@ class FakeMealie:
         self._failing_details: dict[str, int] = {}
         self._failing_imports: dict[str, int] = {}
         self._malformed_list_entries = 0
+        self._failing_requests: dict[tuple[str, str], int] = {}
+        self._parses: dict[str, dict[str, object]] = {}
+        self.foods: list[dict[str, str]] = []
+        self.units: list[dict[str, str]] = []
         self._counter = 0
+        self._refs = 0
         self._updates = 0
         self.transport = httpx.MockTransport(self.handle)
         self._routes: dict[tuple[str, str], Handler] = {
@@ -109,6 +140,11 @@ class FakeMealie:
             ("POST", "/api/households/shopping/lists"): self._create_shopping_list,
             ("POST", "/api/recipes/test-scrape-url"): self._test_scrape,
             ("POST", "/api/recipes/create/url"): self._create_from_url,
+            ("POST", "/api/parser/ingredients"): self._parse,
+            ("GET", "/api/foods"): lambda _: self._list_named(self.foods),
+            ("POST", "/api/foods"): lambda r: self._create_named(r, self.foods, "food"),
+            ("GET", "/api/units"): lambda _: self._list_named(self.units),
+            ("POST", "/api/units"): lambda r: self._create_named(r, self.units, "unit"),
         }
 
     # -- state helpers ---------------------------------------------------------------------
@@ -164,14 +200,130 @@ class FakeMealie:
             recipe.categories = list(categories)
         if ingredients is not None:
             recipe.ingredients = list(ingredients)
+            recipe.entries = None
         if servings is not None:
             recipe.servings = servings
         if org_url is not None:
             recipe.org_url = org_url
         if foods is not None:
             recipe.foods = dict(foods)
+        self._touch(recipe)
+
+    def _touch(self, recipe: FakeRecipe) -> None:
         self._updates += 1
-        recipe.date_updated = f"2026-02-01T00:00:00.{self._updates:06d}Z"
+        recipe.date_updated = f"2026-02-01T00:00:00.{self._updates:06d}+00:00"
+
+    # -- parser, foods and units -----------------------------------------------------------
+
+    def parse_as(
+        self,
+        line: str,
+        *,
+        quantity: float | None,
+        unit: str | None,
+        food: str | None,
+        note: str,
+    ) -> None:
+        """Script the parser's result for ``line``; it names the unit and food, with no ids."""
+        self._parses[line] = {
+            "quantity": quantity,
+            "unit": None if unit is None else {"name": unit},
+            "food": None if food is None else {"name": food},
+            "note": note,
+        }
+
+    def fail_request(self, method: str, path: str, status: int = 500) -> None:
+        """Make every ``method`` request for ``path`` answer ``status``; nothing changes."""
+        self._failing_requests[(method, path)] = status
+
+    def fail_parser(self) -> None:
+        self.fail_request("POST", "/api/parser/ingredients")
+
+    def add_food(self, name: str) -> str:
+        return self._add_named(self.foods, "food", name)["id"]
+
+    def add_unit(self, name: str) -> str:
+        return self._add_named(self.units, "unit", name)["id"]
+
+    @property
+    def food_names(self) -> list[str]:
+        return [food["name"] for food in self.foods]
+
+    @property
+    def unit_names(self) -> list[str]:
+        return [unit["name"] for unit in self.units]
+
+    def ingredient_lines(self, recipe: FakeRecipe) -> list[FakeLine]:
+        """The recipe's stored lines, in order."""
+        return [
+            FakeLine(
+                quantity=float(str(entry.get("quantity") or 0)),
+                unit=_entry_name(entry.get("unit")),
+                food=_entry_name(entry.get("food")),
+                note=str(entry.get("note") or ""),
+            )
+            for entry in self._entries(recipe)
+        ]
+
+    def _add_named(self, into: list[dict[str, str]], prefix: str, name: str) -> dict[str, str]:
+        item = {"id": self._next_id(prefix), "name": name}
+        into.append(item)
+        return item
+
+    @staticmethod
+    def _list_named(items: list[dict[str, str]]) -> httpx.Response:
+        return httpx.Response(200, json={"items": items, "total": len(items)})
+
+    def _create_named(
+        self, request: httpx.Request, into: list[dict[str, str]], prefix: str
+    ) -> httpx.Response:
+        name = self._json_body(request).get("name")
+        if not isinstance(name, str) or not name:
+            return httpx.Response(422, json={"detail": "name is required"})
+        return httpx.Response(201, json=self._add_named(into, prefix, name))
+
+    def _parse(self, request: httpx.Request) -> httpx.Response:
+        body = self._json_body(request)
+        lines = body.get("ingredients")
+        if body.get("parser") != "nlp" or not isinstance(lines, list):
+            raise UnexpectedRequestError(f"bad parser request: {body}")
+        plain: dict[str, object] = {"quantity": 0, "unit": None, "food": None}
+        return httpx.Response(
+            200,
+            json=[
+                {"input": line, "ingredient": self._parses.get(line, {**plain, "note": line})}
+                for line in lines
+            ],
+        )
+
+    @staticmethod
+    def _entries(recipe: FakeRecipe) -> list[dict[str, object]]:
+        if recipe.entries is not None:
+            return recipe.entries
+        return [
+            {
+                "food": {"name": recipe.foods[text]} if text in recipe.foods else None,
+                "note": text,
+                "display": text,
+                "originalText": text,
+            }
+            for text in recipe.ingredients
+        ]
+
+    def _patch_recipe(self, request: httpx.Request, slug: str) -> httpx.Response:
+        body = self._json_body(request)
+        if set(body) != {"recipeIngredient", "settings"}:
+            raise UnexpectedRequestError(f"unexpected PATCH keys: {sorted(body)}")
+        entries, settings = body["recipeIngredient"], body["settings"]
+        if not isinstance(entries, list) or not isinstance(settings, dict):
+            raise UnexpectedRequestError(f"bad PATCH body: {request.url}")
+        recipe = next((r for r in self.recipes if r.slug == slug), None)
+        if recipe is None:
+            return httpx.Response(404, json={"detail": {"message": "Not found"}})
+        recipe.entries = entries
+        recipe.settings = settings
+        self._touch(recipe)
+        return httpx.Response(200, json={"slug": slug})
 
     def delete_recipe(self, recipe: FakeRecipe) -> None:
         self.recipes.remove(recipe)
@@ -232,13 +384,21 @@ class FakeMealie:
         if request.url.host != httpx.URL(self.base_url).host:
             raise httpx.ConnectError(f"cannot reach {request.url.host}", request=request)
         self.requests.append(request)
-        if request.method != "GET" and not request.url.path.endswith("test-scrape-url"):
+        read_only = ("test-scrape-url", "parser/ingredients")  # POSTs that change nothing
+        if request.method != "GET" and not request.url.path.endswith(read_only):
             self.writes.append(request)
         public = request.method == "GET" and request.url.path == "/api/app/about"
         if not public and request.headers.get("Authorization") != f"Bearer {self.api_key}":
             # Like real Mealie, /api/app/about answers without a valid token.
             return httpx.Response(401, json={"detail": "Unauthorized"})
+        failing = self._failing_requests.get((request.method, request.url.path))
+        if failing is not None:
+            return httpx.Response(failing, json={"detail": "failed"})
         handler = self._routes.get((request.method, request.url.path))
+        if handler is None and request.method == "PATCH":
+            slug = request.url.path.removeprefix("/api/recipes/")
+            if request.url.path.startswith("/api/recipes/") and slug and "/" not in slug:
+                return self._patch_recipe(request, slug)
         if handler is None and request.method == "GET":
             slug = request.url.path.removeprefix("/api/recipes/")
             if request.url.path.startswith("/api/recipes/") and slug and "/" not in slug:
@@ -391,7 +551,25 @@ class FakeMealie:
         while any(r.slug == recipe.slug for r in self.recipes if r is not recipe):
             suffix += 1
             recipe.slug = f"{base}-{suffix}"
+        recipe.entries = [
+            {
+                "referenceId": self._next_ref(),
+                "title": None,
+                "quantity": 0,
+                "unit": None,
+                "food": None,
+                "note": text,
+                "display": text,
+                "originalText": "",
+            }
+            for text in page.ingredients
+        ]
         return httpx.Response(201, json=recipe.slug)
+
+    def _next_ref(self) -> str:
+        """Line ids have their own counter, so recipe ids stay predictable."""
+        self._refs += 1
+        return f"ref-{self._refs:08d}-0000-4000-8000-000000000000"
 
     def _create_shopping_list(self, request: httpx.Request) -> httpx.Response:
         name = self._json_body(request).get("name")
@@ -486,19 +664,12 @@ class FakeMealie:
             "id": recipe.id,
             "slug": recipe.slug,
             "name": recipe.name,
-            "dateUpdated": recipe.date_updated,
+            "dateUpdated": recipe.date_updated.replace("+00:00", "Z"),
             "recipeServings": float(recipe.servings) if recipe.servings is not None else 0.0,
             "orgURL": recipe.org_url or "",
             "tags": self._named(recipe.tags),
             "recipeCategory": self._named(recipe.categories),
-            "recipeIngredient": [
-                {
-                    "food": {"name": recipe.foods[text]} if text in recipe.foods else None,
-                    "note": text,
-                    "display": text,
-                    "originalText": text,
-                }
-                for text in recipe.ingredients
-            ],
+            "recipeIngredient": self._entries(recipe),
+            "settings": recipe.settings,
         }
         return httpx.Response(200, content=json.dumps(body))

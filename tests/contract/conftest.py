@@ -2,7 +2,7 @@
 
 Without ``MEALIE_TEST_URL`` the tests skip, or fail when ``MEALIE_TEST_REQUIRED=1``. The harness
 logs in as Mealie's default admin, creates an API token, and after each test deletes only the
-recipes, meal plans and shopping lists the test created.
+recipes, foods, units, meal plans and shopping lists the test created.
 """
 
 import os
@@ -90,6 +90,8 @@ def fixture_base_url(_contract_gate: None) -> Iterator[str]:
 
 _COLLECTIONS = {
     "recipes": ("/api/recipes", "slug"),
+    "foods": ("/api/foods", "id"),  # after the recipes that use them
+    "units": ("/api/units", "id"),
     "mealplans": ("/api/households/mealplans", "id"),
     "lists": ("/api/households/shopping/lists", "id"),
 }

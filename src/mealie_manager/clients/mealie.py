@@ -1,6 +1,8 @@
 """Mealie API client. Raw JSON stays in this file (ADR-005)."""
 
+import math
 import re
+from collections.abc import Sequence
 from datetime import date
 from types import TracebackType
 from typing import Any, Self
@@ -10,8 +12,11 @@ import httpx
 
 from mealie_manager.domain.models import (
     IngredientLine,
+    IngredientUpdate,
     MealieAbout,
     MealplanEntry,
+    NamedRef,
+    ParsedIngredient,
     RecipeDetail,
     RecipePage,
     RecipeSummary,
@@ -122,6 +127,17 @@ def _optional_str(value: object) -> str | None:
     return value if isinstance(value, str) and value else None
 
 
+def _date_updated(value: object) -> str | None:
+    """``dateUpdated`` in one spelling, because the cache compares it as text (ADR-004).
+
+    Real Mealie (v2.8) ends it with ``Z`` in a recipe's detail and ``+00:00`` in the list.
+    """
+    text = _optional_str(value)
+    if text is None or not text.endswith("Z"):
+        return text
+    return f"{text.removesuffix('Z')}+00:00"
+
+
 def _entry_id(value: object) -> str | None:
     """A meal-plan entry id as str: Mealie v2 returns an integer, older shapes a string."""
     if isinstance(value, bool):
@@ -161,7 +177,7 @@ def _summary(item: object) -> RecipeSummary:
     if not isinstance(item, dict):  # pragma: no cover - _identity rejected it
         raise MealieApiError(200, "unexpected recipe shape")
     return RecipeSummary(
-        recipe_id, slug, name, _optional_str(item.get("dateUpdated")), _tag_names(item)
+        recipe_id, slug, name, _date_updated(item.get("dateUpdated")), _tag_names(item)
     )
 
 
@@ -229,6 +245,79 @@ def _mealplan_entry(item: object) -> MealplanEntry:
         recipe_id=_optional_str(item.get("recipeId")),
         title=_optional_str(item.get("title")),
     )
+
+
+def _parsed_quantity(value: object) -> float:
+    """The parser's quantity; missing or null is 0, anything but a finite number is an error."""
+    if value is None:
+        return 0.0
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise MealieApiError(200, "unexpected quantity")
+    try:
+        quantity = float(value)
+    except OverflowError:
+        raise MealieApiError(200, "unexpected quantity") from None
+    if not math.isfinite(quantity):
+        raise MealieApiError(200, "unexpected quantity")
+    return quantity
+
+
+def _parsed_ref(value: object) -> NamedRef | None:
+    """A parsed unit or food; None when null or without a name. The id is optional."""
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise MealieApiError(200, "unexpected unit or food shape")
+    name = value.get("name")
+    if not isinstance(name, str) or not name.strip():
+        return None
+    return NamedRef(name, _optional_str(value.get("id")))
+
+
+def _parsed_ingredient(item: object) -> ParsedIngredient:
+    raw = item.get("ingredient") if isinstance(item, dict) else None
+    if not isinstance(raw, dict):
+        raise MealieApiError(200, "unexpected parser reply")
+    note = raw.get("note")
+    return ParsedIngredient(
+        quantity=_parsed_quantity(raw.get("quantity")),
+        unit=_parsed_ref(raw.get("unit")),
+        food=_parsed_ref(raw.get("food")),
+        note=note if isinstance(note, str) else "",
+    )
+
+
+def _named_ref(item: object) -> NamedRef | None:
+    """A stored food or unit, or None without a non-empty id and name."""
+    if not isinstance(item, dict):
+        return None
+    ref_id, name = _optional_str(item.get("id")), _optional_str(item.get("name"))
+    return None if ref_id is None or name is None else NamedRef(name, ref_id)
+
+
+def _stored_ref(ref: NamedRef | None) -> dict[str, str | None] | None:
+    return None if ref is None else {"id": ref.id, "name": ref.name}
+
+
+def _rewritten_entry(entry: object, update: IngredientUpdate) -> dict[str, Any]:
+    """A copy of a stored line carrying the parse result; refused if the line has changed."""
+    line = _ingredient_line(entry)
+    if not isinstance(entry, dict) or line.food_name is not None or line.text != update.text:
+        raise MealieApiError(200, "ingredient line has changed")
+    changed = dict(entry)
+    if not changed.get("originalText"):
+        changed["originalText"] = _optional_str(entry.get("note")) or line.text
+    parsed = update.parsed
+    if parsed.food is None:
+        changed.update(note=update.text, unit=None, food=None, quantity=0)
+    else:
+        changed.update(
+            quantity=parsed.quantity,
+            unit=_stored_ref(parsed.unit),
+            food=_stored_ref(parsed.food),
+            note=parsed.note,
+        )
+    return changed
 
 
 class MealieClient:
@@ -317,7 +406,7 @@ class MealieClient:
             name=name,
             servings=_servings(servings),
             org_url=_optional_str(body.get("orgURL")),
-            date_updated=_optional_str(body.get("dateUpdated")),
+            date_updated=_date_updated(body.get("dateUpdated")),
             ingredients=tuple(_ingredient_line(line) for line in lines),
             tags=_tag_names(body),
         )
@@ -430,6 +519,84 @@ class MealieClient:
         if not isinstance(slug, str) or not slug:
             raise MealieApiError(response.status_code, "missing slug")
         return slug
+
+    def parse_ingredients(self, lines: Sequence[str]) -> tuple[ParsedIngredient, ...]:
+        """Have Mealie's NLP parser read ``lines``, one result each, in order (ADR-021).
+
+        ``POST /api/parser/ingredients``, once, 30 s timeout; it changes nothing in Mealie.
+        """
+        payload = {"parser": "nlp", "ingredients": list(lines)}
+        response = self._post("api/parser/ingredients", payload, SCRAPE_TIMEOUT)
+        try:
+            body = response.json()
+        except ValueError as exc:
+            raise MealieApiError(response.status_code, "response is not JSON") from exc
+        if not isinstance(body, list) or len(body) != len(lines):
+            raise MealieApiError(response.status_code, "unexpected parser reply")
+        return tuple(_parsed_ingredient(item) for item in body)
+
+    def list_foods(self) -> tuple[NamedRef, ...]:
+        """Every food in Mealie (``GET /api/foods``)."""
+        return self._list_named("api/foods")
+
+    def list_units(self) -> tuple[NamedRef, ...]:
+        """Every unit in Mealie (``GET /api/units``)."""
+        return self._list_named("api/units")
+
+    def create_food(self, name: str) -> NamedRef:
+        """Create a food (``POST /api/foods``), once."""
+        return self._create_named("api/foods", name)
+
+    def create_unit(self, name: str) -> NamedRef:
+        """Create a unit (``POST /api/units``), once."""
+        return self._create_named("api/units", name)
+
+    def save_parsed_ingredients(self, slug: str, updates: Sequence[IngredientUpdate]) -> None:
+        """Rewrite the named lines of a recipe, leaving the rest as read (ADR-021).
+
+        Reads the recipe, then one ``PATCH /api/recipes/{slug}`` with only ``recipeIngredient``
+        and ``settings``. A line that changed or gained a food since parsing sends no PATCH.
+        """
+        path = f"api/recipes/{quote(slug, safe='')}"
+        body = self._get_json(path)
+        lines, settings = body.get("recipeIngredient"), body.get("settings")
+        if not isinstance(lines, list) or not isinstance(settings, dict):
+            raise MealieApiError(200, "unexpected recipe shape")
+        changed = list(lines)
+        for update in updates:
+            if not 0 <= update.index < len(lines):
+                raise MealieApiError(200, "ingredient line has changed")
+            changed[update.index] = _rewritten_entry(lines[update.index], update)
+        payload = {
+            "recipeIngredient": changed,
+            "settings": {**settings, "disableAmount": False},
+        }
+        self._patch(path, payload, SCRAPE_TIMEOUT)
+
+    def _list_named(self, path: str) -> tuple[NamedRef, ...]:
+        items = self._get_json(path, params={"perPage": -1}).get("items")
+        if not isinstance(items, list):
+            raise MealieApiError(200, "missing items")
+        return tuple(ref for item in items if (ref := _named_ref(item)) is not None)
+
+    def _create_named(self, path: str, name: str) -> NamedRef:
+        response = self._post(path, {"name": name}, SCRAPE_TIMEOUT)
+        try:
+            body = response.json()
+        except ValueError as exc:
+            raise MealieApiError(response.status_code, "response is not JSON") from exc
+        ref = _named_ref(body)
+        if ref is None:
+            raise MealieApiError(response.status_code, "missing id or name")
+        return ref
+
+    def _patch(self, path: str, payload: dict[str, Any], timeout: httpx.Timeout) -> None:
+        """PATCH JSON once (writes are never retried, ADR-005); map failures to MealieError."""
+        try:
+            response = self._http.patch(path, json=payload, timeout=timeout)
+        except httpx.TransportError as exc:
+            raise MealieUnreachableError(self._base_url) from exc
+        _check_status(response)
 
     def _post(
         self, path: str, payload: dict[str, Any], timeout: httpx.Timeout | None = None

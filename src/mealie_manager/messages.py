@@ -78,6 +78,7 @@ SUGGESTION_IMPORTED_REPEAT = (
 )
 SUGGESTION_IMPORTED_UNPLACED = "Imported {title}. Pick it from a slot's options"
 SUGGESTION_IMPORTED_NOT_PLACED = "Imported {title}, but it could not be placed: {error}"
+SUGGESTION_NOT_PARSED = "; its ingredients weren't parsed"  # added to a post-import message
 SUGGESTION_IMPORT_FAILED = "Could not import {title}: {error}"
 SUGGESTION_READBACK_FAILED = (
     "Imported {title}, but couldn't read it back from Mealie: {error}. Approve again to finish"

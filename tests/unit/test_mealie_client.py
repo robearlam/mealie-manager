@@ -160,7 +160,7 @@ def test_list_recipes_maps_summaries_and_asks_for_100() -> None:
         page = client.list_recipes(1)
     assert (page.page, page.total_pages) == (1, 1)
     assert [item.name for item in page.items] == ["Dish 0", "Dish 1", "Dish 2"]
-    assert page.items[0].date_updated == "2026-01-01T00:00:00Z"
+    assert page.items[0].date_updated == "2026-01-01T00:00:00+00:00"
     params = fake.requests[-1].url.params
     assert (params["page"], params["perPage"], params["orderBy"]) == ("1", "100", "dateUpdated")
 
