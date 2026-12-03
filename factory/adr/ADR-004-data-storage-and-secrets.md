@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (RUN-2026-11-29-PROJECT-ARCH); amended by ADR-011 (RUN-2026-12-01-PROJECT-ARCHREV): `app_settings.active_provider` and `llm_providers.model` are dropped, `llm_providers.chosen_model`, `recipe_cache.tags`, `plans.classification_failed`, `recipe_classifications` and `ingredient_classifications` are added, and at most one `llm_providers` row exists. ADR-015 and ADR-016 add `plans.discovery_status` and `plans.ingredients_failed`.
+Accepted (RUN-2026-11-29-PROJECT-ARCH); amended by ADR-011 (RUN-2026-12-01-PROJECT-ARCHREV): `app_settings.active_provider` and `llm_providers.model` are dropped, `llm_providers.chosen_model`, `recipe_cache.tags`, `plans.classification_failed`, `recipe_classifications` and `ingredient_classifications` are added, and at most one `llm_providers` row exists. ADR-015 and ADR-016 add `plans.discovery_status` and `plans.ingredients_failed`. Amended by ADR-018 (RUN-2026-12-03-PROJECT-ARCHREV): `suggestions.imported_slug`, `suggestions.readback_error` and `plans.listed_recipe_ids`.
 
 ## Context
 

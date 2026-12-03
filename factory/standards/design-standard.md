@@ -70,6 +70,7 @@ recommended model reads "<id> (recommended)"), `provider-save`, `provider-check`
 Plan runs (increment 5, ADR-015): `run-overlay`, `run-step-<read|sort|build|search|check>` (with
 `data-state="waiting|running|done|skipped|warning|failed"`), `run-step-message`, `run-found`
 ("<n> of <target> found"), `run-back`, `plans-link`, `plan-list`, `plan-list-item-<id>`.
+Review fixes (increment 6, ADR-018): `suggestion-readback` (inside a suggestion card).
 
 - **Progress overlay (ADR-015):** a fixed full-page layer with `role="dialog"` and
   `aria-modal="true"`; no close control while running. Each step shows its state in text as well as
@@ -139,5 +140,6 @@ only on success (feature 1).
   + smoke test. Classification failure never blocks planning.
 - **Data additions** (ADR-011): `recipe_classifications`, `ingredient_classifications`,
   `recipe_cache.tags`, `plans.classification_failed`, `llm_providers.chosen_model`; ADR-014 adds
-  `app_settings.tags_reread_done`.
+  `app_settings.tags_reread_done`; ADR-018 adds `suggestions.imported_slug`,
+  `suggestions.readback_error` and `plans.listed_recipe_ids`.
 - Timeouts: Mealie 10 s (scrape 30 s), LLM 60 s. One retry for idempotent Mealie GETs only.

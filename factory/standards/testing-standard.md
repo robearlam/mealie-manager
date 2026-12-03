@@ -79,7 +79,9 @@ A change is tested when:
   a fake with a `threading.Event` to keep a step running. Never sleep to wait for a step, and let
   every run finish before the test ends.
 - Mealie reply shapes the fake cannot be checked against in CI come from `tests/fakes/recorded/`
-  (ADR-017).
+  (ADR-017). `FakeMealie`'s test-scrape sends `recipeYield` and no `recipeServings` (ADR-019).
+- Time-zone tests (ADR-019): subclass `SystemClock` to fix `now()`, set `TZ` with `monkeypatch`,
+  call `time.tzset()`, and restore both afterwards. Never assume local date equals the UTC date.
 
 ## Contract tests
 

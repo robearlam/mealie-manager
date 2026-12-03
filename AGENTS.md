@@ -71,6 +71,9 @@ New migration: `uv run alembic revision --autogenerate -m "<what>"`.
 - Make plan and Regenerate run in a background thread behind HTMX, and synchronously without it;
   both go through `services/plan_run.py` (ADR-015). The thread builds its own session and clients,
   and no SQLite write transaction is held across a network call.
+- An import is done once Mealie returns the slug: store it, and never call `create_from_url` for
+  that suggestion again. Each recipe added to a plan's shopping list is recorded (ADR-018).
+- "Today" is the local date (`TZ`); stored times are UTC (ADR-019).
 - Schema changes only through new Alembic revisions.
 - Tests read HTML via `data-testid` attributes listed in the design standard.
 - Add dependencies with `uv add`; commit `uv.lock`.
