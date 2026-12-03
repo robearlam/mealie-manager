@@ -37,6 +37,11 @@ Task order M6 (increment 5): T045 (scrape lines), T046 (classification, revision
 (Regenerate overlay and plan list) and T052 (browser and smoke tests). E16 to E18 are the M6 epics;
 see `factory/increments/5/plan.md`.
 
+Task order M7 (increment 6): T053 (preview servings and ingredient names), T054 (planner bound) and
+T055 (start date and keys), independent; then T056 (auto-import slots and Find more), T057
+(resumable imports, revision `0010`), T058 (list retry, revision `0011`) and T059 (card
+highlighting). E19 to E21 are the M7 epics; see `factory/increments/6/plan.md`.
+
 Acceptance tests are written as pending files under `tests/acceptance/`, one file per PRD feature.
 `tests/acceptance/helpers.py` documents the fixtures and test-visible contracts that T001 and the
 feature tasks must provide.
@@ -85,6 +90,16 @@ feature tasks must provide.
 | AT-038 | M6 | C5: Check key then Save below status and model; Save then Cancel | `test_f37_button_row.py` | T049 |
 | AT-039 | M6 | N1: Make plan overlay steps, skips, warning, Mealie failure, no-JavaScript path | `test_f38_progress_overlay.py` | T050 |
 | AT-040 | M6 | N1: Regenerate overlay, plan list, closed page keeps the message | `test_f39_regenerate_and_plan_list.py` | T051 |
+| AT-041 | M7 | C1: servings from `recipeYield` in a real-shaped preview | `test_f40_preview_servings.py` | T053 |
+| AT-042 | M7 | C2: merged canonical names still give the best reuse | `test_f41_best_reuse.py` | T054 |
+| AT-043 | M7 | C3: the second auto-import fills the slot still empty | `test_f42_auto_import_slots.py` | T056 |
+| AT-044 | M7 | C4: Find more after a failed search, none without a provider | `test_f43_find_more.py` | T056 |
+| AT-045 | M7 | C5: clean ingredient names (supersedes AT-034) | `test_f44_clean_ingredient_names.py` | T053 |
+| AT-046 | M7 | C6: default start date by local date | `test_f45_local_start_date.py` | T055 |
+| AT-047 | M7 | C7: non-ASCII keys refused with a message, nothing sent | `test_f46_non_ascii_keys.py` | T055 |
+| AT-048 | M7 | C8: failed read-back kept, Approve finishes without a second import | `test_f47_import_readback.py` | T057 |
+| AT-049 | M7 | C9: a recipe that missed the list is added on the next save | `test_f48_shopping_list_retry.py` | T058 |
+| AT-050 | M7 | C10: card highlighting by canonical name | `test_f49_card_highlighting.py` | T059 |
 
 ## E1 — Foundation and access
 
@@ -221,6 +236,28 @@ Tasks: T050 Make plan progress overlay; T051 Regenerate overlay and plan list.
 Goal: prove the overlay and button row in a real browser and a web suggestion against real services.
 
 Tasks: T052 Browser flows and live smoke test.
+
+## E19 — Reading and planning fixes
+
+Goal: previews, ingredient lines, the planner's bound, the start date and key input behave as the
+PRD and ADR-019 say against real data.
+
+Tasks: T053 Preview servings and ingredient names; T054 Best reuse in a complete search; T055 Local
+start date and key characters.
+
+## E20 — Suggestion review fixes
+
+Goal: auto-imports fill what is left, searching can be retried, a completed import can be finished,
+and cards highlight shared ingredients (ADR-018, ADR-019).
+
+Tasks: T056 Auto-import slots and Find more; T057 Resumable imports; T059 Card highlighting by
+canonical name.
+
+## E21 — Save fixes
+
+Goal: recipes that missed the shopping list are retried and never added twice (ADR-018).
+
+Tasks: T058 Shopping-list retry.
 
 ## E7 — Web suggestions verification
 

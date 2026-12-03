@@ -305,6 +305,9 @@ path = "tests/acceptance/test_f33_scrape_lines.py"
 milestone = "M6"
 increment = 5
 enabled = true
+status = "superseded"
+superseded_by = "AT-045"
+reason = "Change PRD 006 C5: \"AT-034 `test_f33_plain_string_lines_become_a_suggestion` checks that the card's ingredients include exactly `chuck beef`, not just that the text contains it. Its examples are otherwise unchanged.\" AT-045 repeats the same setup with the stricter check and carries over the blank-lines test unchanged."
 
 [[test]]
 id = "AT-035"
@@ -359,3 +362,93 @@ path = "tests/acceptance/test_f39_regenerate_and_plan_list.py"
 milestone = "M6"
 increment = 5
 enabled = true
+
+[[test]]
+id = "AT-041"
+title = "Review fixes C1 Preview servings: recipeYield gives Serves N, no number gives no line"
+task = "T053"
+path = "tests/acceptance/test_f40_preview_servings.py"
+milestone = "M7"
+increment = 6
+enabled = false
+
+[[test]]
+id = "AT-042"
+title = "Review fixes C2 Best reuse: labels that merge names still give the highest reuse score"
+task = "T054"
+path = "tests/acceptance/test_f41_best_reuse.py"
+milestone = "M7"
+increment = 6
+enabled = false
+
+[[test]]
+id = "AT-043"
+title = "Review fixes C3 Auto-imports: the second import fills the slot that is still empty"
+task = "T056"
+path = "tests/acceptance/test_f42_auto_import_slots.py"
+milestone = "M7"
+increment = 6
+enabled = false
+
+[[test]]
+id = "AT-044"
+title = "Review fixes C4 Find more: shown after a failed search, absent with no provider"
+task = "T056"
+path = "tests/acceptance/test_f43_find_more.py"
+milestone = "M7"
+increment = 6
+enabled = false
+
+[[test]]
+id = "AT-045"
+title = "Review fixes C5 Clean ingredient names: nested brackets and slash measures removed, blank lines only is dropped"
+task = "T053"
+path = "tests/acceptance/test_f44_clean_ingredient_names.py"
+milestone = "M7"
+increment = 6
+enabled = false
+
+[[test]]
+id = "AT-046"
+title = "Review fixes C6 Start date: tomorrow by the server's local date"
+task = "T055"
+path = "tests/acceptance/test_f45_local_start_date.py"
+milestone = "M7"
+increment = 6
+enabled = false
+
+[[test]]
+id = "AT-047"
+title = "Review fixes C7 Non-ASCII keys: a readable message and no request sent"
+task = "T055"
+path = "tests/acceptance/test_f46_non_ascii_keys.py"
+milestone = "M7"
+increment = 6
+enabled = false
+
+[[test]]
+id = "AT-048"
+title = "Review fixes C8 Read-back: a completed import stays in the queue and Approve finishes it without importing again"
+task = "T057"
+path = "tests/acceptance/test_f47_import_readback.py"
+milestone = "M7"
+increment = 6
+enabled = false
+
+[[test]]
+id = "AT-049"
+title = "Review fixes C9 Shopping list retry: a missed recipe is added to the same list on the next save"
+task = "T058"
+path = "tests/acceptance/test_f48_shopping_list_retry.py"
+milestone = "M7"
+increment = 6
+enabled = false
+
+[[test]]
+id = "AT-050"
+title = "Review fixes C10 Card highlighting: shared ingredients by canonical name"
+task = "T059"
+path = "tests/acceptance/test_f49_card_highlighting.py"
+milestone = "M7"
+increment = 6
+enabled = false

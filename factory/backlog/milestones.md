@@ -107,3 +107,23 @@ the contract tests in CI as they are, and the live smoke test that a Make plan r
 suggestion (written; a human runs it with real keys).
 
 Size: L (8 tasks, T045 to T052).
+
+## M7 — Code review fixes (increment 6)
+
+Goal: the ten defects found by the 2026-12-03 code review are fixed against what real Mealie and
+real data do: web cards show servings and clean ingredient names, the planner finds the most reuse,
+auto-imports fill the slots that are left, Find more is always there with AI on, the start date is
+local, odd keys get a message, a completed import or a missed shopping-list recipe can be finished,
+and cards highlight shared ingredients. No new features. Follows the change PRD's single milestone
+unchanged (no change to its Delivery Milestones).
+
+PRD features (change PRD 006): C1 (preview servings), C2 (best reuse), C3 (auto-import slots), C4
+(Find more), C5 (ingredient names), C6 (local start date), C7 (key characters), C8 (resumable
+import), C9 (shopping-list retry), C10 (card highlighting).
+
+Exit criteria: AT-041 to AT-050 enabled and passing, AT-001 to AT-040 still passing as before
+(AT-034 superseded by AT-045), the 3,000-library brute-force unit test, the recorded-reply servings
+unit test, the migration tests for revisions `0010` and `0011`, and the 500-recipe planner
+performance test.
+
+Size: M (7 tasks, T053 to T059).
