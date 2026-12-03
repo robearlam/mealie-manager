@@ -787,3 +787,13 @@
 - T056 (RUN-2026-12-03-T056-PLAN): The mockup check covers the existing cards and Find more's placement only — the mockup has no Find more control, and its separate page is out of scope.
 - T056 (RUN-2026-12-03-T056-QA): A pending suggestion keeps its stored placement and target when a later auto-import's leftovers take that slot — re-targeting stored rows is out of scope and approval reports the change (spec question, non-blocking).
 - T056 (RUN-2026-12-03-T056-QA): Find more stays visible and shows no message when there is nothing to search for — the task requires the button on every plan with AI on and does not change what it does (spec question, non-blocking).
+
+## T057 plan (RUN-2026-12-03-T057-PLAN)
+
+- T057 (RUN-2026-12-03-T057-PLAN): A failed read-back is a new `ReviewOutcome.READBACK_FAILED`, and the routes render a `status_text` property that is None for it — the message shows only on the card, handlers stay one call, and `message` stays `str`.
+- T057 (RUN-2026-12-03-T057-PLAN): `readback_error` stores only the error's `user_message`; the card sentence is formatted from `SUGGESTION_READBACK_FAILED` when the view is built — title and wording live in one place.
+- T057 (RUN-2026-12-03-T057-PLAN): The card message is a neutral `role="status"` paragraph between the figures and the actions, with `overflow-wrap: anywhere` — the mockup has no such state, saffron and danger have other meanings, and errors can contain long URLs.
+- T057 (RUN-2026-12-03-T057-PLAN): `FakeMealie` gains `fail_import_on(url)` and no read time-out helper — AT-048 times out through its own transport, and existing "import failed" tests need a true import-request failure now that a read-back failure keeps the suggestion.
+- T057 (RUN-2026-12-03-T057-PLAN): A successful second Approve of a former auto-import sets `approved` — the increment 6 intake says so and AT-048 asserts it.
+- T057 (RUN-2026-12-03-T057-PLAN): An auto-import whose read-back fails is logged at warning with its URL and error text — this matches the existing dropped-import log and holds no secret.
+- T057 (RUN-2026-12-03-T057-QA): After Regenerate, an unread import (slug stored, read-back still failing) is deleted as ADR-018 decides, so if Mealie keeps failing to return that recipe a later search can import its URL again — spec question, non-blocking; needs a persistent detail-read failure, and keeping such URLs out of later searches would need an ADR-018 amendment.
