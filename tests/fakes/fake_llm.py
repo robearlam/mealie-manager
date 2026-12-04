@@ -36,6 +36,7 @@ class FinderCall:
     ingredients: tuple[str, ...] = ()
     count: int = 0
     excluded_urls: tuple[str, ...] = ()
+    dish_names: tuple[str, ...] = ()
 
 
 @dataclass
@@ -55,6 +56,12 @@ class FakeUrlFinder:
     # Model ids that searches and classification fail on, like a provider's 404 or 400.
     missing_models: set[str] = field(default_factory=set)
     rejected_models: set[str] = field(default_factory=set)
+    # The names last given to ``avoid_dishes``; copied onto each search's ``FinderCall``.
+    avoided_dishes: tuple[str, ...] = ()
+
+    def avoid_dishes(self, dish_names: Sequence[str]) -> None:
+        """Keep the names later searches are asked to avoid (ADR-023); records no call."""
+        self.avoided_dishes = tuple(dish_names)
 
     def _display_name(self) -> str:
         spec = PROVIDERS.get(self.provider)
@@ -103,6 +110,7 @@ class FakeUrlFinder:
                 ingredients=tuple(ingredients),
                 count=count,
                 excluded_urls=tuple(exclude_urls),
+                dish_names=self.avoided_dishes,
             )
         )
         if not self.replies:
@@ -138,6 +146,13 @@ class FakeClassifier:
     hostile_text: str = HOSTILE_TEXT
     _meal_fit: dict[str, tuple[Meal, ...]] = field(default_factory=dict)
     _labels: list[tuple[str, str, bool]] = field(default_factory=list)
+    # Dish-name requests only: fail them all.
+    fail_dishes: bool = False
+    _dish_names: dict[str, str] = field(default_factory=dict)
+
+    def dish_name(self, title: str, name: str) -> None:
+        """Script the dish name of a recipe or page title (ADR-023)."""
+        self._dish_names[title] = name
 
     def meal_fit(self, name: str, *meals: str) -> None:
         """Script the meals a recipe fits; no meals means it is not a meal."""

@@ -865,3 +865,8 @@
 
 - Architecture Review (RUN-2026-12-04-PROJECT-ARCHREV): Build ADR-020 as designed except the finder signature: add RecipeUrlFinder.avoid_dishes beside an unchanged find_recipe_urls (ADR-023) — AT-044's stand-in takes only the four old parameters and is not superseded
 - Architecture Review (RUN-2026-12-04-PROJECT-ARCHREV): A web title left out of a dish-name reply or given a bad value is matched by URL only, without the notice; only a failed request sets the flag — the PRD ties the notice to classification failing
+
+## Decomposition (RUN-2026-12-04-PROJECT-DECOMP)
+
+- Decomposition (RUN-2026-12-04-PROJECT-DECOMP): Increment 8 is one milestone M9 with two tasks (T063 dish names and drop rule, T064 search request) — follows the PRD's single milestone; the search change is separable and small
+- Decomposition (RUN-2026-12-04-PROJECT-DECOMP): PRD 008's additions to AT-010 and AT-035 go in new files as AT-055 and AT-056, with T061 and AT-051 numbers not reused — existing acceptance files must not change
