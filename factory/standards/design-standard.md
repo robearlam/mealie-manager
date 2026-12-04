@@ -137,7 +137,8 @@ only on success (feature 1).
   recipe's ingredients and settings (`ingredient_parsing`, ADR-021). Anything else writing to Mealie
   is a design change needing an ADR.
 - **LLM:** only through `RecipeUrlFinder` (URLs) and `RecipeClassifier` (labels), ADR-007 and
-  ADR-011. Outputs are parsed strictly; only URLs, meal fits, canonical names, perishable flags,
+  ADR-011. The library's dish names reach a search through `avoid_dishes`, never through a new
+  `find_recipe_urls` argument (ADR-023). Outputs are parsed strictly; only URLs, meal fits, canonical names, perishable flags,
   dish names and the chosen model are ever stored. The model is chosen by the user from the key's own list; the
   recommendation per family lives in `domain/modelchoice.py` (ADR-014). Adding a provider = adapter
   file (both ports and `list_models`) + registry entry + family rules in `modelchoice` + respx test

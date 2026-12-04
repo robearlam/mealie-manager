@@ -860,3 +860,8 @@
 - Change Intake (RUN-2026-12-04-PROJECT-CINTAKE): Increment 8: no acceptance test is superseded — PRD 008 C1 only adds examples and says the existing AT-010 and AT-035 tests are unchanged
 - Change Intake (RUN-2026-12-04-PROJECT-CINTAKE): Increment 8: AT-044 stays, so the library dish names must reach the search without changing how find_recipe_urls is called (ADR-020 signature to be amended) — its inline stand-in takes four arguments, which is why T061 was parked, and the PRD does not say it changes
 - Change Intake (RUN-2026-12-04-PROJECT-CINTAKE): Increment 8: a web title that can't be named shows the existing classification notice, and Find more still does not classify the library — C1 asks for the notice; Find more behaviour is not said to change
+
+## Architecture Review (RUN-2026-12-04-PROJECT-ARCHREV)
+
+- Architecture Review (RUN-2026-12-04-PROJECT-ARCHREV): Build ADR-020 as designed except the finder signature: add RecipeUrlFinder.avoid_dishes beside an unchanged find_recipe_urls (ADR-023) — AT-044's stand-in takes only the four old parameters and is not superseded
+- Architecture Review (RUN-2026-12-04-PROJECT-ARCHREV): A web title left out of a dish-name reply or given a bad value is matched by URL only, without the notice; only a failed request sets the flag — the PRD ties the notice to classification failing
