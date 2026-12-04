@@ -138,8 +138,10 @@ Milestones).
 PRD features (change PRD 007): C1 (same dish), C2 (block the site on Deny), C3 (allow the site on
 Approve), C4 (parsed ingredients).
 
-Exit criteria: AT-051 to AT-054 enabled and passing, AT-001 to AT-050 still passing as before, the
+Exit criteria: AT-052 to AT-054 enabled and passing, AT-001 to AT-050 still passing as before, the
 migration test for revision `0012`, and the parser and recipe-update contract tests passing against
 Mealie v2.8.0 in CI.
 
-Size: M (3 tasks, T060 to T062).
+Size: M (3 tasks, T060 to T062). T061 (C1, same dish) and its AT-051 were dropped by hand on
+2026-12-04 after T061 parked on a conflict with AT-044's finder stand-in; C1 moves to its own
+follow-up PRD, delivered after the factory upgrade.

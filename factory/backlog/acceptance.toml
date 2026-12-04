@@ -454,15 +454,6 @@ increment = 6
 enabled = true
 
 [[test]]
-id = "AT-051"
-title = "Web feedback C1 Same dish: library dishes are not suggested or imported, names stored, failure falls back to URL matching"
-task = "T061"
-path = "tests/acceptance/test_f50_same_dish.py"
-milestone = "M8"
-increment = 7
-enabled = false
-
-[[test]]
 id = "AT-052"
 title = "Web feedback C2 Block the site: ticked Deny denies the site's pending suggestions and puts it on Always deny"
 task = "T062"
