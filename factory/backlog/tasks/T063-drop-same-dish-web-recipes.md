@@ -46,3 +46,6 @@ duplicates already in Mealie; changes to URL matching; classifying the library o
 ## Notes
 
 No screen changes: the notice is the existing `classify-notice`.
+
+Existing integration tests that assert head revision `0011` or the table list need updating for
+`0012`.
