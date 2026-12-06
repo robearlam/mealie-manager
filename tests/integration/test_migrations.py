@@ -17,6 +17,7 @@ EXPECTED = {
     "site_rules": {"domain", "rule"},
     "llm_providers": {"provider", "api_key_enc", "chosen_model"},
     "recipe_classifications": {"mealie_id", "meal_fit", "source_updated", "classified_at"},
+    "recipe_dish_names": {"mealie_id", "dish_name", "source_updated", "classified_at"},
     "ingredient_classifications": {"key", "canonical_name", "perishable", "classified_at"},
     "app_settings": {
         "id",
@@ -164,7 +165,7 @@ def test_existing_plans_read_as_exhaustive_after_0002(tmp_path: Path) -> None:
     run_migrations(path)
     with engine.connect() as conn:
         assert conn.execute(text("SELECT exhaustive FROM plans")).scalar_one() == 1
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0011"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0012"
 
 
 def test_m1_saved_plan_survives_0004(tmp_path: Path) -> None:
@@ -192,7 +193,7 @@ def test_m1_saved_plan_survives_0004(tmp_path: Path) -> None:
         assert conn.execute(text("SELECT count(*) FROM suggestions")).scalar_one() == 0
         assert conn.execute(text("SELECT count(*) FROM site_rules")).scalar_one() == 0
         assert conn.execute(text("SELECT count(*) FROM llm_providers")).scalar_one() == 0
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0011"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0012"
 
 
 def test_existing_saved_plans_get_empty_tracking_after_0003(tmp_path: Path) -> None:
@@ -324,7 +325,7 @@ def test_0009_keeps_plans_and_adds_the_new_columns_empty(tmp_path: Path) -> None
             text("SELECT days, ingredients_failed, discovery_status FROM plans")
         ).one()
         assert tuple(row) == (1, 0, None)
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0011"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0012"
 
 
 def test_0010_keeps_suggestions_and_adds_empty_columns(tmp_path: Path) -> None:
@@ -351,7 +352,7 @@ def test_0010_keeps_suggestions_and_adds_empty_columns(tmp_path: Path) -> None:
             text("SELECT url, status, title, imported_slug, readback_error FROM suggestions")
         ).one()
         assert tuple(row) == ("https://example.com/r", "pending", "Stew", None, None)
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0011"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0012"
 
 
 def test_0011_backfills_the_recipes_of_plans_with_a_list(tmp_path: Path) -> None:
@@ -398,6 +399,27 @@ def test_0011_backfills_the_recipes_of_plans_with_a_list(tmp_path: Path) -> None
             ("list-3", []),
         ]
         assert conn.execute(text("SELECT count(*) FROM plan_slots")).scalar_one() == len(slots)
+
+
+def test_0012_adds_an_empty_dish_name_table_and_keeps_labels(tmp_path: Path) -> None:
+    path = tmp_path / "old.db"
+    command.upgrade(alembic_config(path), "0011")
+    engine = make_engine(path)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO recipe_classifications (mealie_id, meal_fit, source_updated,"
+                " classified_at) VALUES ('r1', '[\"dinner\"]', 'u1', '2026-11-30 00:00:00')"
+            )
+        )
+    run_migrations(path)
+    with engine.connect() as conn:
+        row = conn.execute(
+            text("SELECT mealie_id, meal_fit, source_updated FROM recipe_classifications")
+        ).one()
+        assert tuple(row) == ("r1", '["dinner"]', "u1")
+        assert conn.execute(text("SELECT count(*) FROM recipe_dish_names")).scalar_one() == 0
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0012"
 
 
 def test_foreign_key_check_is_clean(db_path: Path) -> None:

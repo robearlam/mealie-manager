@@ -11,8 +11,6 @@ Contract for the delivering task (ADR-020, ADR-023):
 
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import (
     add_page,
     link_provider,
@@ -49,7 +47,6 @@ def _easy_page(fake_mealie: Any, fake_classifier: Any) -> None:
     fake_classifier.dish_name(EASY_TITLE, "chicken fried rice")
 
 
-@pytest.mark.skip(reason="pending: F54 same dish")
 def test_f54_the_same_dish_from_another_site_is_not_suggested(
     logged_in_client, fake_mealie, fake_finder, fake_classifier
 ):
@@ -67,7 +64,6 @@ def test_f54_the_same_dish_from_another_site_is_not_suggested(
     assert EASY_TITLE in _dish_items(fake_classifier)
 
 
-@pytest.mark.skip(reason="pending: F54 same dish")
 def test_f54_a_regional_spelling_is_the_same_dish(
     logged_in_client, fake_mealie, fake_finder, fake_classifier
 ):
@@ -84,7 +80,6 @@ def test_f54_a_regional_spelling_is_the_same_dish(
     assert suggestions(page(response)) == []
 
 
-@pytest.mark.skip(reason="pending: F54 same dish")
 def test_f54_a_different_dish_is_suggested(
     logged_in_client, fake_mealie, fake_finder, fake_classifier
 ):
@@ -101,7 +96,6 @@ def test_f54_a_different_dish_is_suggested(
     assert "Chicken Fried Rice" in _dish_items(fake_classifier)
 
 
-@pytest.mark.skip(reason="pending: F54 same dish")
 def test_f54_a_failed_dish_name_classification_leaves_url_matching_only(
     logged_in_client, fake_mealie, fake_finder, fake_classifier
 ):
@@ -120,7 +114,6 @@ def test_f54_a_failed_dish_name_classification_leaves_url_matching_only(
     assert page(response).text("classify-notice") == NOTICE
 
 
-@pytest.mark.skip(reason="pending: F54 same dish")
 def test_f54_a_web_title_that_cannot_be_named_shows_the_notice(
     logged_in_client, fake_mealie, fake_finder, fake_classifier
 ):
@@ -140,7 +133,6 @@ def test_f54_a_web_title_that_cannot_be_named_shows_the_notice(
     assert page(response).text("classify-notice") == NOTICE
 
 
-@pytest.mark.skip(reason="pending: F54 same dish")
 def test_f54_a_dropped_duplicate_counts_towards_the_target(
     logged_in_client, fake_mealie, fake_finder, fake_classifier
 ):
@@ -161,7 +153,6 @@ def test_f54_a_dropped_duplicate_counts_towards_the_target(
     assert FRIED_RICE in fake_finder.calls[1].excluded_urls
 
 
-@pytest.mark.skip(reason="pending: F54 same dish")
 def test_f54_library_dish_names_are_stored_and_redone_only_on_change(
     logged_in_client, fake_mealie, fake_classifier
 ):
@@ -183,7 +174,6 @@ def test_f54_library_dish_names_are_stored_and_redone_only_on_change(
     assert _dish_items(fake_classifier, before) == ["Chicken Fried Rice"]
 
 
-@pytest.mark.skip(reason="pending: F54 same dish")
 def test_f54_find_more_drops_a_library_dish(
     logged_in_client, fake_mealie, fake_finder, fake_classifier
 ):

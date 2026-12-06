@@ -15,6 +15,7 @@ from mealie_manager.db.models import (
     PlanSlot,
     RecipeCache,
     RecipeClassification,
+    RecipeDishName,
     SiteRule,
     Suggestion,
 )
@@ -114,12 +115,33 @@ class ClassificationRepository:
                 )
             )
 
+    def dish_rows(self) -> dict[str, tuple[str, str | None]]:
+        """Dish name and the source updated time per recipe id."""
+        rows = self._session.scalars(select(RecipeDishName)).all()
+        return {row.mealie_id: (row.dish_name, row.source_updated) for row in rows}
+
+    def upsert_dish_names(
+        self, rows: Mapping[str, tuple[str, str | None]], now: dt.datetime
+    ) -> None:
+        """Store dish names and the time they were made."""
+        for mealie_id, (dish_name, source_updated) in rows.items():
+            self._session.merge(
+                RecipeDishName(
+                    mealie_id=mealie_id,
+                    dish_name=dish_name,
+                    source_updated=source_updated,
+                    classified_at=now,
+                )
+            )
+
     def delete_missing_recipes(self, keep_ids: Collection[str]) -> None:
-        """Remove recipe labels whose recipe is not in ``keep_ids``."""
-        # A single DELETE: it must not read the table, so a library with no provider never does.
+        """Remove recipe labels and dish names whose recipe is not in ``keep_ids``."""
+        # Single DELETEs: they must not read the tables, so a library with no provider never does.
+        keep = set(keep_ids)
         self._session.execute(
-            delete(RecipeClassification).where(RecipeClassification.mealie_id.not_in(set(keep_ids)))
+            delete(RecipeClassification).where(RecipeClassification.mealie_id.not_in(keep))
         )
+        self._session.execute(delete(RecipeDishName).where(RecipeDishName.mealie_id.not_in(keep)))
 
 
 class PlanRepository:
@@ -258,6 +280,12 @@ class PlanRepository:
             update(Plan)
             .where(Plan.id == plan_id)
             .values(classification_failed=failed, ingredients_failed=ingredients_failed)
+        )
+
+    def mark_classification_failed(self, plan_id: int) -> None:
+        """Flag the plan's classification as failed; the ingredient flag is left alone."""
+        self._session.execute(
+            update(Plan).where(Plan.id == plan_id).values(classification_failed=True)
         )
 
     def apply_states(self, plan_id: int, states: Sequence[SlotState]) -> None:

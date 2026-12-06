@@ -52,7 +52,10 @@ def test_new_keys_and_edited_recipes_are_requested_alone(
     fake_mealie.update_recipe(stir_fry, servings=6)
     post_plan(logged_in_client, days=2)
     later = fake_classifier.requests[made:]
-    assert [(r.kind, r.items) for r in later] == [("recipes", ("Chicken stir-fry",))]
+    assert [(r.kind, r.items) for r in later] == [
+        ("recipes", ("Chicken stir-fry",)),
+        ("dishes", ("Chicken stir-fry",)),
+    ]
     made = len(fake_classifier.requests)
     fake_mealie.add_recipe("Recipe new", ["rice", "new ingredient"])
     post_plan(logged_in_client, days=2)
@@ -60,6 +63,7 @@ def test_new_keys_and_edited_recipes_are_requested_alone(
     assert [(r.kind, r.items) for r in later] == [
         ("recipes", ("Recipe new",)),
         ("ingredients", ("new ingredient",)),
+        ("dishes", ("Recipe new",)),
     ]
 
 

@@ -11,10 +11,12 @@ from mealie_manager.clients.llm.base import (
     LlmModelRejectedError,
     LlmTruncatedError,
     LlmUnavailableError,
+    parse_dish_names,
     parse_ingredient_labels,
     parse_recipe_labels,
 )
 from mealie_manager.clients.llm.registry import PROVIDERS
+from mealie_manager.domain.dishes import normalise_dish
 from mealie_manager.domain.ingredients import IngredientLabel
 from mealie_manager.domain.models import MEAL_ORDER, Meal, ModelInfo, RecipeToClassify
 
@@ -148,6 +150,7 @@ class FakeClassifier:
     _labels: list[tuple[str, str, bool]] = field(default_factory=list)
     # Dish-name requests only: fail them all.
     fail_dishes: bool = False
+    dishes_cut_off_above: int | None = None
     _dish_names: dict[str, str] = field(default_factory=dict)
 
     def dish_name(self, title: str, name: str) -> None:
@@ -182,6 +185,11 @@ class FakeClassifier:
             self.finder.reject_model(self.model)
         if self.fail:
             raise LlmUnavailableError(self._display_name())
+        if kind == "dishes":
+            if self.fail_dishes:
+                raise LlmUnavailableError(self._display_name())
+            if self.dishes_cut_off_above is not None and len(items) > self.dishes_cut_off_above:
+                raise LlmTruncatedError(self._display_name())
         if kind != "ingredients":
             return
         if self.fail_ingredients:
@@ -235,6 +243,26 @@ class FakeClassifier:
             ]
             reply["text"] = self.hostile_text
         return parse_ingredient_labels(json.dumps(reply), keys, self._display_name())
+
+    def classify_dish_names(self, items: Sequence[tuple[str, str]]) -> dict[str, str]:
+        if not items:
+            return {}
+        self._attempt("dishes", [title for _, title in items])
+        entries: list[dict[str, object]] = []
+        for item_id, title in items:
+            name = self._dish_names.get(title, normalise_dish(title))
+            if name:
+                entries.append({"id": item_id, "dish_name": name})
+        reply: dict[str, object] = {"dishes": entries}
+        if self.hostile:
+            reply["dishes"] = [
+                *(self._hostile_entry(entry) for entry in entries),
+                {"id": "not-requested", "dish_name": self.hostile_text, "text": self.hostile_text},
+            ]
+            reply["text"] = self.hostile_text
+        return parse_dish_names(
+            json.dumps(reply), (item_id for item_id, _ in items), self._display_name()
+        )
 
     def _label_for(self, key: str) -> tuple[str, bool]:
         for substring, canonical, perishable in self._labels:

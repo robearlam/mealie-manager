@@ -123,6 +123,7 @@ class _Run:
     library_urls: frozenset[str]
     seen: set[str]
     claimed: set[SlotKey] = field(default_factory=set)
+    dish_names: set[str] = field(default_factory=set)  # library names, and this run's imports
     stored: int = 0
     notes: list[str] = field(default_factory=list)
     replied: bool = False  # whether any search has answered
@@ -416,7 +417,9 @@ class SuggestionService:
         settings = self._settings.get()
         library = self._library.cached()
         staple_keys = staple_set(settings.staples)
-        labels = {} if self._classification is None else self._classification.labels().ingredients
+        stored_labels = None if self._classification is None else self._classification.labels()
+        labels = {} if stored_labels is None else stored_labels.ingredients
+        dish_names = set() if stored_labels is None else set(stored_labels.dish_names.values())
         resolved: dict[str, Mapping[str, int]] = {
             recipe.id: resolve(recipe.ingredient_keys, labels, staple_keys) for recipe in library
         }
@@ -445,6 +448,7 @@ class SuggestionService:
             library_urls=frozenset(url for url in known if url),
             seen={url for url in stored if url},
             claimed=pending,
+            dish_names=dish_names,
         )
 
     def _states(self, plan_id: int) -> dict[SlotKey, SlotState]:
@@ -477,6 +481,9 @@ class SuggestionService:
         if not preview.name.strip() or not keys:
             return
         title = preview.name.strip()
+        dish = self._dish(run, title)
+        if dish is not None and dish in run.dish_names:
+            return  # the library has this dish; its URL stays in ``run.seen`` (ADR-020)
         fit = self._fit(run, title, keys)
         if fit is None:
             return
@@ -503,13 +510,28 @@ class SuggestionService:
         )
         self._session.commit()  # before any further call to Mealie or the classifier (ADR-015)
         if self._sites.rule_for(host) is SiteRuleKind.ALLOW:
-            self._auto_import(run, suggestion_id, names, choice.slot)
+            self._auto_import(run, suggestion_id, names, choice.slot, dish)
             return
         run.stored += 1
         run.extend(names, title, choice.slot)
 
+    def _dish(self, run: _Run, title: str) -> str | None:
+        """The title's dish name; a failed request flags the plan's classification at once."""
+        if self._classification is None:
+            return None
+        result = self._classification.name_dish(title)
+        if result.failed:
+            self._plans.mark_classification_failed(run.plan_id)
+            self._session.commit()
+        return result.name
+
     def _auto_import(
-        self, run: _Run, suggestion_id: int, names: Mapping[str, int], key: SlotKey | None
+        self,
+        run: _Run,
+        suggestion_id: int,
+        names: Mapping[str, int],
+        key: SlotKey | None,
+        dish: str | None,
     ) -> None:
         """Import an allow-listed suggestion at once; a placed one reloads the slots (F08).
 
@@ -526,6 +548,8 @@ class SuggestionService:
             logger.warning("Auto-import dropped %s: %s", url, result.message)
             return
         run.stored += 1
+        if dish is not None:
+            run.dish_names.add(dish)  # imported, so a later page for it is the same dish
         if result.outcome is ReviewOutcome.READBACK_FAILED:
             logger.warning("Auto-import kept for review %s: %s", url, result.message)
             run.extend(names, title, key)
