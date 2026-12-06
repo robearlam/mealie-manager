@@ -880,3 +880,7 @@
 ## T063 Build (RUN-2026-12-06-T063-BUILD)
 
 - T063 (RUN-2026-12-06-T063-BUILD): A failed web-title dish request calls PlanRepository.mark_classification_failed from SuggestionService._dish, committed at once — the classification service has no plan id and ingredients_failed must never be cleared
+
+## T063 QA (RUN-2026-12-06-T063-QA)
+
+- T063 (RUN-2026-12-06-T063-QA): Correctness-pass findings 1, 2, 3, 5, 6 and 7 are kept as built: they match ADR-020/ADR-023 and the plan's recorded decisions (left-out recipes re-requested; only imported names join the run set; one request per surviving page after the test scrape; no accent or punctuation folding; a left-out title gives no log). They are non-blocking spec questions, not Build rework — changing them needs an ADR amendment.
