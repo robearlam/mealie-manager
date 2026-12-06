@@ -870,3 +870,17 @@
 
 - Decomposition (RUN-2026-12-04-PROJECT-DECOMP): Increment 8 is one milestone M9 with two tasks (T063 dish names and drop rule, T064 search request) — follows the PRD's single milestone; the search change is separable and small
 - Decomposition (RUN-2026-12-04-PROJECT-DECOMP): PRD 008's additions to AT-010 and AT-035 go in new files as AT-055 and AT-056, with T061 and AT-051 numbers not reused — existing acceptance files must not change
+
+## T063 Plan (RUN-2026-12-06-T063-PLAN)
+
+- T063 (RUN-2026-12-06-T063-PLAN): No avoid_dishes or prompt change in T063; T063 only holds the library name set in the run — both belong to T064 and ADR-023, and nothing here may change the find_recipe_urls call (T061's conflict with AT-044)
+- T063 (RUN-2026-12-06-T063-PLAN): name_dish returns DishNameResult and SuggestionService sets the plan flag via a repository method committed at once — the classification service has no plan id (ADR-023)
+- T063 (RUN-2026-12-06-T063-PLAN): FakeClassifier gets a separate dishes_cut_off_above instead of widening cut_off_above — leaves every existing test's behaviour unchanged
+
+## T063 Build (RUN-2026-12-06-T063-BUILD)
+
+- T063 (RUN-2026-12-06-T063-BUILD): A failed web-title dish request calls PlanRepository.mark_classification_failed from SuggestionService._dish, committed at once — the classification service has no plan id and ingredients_failed must never be cleared
+
+## T063 QA (RUN-2026-12-06-T063-QA)
+
+- T063 (RUN-2026-12-06-T063-QA): Correctness-pass findings 1, 2, 3, 5, 6 and 7 are kept as built: they match ADR-020/ADR-023 and the plan's recorded decisions (left-out recipes re-requested; only imported names join the run set; one request per surviving page after the test scrape; no accent or punctuation folding; a left-out title gives no log). They are non-blocking spec questions, not Build rework — changing them needs an ADR amendment.

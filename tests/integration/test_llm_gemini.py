@@ -317,7 +317,9 @@ RECIPES_REPLY = '{"recipes": [{"id": "r1", "meals": ["dinner"]}]}'
 INGREDIENTS_REPLY = (
     '{"ingredients": [{"key": "leek", "canonical_name": "Leek", "perishable": true}]}'
 )
+DISHES_REPLY = '{"dishes": [{"id": "r1", "dish_name": "Leek Soup"}]}'
 TO_CLASSIFY = [RecipeToClassify("r1", "Leek soup", ("leek",))]
+DISH_ITEMS = [("r1", "Easy Leek soup")]
 
 
 def test_classify_recipes_sends_one_request_with_the_model_and_no_tools(
@@ -339,6 +341,23 @@ def test_classify_ingredients_sends_one_request_and_parses_labels(api: FakeGemin
     assert found == {"leek": IngredientLabel("leek", True)}
     assert len(api.requests) == 1
     assert "tools" not in api.body()
+
+
+def test_classify_dish_names_sends_one_request_and_parses_names(api: FakeGeminiApi) -> None:
+    api.reply(text(DISHES_REPLY))
+    found = api.finder().classify_dish_names(DISH_ITEMS)
+    assert found == {"r1": "leek soup"}
+    assert len(api.requests) == 1
+    assert "tools" not in api.body()
+    assert "Leek soup" in json.dumps(api.body())
+
+
+def test_dish_name_failure_does_not_leak_the_key(api: FakeGeminiApi) -> None:
+    api.respond("POST", GENERATE_PATH, 500, error_body(500, "INTERNAL"))
+    with pytest.raises(LlmUnavailableError) as info:
+        api.finder().classify_dish_names(DISH_ITEMS)
+    assert KEY not in str(info.value)
+    assert KEY not in repr(info.value)
 
 
 def test_classification_404_is_a_missing_model(api: FakeGeminiApi) -> None:
@@ -379,8 +398,11 @@ def test_classification_without_a_model_or_items_makes_no_request(api: FakeGemin
         api.finder(None).classify_recipes(TO_CLASSIFY)
     with pytest.raises(LlmUnavailableError):
         api.finder(None).classify_ingredients(["leek"])
+    with pytest.raises(LlmUnavailableError):
+        api.finder(None).classify_dish_names(DISH_ITEMS)
     assert api.finder().classify_recipes([]) == {}
     assert api.finder().classify_ingredients([]) == {}
+    assert api.finder().classify_dish_names([]) == {}
     assert api.requests == []
 
 
@@ -389,6 +411,7 @@ def test_classification_without_a_model_or_items_makes_no_request(api: FakeGemin
     [
         ("classify_recipes", TO_CLASSIFY, RECIPES_REPLY),
         ("classify_ingredients", ["leek"], INGREDIENTS_REPLY),
+        ("classify_dish_names", DISH_ITEMS, DISHES_REPLY),
     ],
 )
 def test_a_cut_off_reply_raises_before_parsing(

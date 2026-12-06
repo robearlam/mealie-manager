@@ -259,7 +259,7 @@ class PlanService:
         self._plans.set_seed(plan_id, new_seed)
         self._plans.set_exhaustive(plan_id, outcome.exhaustive)
         self._plans.set_classification_failed(
-            plan_id, labels.recipes_failed, labels.ingredients_failed
+            plan_id, labels.recipes_failed or labels.dishes_failed, labels.ingredients_failed
         )
         # Slot rows are recreated, so old suggestions would point at nothing (F06).
         self._suggestions.delete_for_plan(plan_id)
@@ -314,7 +314,7 @@ class PlanService:
             seed=seed,
             slots=outcome.slots,
             exhaustive=outcome.exhaustive,
-            classification_failed=labels.recipes_failed,
+            classification_failed=labels.recipes_failed or labels.dishes_failed,
             ingredients_failed=labels.ingredients_failed,
         )
         self._session.commit()

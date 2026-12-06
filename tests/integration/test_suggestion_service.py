@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from mealie_manager.clients.llm.base import LlmUnavailableError
 from mealie_manager.clients.mealie import MealieAuthError, MealieClient
 from mealie_manager.clock import FixedClock
-from mealie_manager.db.models import AppSettings, PlanSlot, RecipeCache, Suggestion
+from mealie_manager.db.models import AppSettings, Plan, PlanSlot, RecipeCache, Suggestion
 from mealie_manager.db.repositories import DeniedUrlRepository
 from mealie_manager.db.session import make_engine, make_session_factory, run_migrations
 from mealie_manager.domain.edits import SlotState
@@ -1318,6 +1318,10 @@ def test_no_write_transaction_is_open_during_network_calls(cenv: ClassifiedEnv) 
             unlocked("classify")
             return super().classify_recipes(recipes)
 
+        def classify_dish_names(self, items: Sequence[tuple[str, str]]) -> dict[str, str]:
+            unlocked("dishes")
+            return super().classify_dish_names(items)
+
     class Client(MealieClient):
         def test_scrape(self, url: str) -> ScrapePreview:
             unlocked("scrape")
@@ -1353,9 +1357,91 @@ def test_no_write_transaction_is_open_during_network_calls(cenv: ClassifiedEnv) 
     client = Client(cenv.mealie.base_url, cenv.mealie.api_key, cenv.mealie.transport)
     result = cenv.service(client).discover(cenv.plan(), max_requests=3)
     assert result.stored == 2
-    assert {"search", "classify", "scrape", "create"} <= set(checked)
+    assert {"search", "classify", "dishes", "scrape", "create"} <= set(checked)
     assert {"parse", "foods", "food", "save"} <= set(checked)
     assert (checked.count("scrape"), checked.count("create")) == (3, 2)
+
+
+def _dish_requests(env: ClassifiedEnv) -> list[tuple[str, ...]]:
+    return [r.items for r in env.classifier.requests if r.kind == "dishes"]
+
+
+def _flags(env: Env, plan_id: int) -> tuple[bool, bool]:
+    env.session.expire_all()
+    plan = env.session.get(Plan, plan_id)
+    assert plan is not None
+    return plan.classification_failed, plan.ingredients_failed
+
+
+def _name_library(env: ClassifiedEnv) -> None:
+    ClassificationService(env.session, env.providers, env.clock).classify()
+
+
+def test_a_page_for_a_library_dish_is_dropped_and_still_counts_as_seen(
+    cenv: ClassifiedEnv,
+) -> None:
+    _pages(cenv)
+    cenv.classifier.dish_name("One", "chicken stir-fry")
+    cenv.finder.replies = [[URL], [URL2]]
+    plan_id = cenv.plan()
+    _name_library(cenv)
+    before = len(cenv.classifier.requests)
+    result = cenv.service().discover(plan_id, max_requests=2)
+    assert [row.url for row in cenv.rows()] == [URL2]
+    assert [call.count for call in cenv.finder.calls] == [3, 3]
+    assert cenv.finder.calls[1].excluded_urls == (URL,)
+    assert result.stored == 1
+    kinds = {r.kind for r in cenv.classifier.requests[before:]}
+    assert kinds == {"recipes", "dishes"}  # Find more asks for no library classification
+    assert _dish_requests(cenv) == [("Chicken stir-fry",), ("One",), ("Two",)]
+    assert _flags(cenv, plan_id) == (False, False)
+
+
+@pytest.mark.parametrize("readback_fails", [False, True])
+def test_an_imported_page_counts_as_a_library_dish_for_the_rest_of_the_run(
+    cenv: ClassifiedEnv, readback_fails: bool
+) -> None:
+    _pages(cenv)
+    cenv.sites.add("bbcgoodfood.com", "allow")
+    cenv.sites.add("seriouseats.com", "allow")
+    cenv.classifier.dish_name("One", "tray bake")
+    cenv.classifier.dish_name("Two", "tray bake")
+    if readback_fails:
+        cenv.mealie.fail_detail_on("one")
+    cenv.finder.urls = [URL, URL2]
+    cenv.service().discover(cenv.plan(2))
+    assert [row.url for row in cenv.rows()] == [URL]
+    assert _dish_requests(cenv) == [("One",), ("Two",)]
+
+
+def test_a_title_the_reply_leaves_out_is_checked_by_url_only_with_no_flag(
+    cenv: ClassifiedEnv,
+) -> None:
+    _pages(cenv)
+    cenv.classifier.dish_name("One", "x" * 81)
+    cenv.finder.urls = [URL]
+    plan_id = cenv.plan()
+    assert cenv.service().discover(plan_id).stored == 1
+    assert _flags(cenv, plan_id) == (False, False)
+
+
+def test_a_failed_dish_request_flags_only_the_classification_and_is_logged(
+    cenv: ClassifiedEnv, caplog: pytest.LogCaptureFixture
+) -> None:
+    _pages(cenv)
+    cenv.classifier.fail_dishes = True
+    cenv.finder.urls = [URL, URL2]
+    plan_id = cenv.plan()
+    cenv.session.execute(update(Plan).values(ingredients_failed=True))
+    cenv.session.commit()
+    with caplog.at_level("WARNING"):
+        result = cenv.service().discover(plan_id)
+    assert result.stored == 2
+    assert _flags(cenv, plan_id) == (True, True)
+    expected = "Classification failed: provider=anthropic model=m1 step=dishes error="
+    logged = [r.getMessage() for r in caplog.records if "step=dishes" in r.getMessage()]
+    assert logged == [expected + "LlmUnavailableError"] * 2
+    assert "sk-test" not in caplog.text
 
 
 def test_reply_text_is_never_stored_or_sent_to_mealie(env: Env) -> None:

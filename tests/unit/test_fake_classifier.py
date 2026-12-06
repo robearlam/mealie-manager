@@ -111,3 +111,48 @@ def test_hostile_mode_never_returns_the_text() -> None:
     assert fake.hostile_text not in repr(recipes) + repr(labels)
     assert set(recipes) == {"a"}
     assert set(labels) == {"leek"}
+
+
+def test_dish_names_default_to_the_normalised_title_and_can_be_scripted() -> None:
+    fake = _fake()
+    fake.dish_name("Easy Fried Rice", "fried rice")
+    found = fake.classify_dish_names([("a", "Easy Fried Rice"), ("b", "  Beef   Stew "), ("c", "")])
+    assert found == {"a": "fried rice", "b": "beef stew"}
+    assert [(r.kind, r.items) for r in fake.requests] == [
+        ("dishes", ("Easy Fried Rice", "  Beef   Stew ", ""))
+    ]
+
+
+def test_fail_dishes_leaves_the_other_kinds_working() -> None:
+    fake = _fake()
+    fake.fail_dishes = True
+    assert fake.classify_ingredients(["leek"])
+    with pytest.raises(LlmUnavailableError):
+        fake.classify_dish_names([("a", "Soup")])
+    assert [r.kind for r in fake.requests] == ["ingredients", "dishes"]
+
+
+def test_dishes_cut_off_above_applies_to_dish_requests_only() -> None:
+    fake = _fake()
+    fake.dishes_cut_off_above = 1
+    fake.cut_off_above = None
+    assert fake.classify_ingredients(["leek", "rice"])
+    assert fake.classify_dish_names([("a", "Soup")])
+    with pytest.raises(LlmTruncatedError):
+        fake.classify_dish_names([("a", "Soup"), ("b", "Stew")])
+
+
+def test_dish_requests_need_a_model_and_empty_input_makes_none() -> None:
+    fake = FakeClassifier(provider="anthropic")
+    assert fake.classify_dish_names([]) == {}
+    with pytest.raises(LlmUnavailableError):
+        fake.classify_dish_names([("a", "Soup")])
+    assert fake.requests == []
+
+
+def test_hostile_mode_never_returns_dish_text() -> None:
+    fake = _fake()
+    fake.hostile = True
+    found = fake.classify_dish_names([("a", "Soup")])
+    assert found == {"a": "soup"}
+    assert fake.hostile_text not in repr(found)

@@ -19,10 +19,11 @@ from mealie_manager.services.providers import ProviderService
 
 RECIPE_BATCH_SIZE = 50
 INGREDIENT_BATCH_SIZE = 80
+DISH_BATCH_SIZE = 50
 
 logger = logging.getLogger(__name__)
 
-type Step = Literal["recipes", "ingredients"]
+type Step = Literal["recipes", "ingredients", "dishes"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,6 +37,16 @@ class ClassificationResult:
     ingredients: Mapping[str, IngredientLabel] = field(default_factory=dict)
     recipes_failed: bool = False
     ingredients_failed: bool = False
+    dish_names: Mapping[str, str] = field(default_factory=dict)  # valid names by recipe id
+    dishes_failed: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class DishNameResult:
+    """A web title's dish name, or None; ``failed`` means the request could not be made."""
+
+    name: str | None
+    failed: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +63,8 @@ def failure_message(result: ClassificationResult, provider_name: str | None) -> 
         return CLASSIFY_FAILED.format(name=provider_name)
     if result.ingredients_failed:
         return CLASSIFY_INGREDIENTS_FAILED.format(name=provider_name)
+    if result.dishes_failed:
+        return CLASSIFY_FAILED.format(name=provider_name)
     return None
 
 
@@ -96,14 +109,16 @@ class ClassificationService:
         if classifier is None:
             reporter.start(RunStep.SORT)
             return self._reported(self._result(recipes_failed=True), reporter)
-        recipes, keys = self._pending()
-        if not recipes and not keys:
+        recipes, keys, dishes = self._pending()
+        if not recipes and not keys and not dishes:
             reporter.skip(RunStep.SORT)
             return self._result()
         reporter.start(RunStep.SORT)
-        failed = self._run(classifier, recipes, keys)
+        failed = self._run(classifier, recipes, keys, dishes)
         result = self._result(
-            recipes_failed=failed == "recipes", ingredients_failed=failed == "ingredients"
+            recipes_failed=failed == "recipes",
+            ingredients_failed=failed == "ingredients",
+            dishes_failed=failed == "dishes",
         )
         return self._reported(result, reporter)
 
@@ -185,8 +200,27 @@ class ClassificationService:
         stored = self._labels.ingredient_rows()
         return {key: stored[key] for key in keys if key in stored}
 
-    def _pending(self) -> tuple[list[RecipeCache], list[str]]:
-        """New or changed recipes, and ingredient keys with no label."""
+    def name_dish(self, title: str) -> DishNameResult:
+        """The dish name of one web preview title, never stored (ADR-023).
+
+        Without a linked provider nothing is requested. A failure never raises: ``failed`` is
+        set and the failure is logged. A reply that leaves the title out gives no name and no
+        failure.
+        """
+        if self._providers.active_name() is None:
+            return DishNameResult(None, False)
+        classifier = self._classifier("dishes")
+        if classifier is None:
+            return DishNameResult(None, True)
+        try:
+            names = classifier.classify_dish_names([("web", title)])
+        except LlmError as exc:
+            self._log_failure("dishes", type(exc).__name__)
+            return DishNameResult(None, True)
+        return DishNameResult(names.get("web"), False)
+
+    def _pending(self) -> tuple[list[RecipeCache], list[str], list[RecipeCache]]:
+        """New or changed recipes, ingredient keys with no label, and recipes with no dish name."""
         recipes = self._cache.all()
         done = self._labels.recipe_rows()
         pending = [
@@ -196,12 +230,22 @@ class ClassificationService:
         ]
         known = self._labels.ingredient_rows()
         keys = sorted({key for row in recipes for key in row.ingredient_keys} - set(known))
-        return pending, keys
+        named = self._labels.dish_rows()
+        unnamed = [
+            row
+            for row in recipes
+            if row.mealie_id not in named or named[row.mealie_id][1] != row.date_updated
+        ]
+        return pending, keys, unnamed
 
     def _run(
-        self, classifier: RecipeClassifier, pending: Sequence[RecipeCache], keys: Sequence[str]
+        self,
+        classifier: RecipeClassifier,
+        pending: Sequence[RecipeCache],
+        keys: Sequence[str],
+        unnamed: Sequence[RecipeCache],
     ) -> Step | None:
-        """Classify recipes, then keys, one transaction per request; the step that failed."""
+        """Classify recipes, keys, then dish names, one transaction per request; what failed."""
         step: Step = "recipes"
         try:
             for batch in _batches(pending, RECIPE_BATCH_SIZE):
@@ -209,6 +253,9 @@ class ClassificationService:
             step = "ingredients"
             for key_batch in _batches(keys, INGREDIENT_BATCH_SIZE):
                 _split_on_cut_off(key_batch, lambda part: self._ingredient_batch(classifier, part))
+            step = "dishes"
+            for dish_batch in _batches(unnamed, DISH_BATCH_SIZE):
+                _split_on_cut_off(dish_batch, lambda part: self._dish_batch(classifier, part))
         except LlmError as exc:
             self._log_failure(step, type(exc).__name__)
             return step
@@ -234,16 +281,42 @@ class ClassificationService:
         self._labels.upsert_ingredients(labels, self._clock.now())
         self._session.commit()
 
+    def _dish_batch(self, classifier: RecipeClassifier, batch: Sequence[RecipeCache]) -> None:
+        """One request, stored and committed; provider errors propagate."""
+        names = classifier.classify_dish_names([(row.mealie_id, row.name) for row in batch])
+        updated = {row.mealie_id: row.date_updated for row in batch}
+        self._labels.upsert_dish_names(
+            {mealie_id: (name, updated[mealie_id]) for mealie_id, name in names.items()},
+            self._clock.now(),
+        )
+        self._session.commit()
+
     def _result(
-        self, *, recipes_failed: bool = False, ingredients_failed: bool = False
+        self,
+        *,
+        recipes_failed: bool = False,
+        ingredients_failed: bool = False,
+        dishes_failed: bool = False,
     ) -> ClassificationResult:
         """Labels still matching Mealie's updated time, and every ingredient label."""
         stored = self._labels.recipe_rows()
+        named = self._labels.dish_rows()
+        cached = self._cache.all()
         meal_fit = {
             row.mealie_id: stored[row.mealie_id][0]
-            for row in self._cache.all()
+            for row in cached
             if row.mealie_id in stored and stored[row.mealie_id][1] == row.date_updated
         }
+        dish_names = {
+            row.mealie_id: named[row.mealie_id][0]
+            for row in cached
+            if row.mealie_id in named and named[row.mealie_id][1] == row.date_updated
+        }
         return ClassificationResult(
-            meal_fit, self._labels.ingredient_rows(), recipes_failed, ingredients_failed
+            meal_fit,
+            self._labels.ingredient_rows(),
+            recipes_failed,
+            ingredients_failed,
+            dish_names,
+            dishes_failed,
         )

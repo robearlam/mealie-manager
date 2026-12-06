@@ -163,6 +163,17 @@ class RecipeClassification(Base):
     classified_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class RecipeDishName(Base):
+    """The AI's short dish name for one Mealie recipe title (ADR-020)."""
+
+    __tablename__ = "recipe_dish_names"
+
+    mealie_id: Mapped[str] = mapped_column(String, primary_key=True)
+    dish_name: Mapped[str] = mapped_column(String, nullable=False)
+    source_updated: Mapped[str | None] = mapped_column(String, nullable=True)
+    classified_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class IngredientClassification(Base):
     """AI labels for one ingredient key: canonical name and perishability (ADR-011)."""
 

@@ -17,10 +17,13 @@ from mealie_manager.domain.ingredients import IngredientLabel
 from mealie_manager.domain.models import Meal
 from mealie_manager.security import encrypt
 from mealie_manager.services.classification import (
+    DISH_BATCH_SIZE,
     INGREDIENT_BATCH_SIZE,
     RECIPE_BATCH_SIZE,
     ClassificationResult,
     ClassificationService,
+    DishNameResult,
+    failure_message,
 )
 from mealie_manager.services.library import LibraryService
 from mealie_manager.services.providers import ProviderService
@@ -125,7 +128,7 @@ def test_nothing_pending_makes_no_request(
     harness.link()
     harness.run()
     made = len(fake_classifier.requests)
-    assert made == 2
+    assert made == 3  # recipes, ingredients, dish names
     harness.run()
     assert len(fake_classifier.requests) == made
 
@@ -516,3 +519,166 @@ def test_cut_off_suggestion_keys_are_split(
     result = harness.service.classify_suggestion("Stew", ["beef", "leek"])
     assert set(result.ingredients) == {"beef", "leek"}
     assert [len(items) for items in _requests(fake_classifier, "ingredients")] == [2, 1, 1]
+
+
+def test_dish_names_are_stored_once_and_redone_only_on_change(
+    harness: Harness, fake_mealie: FakeMealie, fake_classifier: FakeClassifier
+) -> None:
+    soup = fake_mealie.add_recipe("Leek Soup", ["leek"])
+    fake_mealie.add_recipe("Beef Stew", ["beef"])
+    fake_classifier.dish_name("Leek Soup", "leek soup")
+    harness.link()
+    result = harness.run()
+    assert sorted(result.dish_names.values()) == ["beef stew", "leek soup"]
+    assert result.dishes_failed is False
+    assert [sorted(items) for items in _requests(fake_classifier, "dishes")] == [
+        ["Beef Stew", "Leek Soup"]
+    ]
+    harness.run()
+    assert len(_requests(fake_classifier, "dishes")) == 1
+    fake_mealie.update_recipe(soup, servings=6)
+    harness.run()
+    assert _requests(fake_classifier, "dishes")[1:] == [("Leek Soup",)]
+
+
+def test_dish_names_of_removed_recipes_are_purged(
+    harness: Harness, fake_mealie: FakeMealie
+) -> None:
+    soup = fake_mealie.add_recipe("Leek Soup", ["leek"])
+    stew = fake_mealie.add_recipe("Beef Stew", ["beef"])
+    harness.link()
+    harness.run()
+    fake_mealie.delete_recipe(soup)
+    result = harness.run()
+    assert set(ClassificationRepository(harness.session).dish_rows()) == {stew.id}
+    assert set(result.dish_names) == {stew.id}
+
+
+def test_dish_batches_hold_at_most_50_recipes(
+    harness: Harness, fake_mealie: FakeMealie, fake_classifier: FakeClassifier
+) -> None:
+    assert DISH_BATCH_SIZE == 50
+    for index in range(51):
+        fake_mealie.add_recipe(f"Recipe {index:02d}", ["rice"])
+    harness.link()
+    harness.run()
+    assert [len(items) for items in _requests(fake_classifier, "dishes")] == [50, 1]
+
+
+def test_a_cut_off_dish_batch_is_halved_until_it_fits(
+    harness: Harness, fake_mealie: FakeMealie, fake_classifier: FakeClassifier
+) -> None:
+    for index in range(5):
+        fake_mealie.add_recipe(f"Recipe {index}", ["rice"])
+    fake_classifier.dishes_cut_off_above = 2
+    harness.link()
+    result = harness.run()
+    assert [len(items) for items in _requests(fake_classifier, "dishes")] == [5, 2, 3, 1, 2]
+    assert len(result.dish_names) == 5
+    assert result.dishes_failed is False
+
+
+def test_each_dish_request_is_committed_before_the_next_and_none_is_open_across_one(
+    harness: Harness, fake_mealie: FakeMealie, fake_classifier: FakeClassifier
+) -> None:
+    for index in range(51):
+        fake_mealie.add_recipe(f"Recipe {index:02d}", ["rice"])
+    harness.link()
+    original = fake_classifier.classify_dish_names
+    open_changes: list[bool] = []
+    stored: list[int] = []
+
+    def watching(items):
+        open_changes.append(bool(harness.session.new or harness.session.dirty))
+        stored.append(len(ClassificationRepository(harness.session).dish_rows()))
+        return original(items)
+
+    fake_classifier.classify_dish_names = watching  # type: ignore[method-assign]
+    harness.run()
+    assert open_changes == [False, False]
+    assert stored == [0, 50]
+
+
+def test_a_dish_name_failure_keeps_stored_names_and_gives_the_notice(
+    harness: Harness,
+    fake_mealie: FakeMealie,
+    fake_classifier: FakeClassifier,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    for index in range(51):
+        fake_mealie.add_recipe(f"Recipe {index:02d}", ["rice"])
+    harness.link()
+    original = fake_classifier.classify_dish_names
+    calls: list[int] = []
+
+    def flaky(items):
+        calls.append(len(items))
+        fake_classifier.fail_dishes = len(calls) == 2
+        return original(items)
+
+    fake_classifier.classify_dish_names = flaky  # type: ignore[method-assign]
+    with caplog.at_level(logging.WARNING):
+        result = harness.run()
+    assert (result.recipes_failed, result.ingredients_failed, result.dishes_failed) == (
+        False,
+        False,
+        True,
+    )
+    assert len(result.dish_names) == DISH_BATCH_SIZE
+    assert len(ClassificationRepository(harness.session).dish_rows()) == DISH_BATCH_SIZE
+    assert failure_message(result, "Anthropic") == (
+        "Couldn't classify some recipes with Anthropic; they can fill any meal for now."
+    )
+    assert _warnings(caplog) == [_warning("dishes", "LlmUnavailableError")]
+    assert KEY not in caplog.text
+
+
+def test_dishes_are_named_after_recipes_and_ingredients(
+    harness: Harness, fake_mealie: FakeMealie, fake_classifier: FakeClassifier
+) -> None:
+    fake_mealie.add_recipe("Soup", ["leek"])
+    fake_classifier.fail_ingredients = True
+    harness.link()
+    result = harness.run()
+    assert (result.ingredients_failed, result.dishes_failed) == (True, False)
+    assert _requests(fake_classifier, "dishes") == []
+
+
+def test_name_dish_returns_the_name_and_stores_nothing(
+    harness: Harness, fake_classifier: FakeClassifier
+) -> None:
+    harness.link()
+    fake_classifier.dish_name("Easy Fried Rice", "fried rice")
+    assert harness.service.name_dish("Easy Fried Rice") == DishNameResult("fried rice", False)
+    assert _requests(fake_classifier, "dishes") == [("Easy Fried Rice",)]
+    assert ClassificationRepository(harness.session).dish_rows() == {}
+
+
+def test_name_dish_without_a_provider_makes_no_request(
+    harness: Harness, fake_classifier: FakeClassifier
+) -> None:
+    assert harness.service.name_dish("Soup") == DishNameResult(None, False)
+    assert fake_classifier.requests == []
+
+
+def test_name_dish_failure_is_reported_and_logged_without_raising(
+    harness: Harness, fake_classifier: FakeClassifier, caplog: pytest.LogCaptureFixture
+) -> None:
+    harness.link()
+    fake_classifier.fail_dishes = True
+    with caplog.at_level(logging.WARNING):
+        result = harness.service.name_dish("Soup")
+    assert result == DishNameResult(None, True)
+    assert _warnings(caplog) == [_warning("dishes", "LlmUnavailableError")]
+    assert KEY not in caplog.text
+
+
+def test_name_dish_with_a_title_the_reply_leaves_out_is_not_a_failure(
+    harness: Harness, fake_classifier: FakeClassifier, caplog: pytest.LogCaptureFixture
+) -> None:
+    harness.link()
+    fake_classifier.dish_name("!!!", "x" * 81)
+    with caplog.at_level(logging.WARNING):
+        result = harness.service.name_dish("!!!")
+    assert result == DishNameResult(None, False)
+    assert _warnings(caplog) == []
