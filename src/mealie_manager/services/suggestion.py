@@ -406,6 +406,7 @@ class SuggestionService:
 
     def _ask(self, finder: RecipeUrlFinder, run: _Run, count: int) -> list[str]:
         exclude = sorted(e.domain for e in self._sites.list() if e.rule is SiteRuleKind.DENY)
+        finder.avoid_dishes(sorted(run.dish_names))
         return finder.find_recipe_urls(sorted(run.plan_keys), count, exclude, sorted(run.seen))
 
     def _start(self, plan_id: int) -> _Run | None:

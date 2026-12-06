@@ -258,6 +258,21 @@ def test_request_prompt_lists_the_excluded_pages(api: FakeGeminiApi) -> None:
     assert "- https://a.test/seen" in api.body()["contents"][0]["parts"][0]["text"]
 
 
+def test_request_prompt_lists_the_avoided_dishes(api: FakeGeminiApi) -> None:
+    api.reply(text('{"urls": []}'))
+    finder = api.finder()
+    finder.avoid_dishes(["lasagne"])
+    assert api.requests == []
+    finder.find_recipe_urls(["leek"], 3, [])
+    assert "- lasagne" in api.body()["contents"][0]["parts"][0]["text"]
+
+
+def test_request_prompt_has_no_dish_section_by_default(api: FakeGeminiApi) -> None:
+    api.reply(text('{"urls": []}'))
+    api.finder().find_recipe_urls(["leek"], 3, [])
+    assert "other dishes" not in api.body()["contents"][0]["parts"][0]["text"]
+
+
 def test_request_uses_the_configured_timeout(api: FakeGeminiApi) -> None:
     api.reply(text('{"urls": []}'))
     api.finder().find_recipe_urls(["leek"], 1, [])

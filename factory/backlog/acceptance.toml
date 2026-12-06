@@ -496,4 +496,4 @@ task = "T064"
 path = "tests/acceptance/test_f55_search_avoids_dishes.py"
 milestone = "M9"
 increment = 8
-enabled = false
+enabled = true

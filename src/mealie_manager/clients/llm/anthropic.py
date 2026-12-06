@@ -8,6 +8,7 @@ from anthropic.types import WebSearchTool20250305Param
 
 from mealie_manager.clients.llm.base import (
     ClassifierMixin,
+    FinderMixin,
     LlmAuthError,
     LlmModelNotFoundError,
     LlmModelRejectedError,
@@ -26,7 +27,7 @@ CLASSIFY_MAX_TOKENS = 8192
 MAX_SEARCHES = 5
 
 
-class AnthropicUrlFinder(ClassifierMixin):
+class AnthropicUrlFinder(ClassifierMixin, FinderMixin):
     """Finds recipe URLs through Claude's web search and classifies. Implements
     ``RecipeUrlFinder`` and ``RecipeClassifier``."""
 
@@ -78,7 +79,9 @@ class AnthropicUrlFinder(ClassifierMixin):
         }
         if exclude_domains:
             tool["blocked_domains"] = list(exclude_domains)
-        prompt = build_prompt(ingredients, count, exclude_domains, exclude_urls)
+        prompt = build_prompt(
+            ingredients, count, exclude_domains, exclude_urls, self._avoided_dishes
+        )
         model = require_model(PROVIDER_NAME, self.model)
         try:
             response = self._client.messages.create(
