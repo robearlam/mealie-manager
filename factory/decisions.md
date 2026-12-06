@@ -854,3 +854,19 @@
 - T062 (RUN-2026-12-03-T062-PLAN): `list_site` lives in `domain/domains.py` — the card label and the service must derive the same value.
 - T062 (RUN-2026-12-03-T062-QA): A card waiting for read-back offers "Block <site>" but ticked Deny does not block the site — spec question, non-blocking; ADR-022 puts the checkboxes on every pending card and the "already" answers change nothing, so the code stands.
 - T062 (RUN-2026-12-03-T062-QA): Ticked Deny of `x.com` also denies pending `m.x.com` cards even with a narrower allow entry — spec question, non-blocking; ADR-022 specifies `domain_matches` for the pending cards, so the code stands.
+
+## Change Intake (RUN-2026-12-04-PROJECT-CINTAKE)
+
+- Change Intake (RUN-2026-12-04-PROJECT-CINTAKE): Increment 8: no acceptance test is superseded — PRD 008 C1 only adds examples and says the existing AT-010 and AT-035 tests are unchanged
+- Change Intake (RUN-2026-12-04-PROJECT-CINTAKE): Increment 8: AT-044 stays, so the library dish names must reach the search without changing how find_recipe_urls is called (ADR-020 signature to be amended) — its inline stand-in takes four arguments, which is why T061 was parked, and the PRD does not say it changes
+- Change Intake (RUN-2026-12-04-PROJECT-CINTAKE): Increment 8: a web title that can't be named shows the existing classification notice, and Find more still does not classify the library — C1 asks for the notice; Find more behaviour is not said to change
+
+## Architecture Review (RUN-2026-12-04-PROJECT-ARCHREV)
+
+- Architecture Review (RUN-2026-12-04-PROJECT-ARCHREV): Build ADR-020 as designed except the finder signature: add RecipeUrlFinder.avoid_dishes beside an unchanged find_recipe_urls (ADR-023) — AT-044's stand-in takes only the four old parameters and is not superseded
+- Architecture Review (RUN-2026-12-04-PROJECT-ARCHREV): A web title left out of a dish-name reply or given a bad value is matched by URL only, without the notice; only a failed request sets the flag — the PRD ties the notice to classification failing
+
+## Decomposition (RUN-2026-12-04-PROJECT-DECOMP)
+
+- Decomposition (RUN-2026-12-04-PROJECT-DECOMP): Increment 8 is one milestone M9 with two tasks (T063 dish names and drop rule, T064 search request) — follows the PRD's single milestone; the search change is separable and small
+- Decomposition (RUN-2026-12-04-PROJECT-DECOMP): PRD 008's additions to AT-010 and AT-035 go in new files as AT-055 and AT-056, with T061 and AT-051 numbers not reused — existing acceptance files must not change

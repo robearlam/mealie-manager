@@ -6,6 +6,8 @@ Date: 2026-12-03
 
 Accepted (RUN-2026-12-03-PROJECT-ARCHREV)
 
+Amended by ADR-023: the `find_recipe_urls` signature under **Search** is replaced.
+
 Amends ADR-007 (pipeline, finder protocol), ADR-011 (classifier port, stored labels) and ADR-016
 (finder arguments, classification steps).
 

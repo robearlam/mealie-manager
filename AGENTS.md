@@ -77,7 +77,8 @@ New migration: `uv run alembic revision --autogenerate -m "<what>"`.
 - After the read-back, the one import path has Mealie parse the ingredients
   (`services/ingredient_parsing.py`). A parse failure never fails or repeats the import (ADR-021).
 - A web recipe with the same dish name as a library recipe is dropped; names are normalised in
-  `domain/dishes.py` (ADR-020).
+  `domain/dishes.py` (ADR-020). A search gets the library's dish names through the finder's
+  `avoid_dishes`; the `find_recipe_urls` call does not change (ADR-023).
 - "Today" is the local date (`TZ`); stored times are UTC (ADR-019).
 - Schema changes only through new Alembic revisions.
 - Tests read HTML via `data-testid` attributes listed in the design standard.

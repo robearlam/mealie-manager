@@ -83,12 +83,14 @@ A change is tested when:
 - Time-zone tests (ADR-019): subclass `SystemClock` to fix `now()`, set `TZ` with `monkeypatch`,
   call `time.tzset()`, and restore both afterwards. Never assume local date equals the UTC date.
 
-## Fake defaults (ADR-020, ADR-021)
+## Fake defaults (ADR-020, ADR-021, ADR-023)
 
 - `FakeMealie`'s ingredient parser succeeds by default, so exact post-import messages are unchanged.
   Parse results and failures are scripted per test.
 - `FakeClassifier`'s default dish name is the normalised title itself, so unrelated titles never
-  match. Dish-name requests are logged apart from the other requests and can fail on their own.
+  match. Dish-name requests are logged in `requests` under their own kind, `"dishes"`, and can
+  fail on their own (`fail_dishes`).
+- `FakeUrlFinder` records the names given to `avoid_dishes` on each `FinderCall`.
 
 ## Contract tests
 

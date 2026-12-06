@@ -145,3 +145,16 @@ Mealie v2.8.0 in CI.
 Size: M (3 tasks, T060 to T062). T061 (C1, same dish) and its AT-051 were dropped by hand on
 2026-12-04 after T061 parked on a conflict with AT-044's finder stand-in; C1 moves to its own
 follow-up PRD, delivered after the factory upgrade.
+
+## M9 — Skip dishes the library already has (increment 8)
+
+Goal: web suggestions no longer offer a dish the library already holds, whatever the site or title,
+and the search asks for other dishes. Follows the change PRD's single milestone unchanged (no change
+to its Delivery Milestones).
+
+PRD features (change PRD 008): C1 (same dish).
+
+Exit criteria: AT-055 and AT-056 enabled and passing, AT-001 to AT-054 still passing as before, and
+the migration test for revision `0012`.
+
+Size: S (2 tasks, T063 and T064).

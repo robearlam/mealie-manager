@@ -42,6 +42,9 @@ T055 (start date and keys), independent; then T056 (auto-import slots and Find m
 (resumable imports, revision `0010`), T058 (list retry, revision `0011`) and T059 (card
 highlighting). E19 to E21 are the M7 epics; see `factory/increments/6/plan.md`.
 
+Task order M9 (increment 8): T063 (dish names and the drop rule, revision `0012`), then T064 (the
+search request). E24 is the M9 epic; see `factory/increments/8/plan.md`.
+
 Acceptance tests are written as pending files under `tests/acceptance/`, one file per PRD feature.
 `tests/acceptance/helpers.py` documents the fixtures and test-visible contracts that T001 and the
 feature tasks must provide.
@@ -103,6 +106,8 @@ feature tasks must provide.
 | AT-052 | M8 | C2: Deny can block the site | `test_f51_deny_block_site.py` | T062 |
 | AT-053 | M8 | C3: Approve can always allow the site | `test_f52_approve_allow_site.py` | T062 |
 | AT-054 | M8 | C4: imported recipes have parsed ingredients | `test_f53_parse_ingredients.py` | T060 |
+| AT-055 | M9 | C1: a library dish from another site is not suggested; URL matching only on failure | `test_f54_same_dish.py` | T063 |
+| AT-056 | M9 | C1: the search lists the library's dish names | `test_f55_search_avoids_dishes.py` | T064 |
 
 ## E1 — Foundation and access
 
@@ -276,6 +281,13 @@ the suggestion card (ADR-020, ADR-022).
 
 Tasks: T062 Block or allow a site from the card. (T061 Drop same-dish web recipes was dropped by
 hand on 2026-12-04; C1 moves to its own follow-up PRD.)
+
+## E24 — Same dish
+
+Goal: web suggestions skip dishes the library already has (ADR-020, ADR-023).
+
+Tasks: T063 Drop web recipes for dishes the library already has; T064 Ask the web search for dishes
+the library lacks.
 
 ## E7 — Web suggestions verification
 
