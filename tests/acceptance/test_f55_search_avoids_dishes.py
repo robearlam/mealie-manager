@@ -4,12 +4,9 @@ Contract for the delivering task (ADR-023): the names reach the finder through `
 and each ``fake_finder.calls`` entry carries them as ``dish_names`` (sorted and unique).
 """
 
-import pytest
-
 from tests.acceptance.helpers import link_provider, plan_id, post_plan
 
 
-@pytest.mark.skip(reason="pending: F55 search lists library dishes")
 def test_f55_the_search_lists_the_library_dish_names(
     logged_in_client, fake_mealie, fake_finder, fake_classifier
 ):

@@ -7,6 +7,7 @@ import openai
 
 from mealie_manager.clients.llm.base import (
     ClassifierMixin,
+    FinderMixin,
     LlmAuthError,
     LlmModelNotFoundError,
     LlmModelRejectedError,
@@ -22,7 +23,7 @@ PROVIDER_NAME = "OpenAI"
 TIMEOUT_SECONDS = 60.0
 
 
-class OpenAiUrlFinder(ClassifierMixin):
+class OpenAiUrlFinder(ClassifierMixin, FinderMixin):
     """Finds recipe URLs through OpenAI web search and classifies. Implements
     ``RecipeUrlFinder`` and ``RecipeClassifier``."""
 
@@ -64,7 +65,9 @@ class OpenAiUrlFinder(ClassifierMixin):
     ) -> list[str]:
         """Ask for recipe page URLs and keep only the URLs from the reply (F06)."""
         # The web_search tool only has an allow-list, so excluded domains go in the prompt.
-        prompt = build_prompt(ingredients, count, exclude_domains, exclude_urls)
+        prompt = build_prompt(
+            ingredients, count, exclude_domains, exclude_urls, self._avoided_dishes
+        )
         model = require_model(PROVIDER_NAME, self.model)
         try:
             response = self._client.responses.create(

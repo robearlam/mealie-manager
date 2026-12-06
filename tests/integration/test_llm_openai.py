@@ -220,6 +220,21 @@ def test_request_prompt_lists_the_excluded_pages(api: FakeOpenAiApi) -> None:
     assert "- https://a.test/seen" in api.body()["input"]
 
 
+def test_request_prompt_lists_the_avoided_dishes(api: FakeOpenAiApi) -> None:
+    reply(api, message('{"urls": []}'))
+    finder = api.finder()
+    finder.avoid_dishes(["lasagne"])
+    assert api.requests == []
+    finder.find_recipe_urls(["leek"], 3, [])
+    assert "- lasagne" in api.body()["input"]
+
+
+def test_request_prompt_has_no_dish_section_by_default(api: FakeOpenAiApi) -> None:
+    reply(api, message('{"urls": []}'))
+    api.finder().find_recipe_urls(["leek"], 3, [])
+    assert "other dishes" not in api.body()["input"]
+
+
 def test_request_uses_the_configured_timeout(api: FakeOpenAiApi) -> None:
     reply(api, message('{"urls": []}'))
     api.finder().find_recipe_urls(["leek"], 1, [])

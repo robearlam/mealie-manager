@@ -1414,6 +1414,30 @@ def test_an_imported_page_counts_as_a_library_dish_for_the_rest_of_the_run(
     assert _dish_requests(cenv) == [("One",), ("Two",)]
 
 
+def test_every_search_carries_the_sorted_unique_library_dish_names(cenv: ClassifiedEnv) -> None:
+    _pages(cenv)
+    cenv.classifier.dish_name("Two", "chicken stir-fry")
+    cenv.finder.replies = [[URL], [URL2]]
+    plan_id = cenv.plan()
+    _name_library(cenv)
+    cenv.service().discover(plan_id, max_requests=2)
+    names = [call.dish_names for call in cenv.finder.calls]
+    assert len(names) == 2
+    assert names[0] == names[1]
+    assert names[0] == tuple(sorted(set(names[0])))
+    assert "chicken stir-fry" in names[0]
+
+
+def test_a_dish_imported_in_the_run_is_avoided_by_the_next_search(cenv: ClassifiedEnv) -> None:
+    _pages(cenv)
+    cenv.sites.add("bbcgoodfood.com", "allow")
+    cenv.classifier.dish_name("One", "tray bake")
+    cenv.finder.replies = [[URL], [URL2]]
+    cenv.service().discover(cenv.plan(), max_requests=2)
+    assert "tray bake" not in cenv.finder.calls[0].dish_names
+    assert "tray bake" in cenv.finder.calls[1].dish_names
+
+
 def test_a_title_the_reply_leaves_out_is_checked_by_url_only_with_no_flag(
     cenv: ClassifiedEnv,
 ) -> None:

@@ -9,6 +9,7 @@ from google.genai import errors, types
 
 from mealie_manager.clients.llm.base import (
     ClassifierMixin,
+    FinderMixin,
     LlmAuthError,
     LlmModelNotFoundError,
     LlmModelRejectedError,
@@ -29,7 +30,7 @@ _BAD_KEY_REASON = "API_KEY_INVALID"
 _TRANSPORT_ERRORS = (httpx.TransportError, httpx2.TransportError)
 
 
-class GeminiUrlFinder(ClassifierMixin):
+class GeminiUrlFinder(ClassifierMixin, FinderMixin):
     """Finds recipe URLs through Gemini's Google Search tool and classifies. Implements
     ``RecipeUrlFinder`` and ``RecipeClassifier``."""
 
@@ -81,7 +82,9 @@ class GeminiUrlFinder(ClassifierMixin):
     ) -> list[str]:
         """Ask for recipe page URLs and keep only the URLs from the reply (F06)."""
         # Gemini's GoogleSearch tool has no domain filter, so excluded domains go in the prompt.
-        prompt = build_prompt(ingredients, count, exclude_domains, exclude_urls)
+        prompt = build_prompt(
+            ingredients, count, exclude_domains, exclude_urls, self._avoided_dishes
+        )
         config = types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())])
         model = require_model(PROVIDER_NAME, self.model)
         try:
