@@ -884,3 +884,13 @@
 ## T063 QA (RUN-2026-12-06-T063-QA)
 
 - T063 (RUN-2026-12-06-T063-QA): Correctness-pass findings 1, 2, 3, 5, 6 and 7 are kept as built: they match ADR-020/ADR-023 and the plan's recorded decisions (left-out recipes re-requested; only imported names join the run set; one request per surviving page after the test scrape; no accent or punctuation folding; a left-out title gives no log). They are non-blocking spec questions, not Build rework — changing them needs an ADR amendment.
+
+## T064 Plan (RUN-2026-12-06-T064-PLAN)
+
+- T064 (RUN-2026-12-06-T064-PLAN): FinderMixin in base.py separate from ClassifierMixin; adapters inherit both — ADR-023 asks for a mixin with an empty default, and the classifier mixin is about classification
+- T064 (RUN-2026-12-06-T064-PLAN): Service passes sorted(run.dish_names) to avoid_dishes in _ask — it is the set the drop rule uses, already includes this run's auto-imports, and is unique
+- T064 (RUN-2026-12-06-T064-PLAN): Prompt dish block goes after the seen-pages block and before the reply line; blank names skipped — no-names prompt stays byte-identical and cleaning matches domains and URLs
+
+## T064 QA (RUN-2026-12-06-T064-QA)
+
+- T064 (RUN-2026-12-06-T064-QA): Unbounded dish-name list in the search prompt accepted for T064; cap left as a follow-up — plan Risks and ADR-023 specify the full sorted unique list, AT-056 asserts it, so a cap would need a spec change
