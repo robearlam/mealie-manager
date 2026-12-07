@@ -505,7 +505,7 @@ task = "T065"
 path = "tests/acceptance/test_f56_sandbox_browser.py"
 milestone = "M10"
 increment = 9
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-058"
@@ -514,4 +514,4 @@ task = "T065"
 path = "tests/acceptance/test_f57_sandbox_hosts.py"
 milestone = "M10"
 increment = 9
-enabled = false
+enabled = true

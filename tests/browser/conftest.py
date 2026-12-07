@@ -1,12 +1,40 @@
 """Browser-test helpers: every test here is a Playwright flow against ``live_server``."""
 
+import os
+from collections.abc import Callable, Iterator
+from typing import Any, Literal
 from urllib.parse import urlparse
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Browser, Page, expect
 
 from tests.acceptance.helpers import PASSWORD
 from tests.conftest import LiveServer
+
+
+# The factory's OS sandbox needs a single-process Chromium, which supports only one browser
+# context, so each test then launches its own browser (ADR-024).
+def _sandboxed() -> bool:
+    return os.environ.get("FACTORY_SANDBOX") == "1"
+
+
+def _browser_scope(fixture_name: str, config: pytest.Config) -> Literal["function", "session"]:
+    return "function" if _sandboxed() else "session"
+
+
+@pytest.fixture(scope="session")
+def browser_type_launch_args(browser_type_launch_args: dict[str, Any]) -> dict[str, Any]:
+    if not _sandboxed():
+        return browser_type_launch_args
+    args = [*browser_type_launch_args.get("args", []), "--single-process"]
+    return {**browser_type_launch_args, "args": args}
+
+
+@pytest.fixture(scope=_browser_scope)
+def browser(launch_browser: Callable[[], Browser]) -> Iterator[Browser]:
+    launched = launch_browser()
+    yield launched
+    launched.close()
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:

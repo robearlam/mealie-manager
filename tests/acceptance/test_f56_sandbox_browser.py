@@ -59,7 +59,6 @@ def run_two_browser_tests(
     return launched
 
 
-@pytest.mark.skip(reason="pending: F56 sandbox-safe browser")
 def test_f56_sandboxed_launch_options_include_single_process(
     pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -77,7 +76,6 @@ def test_f56_sandboxed_launch_options_include_single_process(
         assert browser["options"]["slow_mo"] == 5
 
 
-@pytest.mark.skip(reason="pending: F56 sandbox-safe browser")
 @pytest.mark.parametrize("value", [None, "0"])
 def test_f56_unsandboxed_launch_options_do_not_include_single_process(
     pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch, value: str | None
@@ -93,7 +91,6 @@ def test_f56_unsandboxed_launch_options_do_not_include_single_process(
     assert "--single-process" not in launched[0]["options"].get("args", [])
 
 
-@pytest.mark.skip(reason="pending: F56 sandbox-safe browser")
 def test_f56_sandboxed_tests_each_get_their_own_browser(
     pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -106,7 +103,6 @@ def test_f56_sandboxed_tests_each_get_their_own_browser(
     assert [browser["closed"] for browser in launched] == [True, True]
 
 
-@pytest.mark.skip(reason="pending: F56 sandbox-safe browser")
 def test_f56_unsandboxed_tests_share_one_browser(
     pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
 ) -> None:
