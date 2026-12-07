@@ -82,6 +82,8 @@ New migration: `uv run alembic revision --autogenerate -m "<what>"`.
 - "Today" is the local date (`TZ`); stored times are UTC (ADR-019).
 - Schema changes only through new Alembic revisions.
 - Tests read HTML via `data-testid` attributes listed in the design standard.
+- A browser test uses one browser context only: with `FACTORY_SANDBOX=1` each gets its own
+  single-process Chromium (ADR-024).
 - Add dependencies with `uv add`; commit `uv.lock`.
 - UI colours, sizes and radii come from `factory/design/tokens.css` (copied to
   `web/static/tokens.css`); never hard-code them. Fonts are vendored with `factory-fetch`, never

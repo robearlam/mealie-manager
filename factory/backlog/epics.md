@@ -45,6 +45,8 @@ highlighting). E19 to E21 are the M7 epics; see `factory/increments/6/plan.md`.
 Task order M9 (increment 8): T063 (dish names and the drop rule, revision `0012`), then T064 (the
 search request). E24 is the M9 epic; see `factory/increments/8/plan.md`.
 
+Task order M10 (increment 9): T065 only. E25 is the M10 epic; see `factory/increments/9/plan.md`.
+
 Acceptance tests are written as pending files under `tests/acceptance/`, one file per PRD feature.
 `tests/acceptance/helpers.py` documents the fixtures and test-visible contracts that T001 and the
 feature tasks must provide.
@@ -108,6 +110,8 @@ feature tasks must provide.
 | AT-054 | M8 | C4: imported recipes have parsed ingredients | `test_f53_parse_ingredients.py` | T060 |
 | AT-055 | M9 | C1: a library dish from another site is not suggested; URL matching only on failure | `test_f54_same_dish.py` | T063 |
 | AT-056 | M9 | C1: the search lists the library's dish names | `test_f55_search_avoids_dishes.py` | T064 |
+| AT-057 | M10 | F1: a single-process browser per test when sandboxed, one shared browser otherwise | `test_f56_sandbox_browser.py` | T065 |
+| AT-058 | M10 | F2: the stack names the four sandbox hosts | `test_f57_sandbox_hosts.py` | T065 |
 
 ## E1 — Foundation and access
 
@@ -288,6 +292,13 @@ Goal: web suggestions skip dishes the library already has (ADR-020, ADR-023).
 
 Tasks: T063 Drop web recipes for dishes the library already has; T064 Ask the web search for dishes
 the library lacks.
+
+## E25 — Sandbox readiness
+
+Goal: the browser tests launch a browser the factory's sandbox can run, and behave as before
+everywhere else (ADR-024).
+
+Tasks: T065 Launch a sandbox-safe browser in the browser tests.
 
 ## E7 — Web suggestions verification
 

@@ -894,3 +894,18 @@
 ## T064 QA (RUN-2026-12-06-T064-QA)
 
 - T064 (RUN-2026-12-06-T064-QA): Unbounded dish-name list in the search prompt accepted for T064; cap left as a follow-up — plan Risks and ADR-023 specify the full sorted unique list, AT-056 asserts it, so a cap would need a spec change
+
+## Change Intake (RUN-2026-12-08-PROJECT-CINTAKE)
+
+- Change Intake (RUN-2026-12-08-PROJECT-CINTAKE): Increment 9 supersedes no acceptance test and has no conflicts or contract impact — the PRD's Changes to Existing Features section says None, and no acceptance test file refers to the browser setup or the stack file
+- Change Intake (RUN-2026-12-08-PROJECT-CINTAKE): Keep the sandbox host list to the PRD's four, although uv python install would need another host — the PRD says nothing else is listed; recorded as a risk
+
+## Architecture Review (RUN-2026-12-08-PROJECT-ARCHREV)
+
+- Architecture Review (RUN-2026-12-08-PROJECT-ARCHREV): ADR-024: tests/browser/conftest.py overrides browser_type_launch_args to add --single-process and gives browser a dynamic scope, function when FACTORY_SANDBOX is 1 and session otherwise — keeps the unsandboxed shared browser exactly as today and lets stand-in tests exercise both branches
+- Architecture Review (RUN-2026-12-08-PROJECT-ARCHREV): Stack gains only the sandbox domains; no permission rule for running pytest with FACTORY_SANDBOX set — the PRD asks for no more and leaves that proof to the first sandboxed run, so until then it is reported as not run
+
+## Decomposition (RUN-2026-12-08-PROJECT-DECOMP)
+
+- Decomposition (RUN-2026-12-08-PROJECT-DECOMP): Increment 9 is milestone M10 with one task, T065, as the PRD's single milestone says. AT-058 checks the stack hosts, which the Architecture Review already added, so T065 only turns it on — both features ship together.
+- Decomposition (RUN-2026-12-08-PROJECT-DECOMP): AT-057 drives the ADR-024 fixtures through an inner pytest session in a subprocess, with a shared stand-in launch_browser in tests/fakes/fake_browser.py that records launches to a file — pytest-playwright refuses an in-process inner session (nested soft assertion scopes).
