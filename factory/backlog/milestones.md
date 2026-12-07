@@ -172,3 +172,17 @@ Exit criteria: AT-057 and AT-058 enabled and passing, AT-001 to AT-056 still pas
 proven by the first sandboxed factory run (ADR-024).
 
 Size: S (1 task, T065).
+
+## M11 — Tests skip .env files (increment 10)
+
+Goal: the test suite can start inside the factory's OS sandbox, because pytest no longer looks at
+`.env` files. The app does not change. Follows the change PRD's single milestone unchanged (no change
+to its Delivery Milestones).
+
+PRD features (change PRD 010): 1 (pytest skips .env files).
+
+Exit criteria: AT-059 enabled and passing, AT-001 to AT-058 still passing as before, and
+`uv run --locked pytest` passing with the same number of tests collected with and without the option.
+The run inside the sandbox is proven by the factory's next sandboxed run (ADR-025).
+
+Size: S (1 task, T066).

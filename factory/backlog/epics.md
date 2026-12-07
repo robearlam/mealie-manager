@@ -47,6 +47,8 @@ search request). E24 is the M9 epic; see `factory/increments/8/plan.md`.
 
 Task order M10 (increment 9): T065 only. E25 is the M10 epic; see `factory/increments/9/plan.md`.
 
+Task order M11 (increment 10): T066 only. E26 is the M11 epic; see `factory/increments/10/plan.md`.
+
 Acceptance tests are written as pending files under `tests/acceptance/`, one file per PRD feature.
 `tests/acceptance/helpers.py` documents the fixtures and test-visible contracts that T001 and the
 feature tasks must provide.
@@ -112,6 +114,7 @@ feature tasks must provide.
 | AT-056 | M9 | C1: the search lists the library's dish names | `test_f55_search_avoids_dishes.py` | T064 |
 | AT-057 | M10 | F1: a single-process browser per test when sandboxed, one shared browser otherwise | `test_f56_sandbox_browser.py` | T065 |
 | AT-058 | M10 | F2: the stack names the four sandbox hosts | `test_f57_sandbox_hosts.py` | T065 |
+| AT-059 | M11 | F1: pytest's `addopts` includes `--ignore-glob=.env*` | `test_f58_env_ignore.py` | T066 |
 
 ## E1 — Foundation and access
 
@@ -299,6 +302,13 @@ Goal: the browser tests launch a browser the factory's sandbox can run, and beha
 everywhere else (ADR-024).
 
 Tasks: T065 Launch a sandbox-safe browser in the browser tests.
+
+## E26 — Tests skip .env files
+
+Goal: pytest collects without looking at `.env` files, so the suite can start inside the factory's
+sandbox, and collects the same tests everywhere else (ADR-025).
+
+Tasks: T066 Make pytest skip .env files.
 
 ## E7 — Web suggestions verification
 

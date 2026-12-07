@@ -913,6 +913,7 @@
 
 - Decomposition (RUN-2026-12-08-PROJECT-DECOMP): Increment 9 is milestone M10 with one task, T065, as the PRD's single milestone says. AT-058 checks the stack hosts, which the Architecture Review already added, so T065 only turns it on — both features ship together.
 - Decomposition (RUN-2026-12-08-PROJECT-DECOMP): AT-057 drives the ADR-024 fixtures through an inner pytest session in a subprocess, with a shared stand-in launch_browser in tests/fakes/fake_browser.py that records launches to a file — pytest-playwright refuses an in-process inner session (nested soft assertion scopes).
+- Decomposition (RUN-2026-12-08-PROJECT-DECOMP): Increment 10 is one milestone (M11) with one task (T066). The PRD's unit test of pyproject.toml is registered as acceptance test AT-059 in tests/acceptance/test_f58_env_ignore.py, with no second copy under tests/unit — the project's convention is one acceptance test per PRD example; its other two examples are runs, so they are checks in T066.
 
 ## T065 Plan (RUN-2026-12-08-T065-PLAN)
 
