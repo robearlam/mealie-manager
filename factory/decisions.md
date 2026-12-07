@@ -909,3 +909,13 @@
 
 - Decomposition (RUN-2026-12-08-PROJECT-DECOMP): Increment 9 is milestone M10 with one task, T065, as the PRD's single milestone says. AT-058 checks the stack hosts, which the Architecture Review already added, so T065 only turns it on — both features ship together.
 - Decomposition (RUN-2026-12-08-PROJECT-DECOMP): AT-057 drives the ADR-024 fixtures through an inner pytest session in a subprocess, with a shared stand-in launch_browser in tests/fakes/fake_browser.py that records launches to a file — pytest-playwright refuses an in-process inner session (nested soft assertion scopes).
+
+## T065 Plan (RUN-2026-12-08-T065-PLAN)
+
+- T065 (RUN-2026-12-08-T065-PLAN): In tests/acceptance/test_f57_sandbox_hosts.py, delete the import of pytest together with the skip marker — the marker is its only use, so ruff F401 would fail lint; no assertion changes
+- T065 (RUN-2026-12-08-T065-PLAN): Add no tests beyond AT-057 and AT-058 — they cover both branches of both fixtures, and the read-at-call-time rule is checked by reading the conftest
+
+## T065 QA (RUN-2026-12-08-T065-QA)
+
+- T065 (RUN-2026-12-08-T065-QA): Keep --single-process appended without a browser_name check — PRD 009 puts other browsers out of scope and ADR-024 appends it whenever sandboxed; only Chromium is installed
+- T065 (RUN-2026-12-08-T065-QA): Accept removing the import of pytest from test_f57_sandbox_hosts.py with its skip marker — recorded at Plan; the marker was its only use, ruff F401 would fail lint, and no assertion changed
