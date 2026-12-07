@@ -523,4 +523,4 @@ task = "T066"
 path = "tests/acceptance/test_f58_env_ignore.py"
 milestone = "M11"
 increment = 10
-enabled = false
+enabled = true

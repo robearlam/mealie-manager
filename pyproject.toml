@@ -59,7 +59,7 @@ disallow_untyped_defs = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra -rs --strict-markers --strict-config -m 'not smoke'"
+addopts = "-ra -rs --strict-markers --strict-config -m 'not smoke' --ignore-glob=.env*"
 markers = [
   "browser: Playwright end-to-end tests",
   "contract: tests against a real Mealie",

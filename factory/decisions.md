@@ -924,3 +924,7 @@
 
 - T065 (RUN-2026-12-08-T065-QA): Keep --single-process appended without a browser_name check — PRD 009 puts other browsers out of scope and ADR-024 appends it whenever sandboxed; only Chromium is installed
 - T065 (RUN-2026-12-08-T065-QA): Accept removing the import of pytest from test_f57_sandbox_hosts.py with its skip marker — recorded at Plan; the marker was its only use, ruff F401 would fail lint, and no assertion changed
+
+## T066 Plan (RUN-2026-12-08-T066-PLAN)
+
+- T066 (RUN-2026-12-08-T066-PLAN): Turning on AT-059 also removes the then-unused import pytest line (and its blank line) from tests/acceptance/test_f58_env_ignore.py, beyond deleting the skip marker — the marker is its only use, so ruff F401 would fail factory/validate lint; assertions and docstring stay unchanged
