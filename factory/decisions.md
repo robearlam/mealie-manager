@@ -899,16 +899,21 @@
 
 - Change Intake (RUN-2026-12-08-PROJECT-CINTAKE): Increment 9 supersedes no acceptance test and has no conflicts or contract impact — the PRD's Changes to Existing Features section says None, and no acceptance test file refers to the browser setup or the stack file
 - Change Intake (RUN-2026-12-08-PROJECT-CINTAKE): Keep the sandbox host list to the PRD's four, although uv python install would need another host — the PRD says nothing else is listed; recorded as a risk
+- Change Intake (RUN-2026-12-08-PROJECT-CINTAKE): Increment 10 has no Behaviour Changes and no Contract Impact — the PRD states no user-facing behaviour changes and that every acceptance test keeps running unchanged, and no acceptance test refers to addopts or pyproject.toml.
+- Change Intake (RUN-2026-12-08-PROJECT-CINTAKE): Read 'the same number of tests collected as before' as the effect of the ignore option alone — the new test the PRD asks for necessarily adds to the total.
+- Change Intake (RUN-2026-12-08-PROJECT-CINTAKE): Leave tests/unit/test_packaging.py reading .env.example and record it as a risk — the PRD limits the change to pytest addopts, and whether the sandbox rule covers .env.example is not recorded in the project.
 
 ## Architecture Review (RUN-2026-12-08-PROJECT-ARCHREV)
 
 - Architecture Review (RUN-2026-12-08-PROJECT-ARCHREV): ADR-024: tests/browser/conftest.py overrides browser_type_launch_args to add --single-process and gives browser a dynamic scope, function when FACTORY_SANDBOX is 1 and session otherwise — keeps the unsandboxed shared browser exactly as today and lets stand-in tests exercise both branches
 - Architecture Review (RUN-2026-12-08-PROJECT-ARCHREV): Stack gains only the sandbox domains; no permission rule for running pytest with FACTORY_SANDBOX set — the PRD asks for no more and leaves that proof to the first sandboxed run, so until then it is reported as not run
+- Architecture Review (RUN-2026-12-08-PROJECT-ARCHREV): ADR-025 amends ADR-003: pytest addopts gains --ignore-glob=.env*, kept in pyproject.toml only — ADR-003 spells out the addopts string, so the change is recorded; no stack, standards or contract changes
 
 ## Decomposition (RUN-2026-12-08-PROJECT-DECOMP)
 
 - Decomposition (RUN-2026-12-08-PROJECT-DECOMP): Increment 9 is milestone M10 with one task, T065, as the PRD's single milestone says. AT-058 checks the stack hosts, which the Architecture Review already added, so T065 only turns it on — both features ship together.
 - Decomposition (RUN-2026-12-08-PROJECT-DECOMP): AT-057 drives the ADR-024 fixtures through an inner pytest session in a subprocess, with a shared stand-in launch_browser in tests/fakes/fake_browser.py that records launches to a file — pytest-playwright refuses an in-process inner session (nested soft assertion scopes).
+- Decomposition (RUN-2026-12-08-PROJECT-DECOMP): Increment 10 is one milestone (M11) with one task (T066). The PRD's unit test of pyproject.toml is registered as acceptance test AT-059 in tests/acceptance/test_f58_env_ignore.py, with no second copy under tests/unit — the project's convention is one acceptance test per PRD example; its other two examples are runs, so they are checks in T066.
 
 ## T065 Plan (RUN-2026-12-08-T065-PLAN)
 
