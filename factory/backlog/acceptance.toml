@@ -497,3 +497,21 @@ path = "tests/acceptance/test_f55_search_avoids_dishes.py"
 milestone = "M9"
 increment = 8
 enabled = true
+
+[[test]]
+id = "AT-057"
+title = "Sandbox F1 Browser setup: FACTORY_SANDBOX=1 gives each test its own single-process browser; otherwise one shared browser"
+task = "T065"
+path = "tests/acceptance/test_f56_sandbox_browser.py"
+milestone = "M10"
+increment = 9
+enabled = false
+
+[[test]]
+id = "AT-058"
+title = "Sandbox F2 Stack hosts: stack.toml declares the four download hosts under [sandbox]"
+task = "T065"
+path = "tests/acceptance/test_f57_sandbox_hosts.py"
+milestone = "M10"
+increment = 9
+enabled = false

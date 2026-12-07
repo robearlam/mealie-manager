@@ -904,3 +904,8 @@
 
 - Architecture Review (RUN-2026-12-08-PROJECT-ARCHREV): ADR-024: tests/browser/conftest.py overrides browser_type_launch_args to add --single-process and gives browser a dynamic scope, function when FACTORY_SANDBOX is 1 and session otherwise — keeps the unsandboxed shared browser exactly as today and lets stand-in tests exercise both branches
 - Architecture Review (RUN-2026-12-08-PROJECT-ARCHREV): Stack gains only the sandbox domains; no permission rule for running pytest with FACTORY_SANDBOX set — the PRD asks for no more and leaves that proof to the first sandboxed run, so until then it is reported as not run
+
+## Decomposition (RUN-2026-12-08-PROJECT-DECOMP)
+
+- Decomposition (RUN-2026-12-08-PROJECT-DECOMP): Increment 9 is milestone M10 with one task, T065, as the PRD's single milestone says. AT-058 checks the stack hosts, which the Architecture Review already added, so T065 only turns it on — both features ship together.
+- Decomposition (RUN-2026-12-08-PROJECT-DECOMP): AT-057 drives the ADR-024 fixtures through an inner pytest session in a subprocess, with a shared stand-in launch_browser in tests/fakes/fake_browser.py that records launches to a file — pytest-playwright refuses an in-process inner session (nested soft assertion scopes).

@@ -158,3 +158,17 @@ Exit criteria: AT-055 and AT-056 enabled and passing, AT-001 to AT-054 still pas
 the migration test for revision `0012`.
 
 Size: S (2 tasks, T063 and T064).
+
+## M10 — Ready for the factory's sandbox (increment 9)
+
+Goal: the project installs and tests inside the factory's OS sandbox. The browser tests launch a
+browser the sandbox can run, and the stack names the hosts it downloads from. The app does not
+change. Follows the change PRD's single milestone unchanged (no change to its Delivery Milestones).
+
+PRD features (change PRD 009): 1 (sandbox-safe browser), 2 (sandbox hosts).
+
+Exit criteria: AT-057 and AT-058 enabled and passing, AT-001 to AT-056 still passing as before, and
+`uv run --locked pytest tests/browser` passing without `FACTORY_SANDBOX`. The run with it set is
+proven by the first sandboxed factory run (ADR-024).
+
+Size: S (1 task, T065).
