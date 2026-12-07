@@ -4,11 +4,11 @@ Written by the factory (D-045). Address each item in the retrospective: allow th
 
 ## Permission denials that recur across increments
 
-- `qa: Bash git grep`: 25× (increment 1: 2, increment 5: 9, increment 6: 6, increment 7: 8)
-- `qa: Bash git diff`: 23× (increment 1: 5, increment 2: 2, increment 3: 1, increment 4: 2, increment 5: 6, increment 6: 5, increment 7: 2)
+- `qa: Bash git grep`: 27× (increment 1: 2, increment 5: 9, increment 6: 6, increment 7: 8, increment 9: 2)
+- `qa: Bash git diff`: 25× (increment 1: 5, increment 2: 2, increment 3: 1, increment 4: 2, increment 5: 6, increment 6: 5, increment 7: 2, increment 9: 2)
+- `orchestrator: Bash grep -n`: 20× (increment 5: 2, increment 6: 9, increment 7: 2, increment 8: 3, increment 9: 4)
+- `general-purpose: Bash cd /Users/rob/projects/mealie-manager`: 16× (increment 5: 8, increment 6: 5, increment 7: 1, increment 9: 2)
 - `general-purpose: Bash cd /Users/rob/projects/mealie-manager/src/mealie_manager`: 16× (increment 1: 1, increment 4: 2, increment 5: 8, increment 6: 5)
-- `orchestrator: Bash grep -n`: 16× (increment 5: 2, increment 6: 9, increment 7: 2, increment 8: 3)
-- `general-purpose: Bash cd /Users/rob/projects/mealie-manager`: 14× (increment 5: 8, increment 6: 5, increment 7: 1)
 - `general-purpose: Bash git -C`: 13× (increment 4: 3, increment 5: 10)
 - `build: Bash grep -n`: 12× (increment 1: 11, increment 2: 1)
 - `build: Bash uv run`: 11× (increment 1: 9, increment 3: 1, increment 4: 1)
@@ -26,6 +26,7 @@ Written by the factory (D-045). Address each item in the retrospective: allow th
 - `general-purpose: Bash grep -rnE`: 4× (increment 6: 3, increment 7: 1)
 - `orchestrator: Bash until [`: 4× (increment 1: 1, increment 2: 1, increment 3: 2)
 - `build: Bash python3 -`: 3× (increment 1: 2, increment 3: 1)
+- `change-intake: Bash git grep`: 3× (increment 8: 1, increment 9: 2)
 - `qa: Bash grep -n`: 3× (increment 1: 1, increment 5: 2)
 - `qa: Bash rm factory/decisions.md.new`: 3× (increment 1: 2, increment 2: 1)
 - `general-purpose: Bash grep -n`: 2× (increment 1: 1, increment 7: 1)
