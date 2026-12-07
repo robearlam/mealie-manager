@@ -92,6 +92,13 @@ A change is tested when:
   fail on their own (`fail_dishes`).
 - `FakeUrlFinder` records the names given to `avoid_dishes` on each `FinderCall`.
 
+## Sandboxed browser (ADR-024)
+
+- With `FACTORY_SANDBOX=1`, `tests/browser/conftest.py` launches a `--single-process` Chromium per
+  test; otherwise one browser serves the session.
+- A browser test uses one browser context only (the `page` fixture's). No fixture wider than
+  function scope depends on `browser`.
+
 ## Contract tests
 
 - Tests that create foods or units delete them afterwards, like recipes.

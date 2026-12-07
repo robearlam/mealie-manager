@@ -31,6 +31,9 @@ allow = [
   "Bash(uv run --locked playwright install*)",
 ]
 
+[sandbox]                           # ADR-024: every host installs and tests download from
+domains = ["pypi.org", "files.pythonhosted.org", "cdn.playwright.dev", "playwright.download.prss.microsoft.com"]
+
 [[selftest]]
 check = "lint"
 path = "src/mealie_manager/factory_selftest_lint.py"

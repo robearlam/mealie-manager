@@ -899,3 +899,8 @@
 
 - Change Intake (RUN-2026-12-08-PROJECT-CINTAKE): Increment 9 supersedes no acceptance test and has no conflicts or contract impact — the PRD's Changes to Existing Features section says None, and no acceptance test file refers to the browser setup or the stack file
 - Change Intake (RUN-2026-12-08-PROJECT-CINTAKE): Keep the sandbox host list to the PRD's four, although uv python install would need another host — the PRD says nothing else is listed; recorded as a risk
+
+## Architecture Review (RUN-2026-12-08-PROJECT-ARCHREV)
+
+- Architecture Review (RUN-2026-12-08-PROJECT-ARCHREV): ADR-024: tests/browser/conftest.py overrides browser_type_launch_args to add --single-process and gives browser a dynamic scope, function when FACTORY_SANDBOX is 1 and session otherwise — keeps the unsandboxed shared browser exactly as today and lets stand-in tests exercise both branches
+- Architecture Review (RUN-2026-12-08-PROJECT-ARCHREV): Stack gains only the sandbox domains; no permission rule for running pytest with FACTORY_SANDBOX set — the PRD asks for no more and leaves that proof to the first sandboxed run, so until then it is reported as not run
