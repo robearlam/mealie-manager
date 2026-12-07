@@ -894,3 +894,8 @@
 ## T064 QA (RUN-2026-12-06-T064-QA)
 
 - T064 (RUN-2026-12-06-T064-QA): Unbounded dish-name list in the search prompt accepted for T064; cap left as a follow-up — plan Risks and ADR-023 specify the full sorted unique list, AT-056 asserts it, so a cap would need a spec change
+
+## Change Intake (RUN-2026-12-08-PROJECT-CINTAKE)
+
+- Change Intake (RUN-2026-12-08-PROJECT-CINTAKE): Increment 9 supersedes no acceptance test and has no conflicts or contract impact — the PRD's Changes to Existing Features section says None, and no acceptance test file refers to the browser setup or the stack file
+- Change Intake (RUN-2026-12-08-PROJECT-CINTAKE): Keep the sandbox host list to the PRD's four, although uv python install would need another host — the PRD says nothing else is listed; recorded as a risk
