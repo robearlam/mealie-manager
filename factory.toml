@@ -2,7 +2,7 @@ project = "mealie-manager"
 
 # The factory version this project runs (D-018). Change it on purpose to upgrade.
 [factory]
-commit = "693f8273cadd49d0d9c87a926eff2b5f504f98de"
+commit = "cc84f9eceb04c6e444f827383ac8d507101e4806"
 
 [checkpoints]
 after_intake = false

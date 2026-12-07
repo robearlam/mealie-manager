@@ -1,5 +1,7 @@
 {
   "permissions": {
+    "blockReadsOutsideWorkingDirectories": true,
+    "blockWritesOutsideWorkingDirectories": true,
     "allow": [
       "Agent",
       "Skill",
@@ -40,19 +42,10 @@
       "Bash(git --version)",
       "Bash(python3 --version)",
       "Bash(docker --version)",
-      "Bash(grep *)",
-      "Bash(cat *)",
       "Bash(head *)",
       "Bash(tail *)",
       "Bash(wc *)",
       "Bash(diff *)",
-      "Bash(uv run --locked*)",
-      "Bash(git -C /Users/rob/projects/mealie-manager status*)",
-      "Bash(git -C /Users/rob/projects/mealie-manager diff*)",
-      "Bash(git -C /Users/rob/projects/mealie-manager log*)",
-      "Bash(git -C /Users/rob/projects/mealie-manager show*)",
-      "Bash(git -C /Users/rob/projects/mealie-manager grep*)",
-      "Bash(git -C /Users/rob/projects/mealie-manager rev-parse*)",
       "Bash(uv sync*)",
       "Bash(uv lock*)",
       "Bash(uv add *)",
@@ -69,11 +62,18 @@
       "Bash(uv run --locked alembic *)",
       "Bash(uv run playwright install*)",
       "Bash(uv run --locked playwright install*)",
-      "Bash(uv --version)"
+      "Bash(uv --version)",
+      "Bash(git -C /Users/rob/projects/mealie-manager status*)",
+      "Bash(git -C /Users/rob/projects/mealie-manager diff*)",
+      "Bash(git -C /Users/rob/projects/mealie-manager log*)",
+      "Bash(git -C /Users/rob/projects/mealie-manager show*)",
+      "Bash(git -C /Users/rob/projects/mealie-manager grep*)",
+      "Bash(git -C /Users/rob/projects/mealie-manager rev-parse*)"
     ],
     "deny": [
       "Bash(factory-state approve*)",
       "Bash(factory-state init-project*)",
+      "Bash(factory-state complete-advance*)",
       "Bash(factory-state stall*)",
       "Bash(factory-state start-increment*)",
       "Bash(factory-state milestone-complete*)",
