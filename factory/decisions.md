@@ -907,6 +907,7 @@
 
 - Architecture Review (RUN-2026-12-08-PROJECT-ARCHREV): ADR-024: tests/browser/conftest.py overrides browser_type_launch_args to add --single-process and gives browser a dynamic scope, function when FACTORY_SANDBOX is 1 and session otherwise — keeps the unsandboxed shared browser exactly as today and lets stand-in tests exercise both branches
 - Architecture Review (RUN-2026-12-08-PROJECT-ARCHREV): Stack gains only the sandbox domains; no permission rule for running pytest with FACTORY_SANDBOX set — the PRD asks for no more and leaves that proof to the first sandboxed run, so until then it is reported as not run
+- Architecture Review (RUN-2026-12-08-PROJECT-ARCHREV): ADR-025 amends ADR-003: pytest addopts gains --ignore-glob=.env*, kept in pyproject.toml only — ADR-003 spells out the addopts string, so the change is recorded; no stack, standards or contract changes
 
 ## Decomposition (RUN-2026-12-08-PROJECT-DECOMP)
 
