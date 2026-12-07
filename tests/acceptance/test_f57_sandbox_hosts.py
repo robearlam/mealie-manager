@@ -3,12 +3,9 @@
 import tomllib
 from pathlib import Path
 
-import pytest
-
 STACK = Path(__file__).parents[2] / "factory" / "stack.toml"
 
 
-@pytest.mark.skip(reason="pending: F57 sandbox hosts")
 def test_f57_stack_declares_the_sandbox_hosts() -> None:
     """PRD 009 F2: factory/stack.toml has domains = ["pypi.org", "files.pythonhosted.org",
     "cdn.playwright.dev", "playwright.download.prss.microsoft.com"] under [sandbox]."""
