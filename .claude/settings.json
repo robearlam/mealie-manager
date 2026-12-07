@@ -1,7 +1,5 @@
 {
   "permissions": {
-    "blockReadsOutsideWorkingDirectories": true,
-    "blockWritesOutsideWorkingDirectories": true,
     "allow": [
       "Agent",
       "Skill",
@@ -91,7 +89,6 @@
       "Bash(git reset*)",
       "Bash(git branch -*)",
       "Bash(gh *)",
-      "Edit(.factory/**)",
       "Edit(factory.toml)",
       "Edit(.claude/settings.json)",
       "Edit(.claude/settings.local.json)",
