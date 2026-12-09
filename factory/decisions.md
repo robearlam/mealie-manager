@@ -981,3 +981,14 @@
 - Milestone Review (RUN-2026-12-09-PROJECT-REVIEWM12): M13 is T069 Proxmox script, T070 Docker deploy input checks, T071 README, in that order — T069 is riskiest and stays one task because AT-062 is one file; T071 last so it documents the final scripts
 - Milestone Review (RUN-2026-12-09-PROJECT-REVIEWM12): M13 task priorities are 10, 20, 30 in run order — the trace and merge history show the lowest number is taken first
 - Milestone Review (RUN-2026-12-09-PROJECT-REVIEWM12): Follow-ups: only the deploy.sh input checks become a task (T070); the image.yml concurrency group and tag edge cases are dropped as contrary to or defined by PRD 011, and refusing a new key waits for a PRD change
+
+## T069 Plan (RUN-2026-12-09-T069-PLAN)
+
+- T069 (RUN-2026-12-09-T069-PLAN): Option values that are empty or start with -- count as a missing value, and numeric options, --ip shape and --update combined with create options are usage errors (exit 2) — so --update --dry-run never runs for real and bad input fails before any machine check
+- T069 (RUN-2026-12-09-T069-PLAN): --update on a stopped container exits 1 with a pct start hint, changing nothing; --gateway with --ip dhcp is ignored — pct exec fails on a stopped container and would show a misleading no-install message, and the PRD requires a gateway only for a static IP
+- T069 (RUN-2026-12-09-T069-PLAN): Files are pushed with pct push --perms and installed in the container with install -D -m -o -g; the uv installer is downloaded to a file then run; the update dry run shows the port as a placeholder — pct push --group needs numeric ids, curl piped to sh hides a failed download, and a dry run reads nothing from the container
+
+## T069 QA (RUN-2026-12-09-T069-QA)
+
+- T069 (RUN-2026-12-09-T069-QA): Correctness pass gave 6 findings (2 important, 4 nit); passed to QA as carry-forwards to confirm or reject against the plan and PRD — plan chose Dockerfile read at create, update replaces tree except python/
+- T069 (RUN-2026-12-09-T069-QA): Update does not rewrite the unit, env file or uv (spec question from correctness pass), and update's replace-in-place has no rollback — both are recorded plan decisions and AC10 says update writes neither env nor unit; not sent back, offered as a follow-up (re-render unit and re-install uv on update, stage-and-swap)
