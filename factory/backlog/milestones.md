@@ -186,3 +186,29 @@ Exit criteria: AT-059 enabled and passing, AT-001 to AT-058 still passing as bef
 The run inside the sandbox is proven by the factory's next sandboxed run (ADR-025).
 
 Size: S (1 task, T066).
+
+## M12 — Published image and Docker host deploy (increment 11)
+
+Goal: a ready-made image is published to GHCR, and one script creates or upgrades a Mealie Manager
+container on any Docker host. The app does not change. Follows the change PRD's first delivery
+milestone unchanged.
+
+PRD features (change PRD 011): 1 (CI publishes the image), 2 (Docker host script).
+
+Exit criteria: AT-060 and AT-061 enabled and passing, and AT-001 to AT-059 still passing as before.
+The publish to GHCR and a run on a real Docker host are checked by hand.
+
+Size: M (2 tasks, T067 and T068).
+
+## M13 — Proxmox LXC install (increment 11)
+
+Goal: one script on a Proxmox VE host creates an LXC with Mealie Manager running as a service and
+upgrades it later, and the README says how to deploy all three ways. Follows the change PRD's second
+delivery milestone unchanged.
+
+PRD features (change PRD 011): 3 (Proxmox script), 4 (README deployment sections).
+
+Exit criteria: AT-062 and AT-063 enabled and passing, and AT-001 to AT-061 still passing as before.
+A run on a real Proxmox host is checked by hand.
+
+Size: M (about 2 tasks). Planned when M12 finishes.

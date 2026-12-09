@@ -49,6 +49,9 @@ Task order M10 (increment 9): T065 only. E25 is the M10 epic; see `factory/incre
 
 Task order M11 (increment 10): T066 only. E26 is the M11 epic; see `factory/increments/10/plan.md`.
 
+Task order M12 (increment 11): T067 (Docker host script), then T068 (image workflow), independent.
+E27 is the M12 epic; see `factory/increments/11/plan.md`. M13 is planned when M12 finishes.
+
 Acceptance tests are written as pending files under `tests/acceptance/`, one file per PRD feature.
 `tests/acceptance/helpers.py` documents the fixtures and test-visible contracts that T001 and the
 feature tasks must provide.
@@ -115,6 +118,10 @@ feature tasks must provide.
 | AT-057 | M10 | F1: a single-process browser per test when sandboxed, one shared browser otherwise | `test_f56_sandbox_browser.py` | T065 |
 | AT-058 | M10 | F2: the stack names the four sandbox hosts | `test_f57_sandbox_hosts.py` | T065 |
 | AT-059 | M11 | F1: pytest's `addopts` includes `--ignore-glob=.env*` | `test_f58_env_ignore.py` | T066 |
+| AT-060 | M12 | F1: the image workflow's triggers, permissions, image, platforms, tags and labels | `test_f59_image_workflow.py` | T068 |
+| AT-061 | M12 | F2: `deploy.sh` usage, dry run, env file made once and never printed, upgrade | `test_f60_docker_deploy.py` | T067 |
+| AT-062 | M13 | F3: `create-lxc.sh` create and update dry runs, unit, env file, uv version | `test_f61_proxmox_lxc.py` | planned with M13 |
+| AT-063 | M13 | F4: README `## Deploying` and its subsections | `test_f62_readme_deploying.py` | planned with M13 |
 
 ## E1 — Foundation and access
 
@@ -309,6 +316,13 @@ Goal: pytest collects without looking at `.env` files, so the suite can start in
 sandbox, and collects the same tests everywhere else (ADR-025).
 
 Tasks: T066 Make pytest skip .env files.
+
+## E27 — Published image and Docker host deploy
+
+Goal: the image is published to GHCR by CI, and one script creates or upgrades a container on any
+Docker host (ADR-026).
+
+Tasks: T067 Deploy to a Docker host with one script; T068 Publish the image to GHCR from CI.
 
 ## E7 — Web suggestions verification
 
