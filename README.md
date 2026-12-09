@@ -66,11 +66,12 @@ of this repository.
 
 ### Published image
 
-CI publishes the image to `ghcr.io/robearlam/mealie-manager` with these tags:
+Images are published to `ghcr.io/robearlam/mealie-manager` only by a release (see Releases below),
+not by merges to `main`. The tags are:
 
-- `latest`: the `main` branch. A release tag never moves it.
-- `sha-<commit>`: the short commit of the build.
-- `X.Y.Z` and `X.Y`: a release tagged `vX.Y.Z`.
+- `X.Y.Z` and `X.Y`: that release, tagged `vX.Y.Z`.
+- `latest`: the newest release.
+- `sha-<commit>`: older images from before releases. Releases do not add new ones.
 
 While the package is private, pulling needs `docker login ghcr.io` with a GitHub token that has
 `read:packages`. Paste the token at the prompt instead of passing it as an argument.
@@ -163,6 +164,40 @@ Two limits:
 
 - `--update` does not upgrade uv inside the container.
 - A failed update can leave the service stopped until you run the update again.
+
+## Releases
+
+A release is a git tag `vX.Y.Z`, and the app's version comes from that tag. Nothing commits a
+version number. Choose `minor` for features, `patch` for fixes and `major` for breaking changes.
+
+To make a release, open the repository's Actions tab, choose Release, then Run workflow, and pick
+the `bump` (the default is `minor`). Tick `dry_run` first if you want to check: it works out the
+version and builds the image but pushes and tags nothing, and the run summary says
+`Dry run: would release vX.Y.Z.` The workflow runs from `main` only, and it is refused unless the
+`validate` and `docker` CI checks passed on that commit. A real run pushes the image, tags the
+commit `vX.Y.Z` and creates a GitHub Release with generated notes.
+
+For the first release, with no tags yet, `bump: minor` makes `v0.1.0`. Until then `latest` is the
+stale increment 11 image.
+
+A release publishes these tags:
+
+- `X.Y.Z`: that exact version.
+- `X.Y`: the newest patch of that minor version.
+- `latest`: the newest release.
+
+To pin a version, pass its tag to the Docker host script:
+
+```
+deploy/docker/deploy.sh --image ghcr.io/robearlam/mealie-manager:0.2.0
+```
+
+To see which version is running, read the page footer, which says "Mealie Manager" and the version,
+or ask `/healthz`, which replies with `{"status": "ok", "version": "<version>"}`:
+
+```
+curl http://localhost:8000/healthz
+```
 
 ## Allow-listed sites
 

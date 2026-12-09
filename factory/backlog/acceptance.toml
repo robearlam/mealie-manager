@@ -619,4 +619,4 @@ task = "T078"
 path = "tests/acceptance/test_f68_readme_releases.py"
 milestone = "M15"
 increment = 12
-enabled = false
+enabled = true
