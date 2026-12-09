@@ -1026,3 +1026,10 @@
 ## T072 QA (RUN-2026-12-09-T072-QA)
 
 - T072 (RUN-2026-12-09-T072-QA): docker-compose.yml build: . passes no APP_VERSION, so compose-built images report 0.0.0; accepted for T072 and left to M15 or a later spec change — ADR-027 lists only deploy.sh, create-lxc.sh and release.yml as version passers and accepts 0.0.0 for builds without APP_VERSION, and T072 scopes deploy scripts out (deploy.sh --build is AT-067)
+
+## T073 Plan (RUN-2026-12-09-T073-PLAN)
+
+- T073 (RUN-2026-12-09-T073-PLAN): describe excludes non-release tags with --exclude as well as --match — the glob also matches v1.2.3-rc1, which would change output when such a tag sits on HEAD
+- T073 (RUN-2026-12-09-T073-PLAN): No commits exits 1 with 'No commits yet.' and missing git exits 1 with 'git is not installed.' — PRD is silent; a clear failure with empty stdout fits the stated error rules
+- T073 (RUN-2026-12-09-T073-PLAN): When several release tags sit on HEAD, next names the highest in the already-released message — deterministic where the task is silent
+- T073 (RUN-2026-12-09-T073-PLAN): Run mypy on deploy/release/version.py by hand and leave pyproject.toml files unchanged — the task allows this and pyproject is out of scope
