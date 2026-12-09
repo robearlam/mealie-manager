@@ -99,6 +99,16 @@ A change is tested when:
 - A browser test uses one browser context only (the `page` fixture's). No fixture wider than
   function scope depends on `browser`.
 
+## Deployment files (ADR-026)
+
+- Acceptance tests for `deploy/` scripts, `image.yml` and the README run the script with
+  `subprocess` (`bash <script>`) or read the file; they need no HTTP route.
+- No real Docker, Proxmox or network: a fake `docker` first on `PATH` with
+  `MM_DEPLOY_HEALTH_TIMEOUT=0`; the Proxmox script only with `--help`, a bad option or `--dry-run`.
+  Files go under `tmp_path`, and no test calls `sudo`.
+- A `shellcheck` test may call `pytest.skip()` only when the binary cannot start. This is the one
+  runtime skip allowed, and it is never used for pending work.
+
 ## Contract tests
 
 - Tests that create foods or units delete them afterwards, like recipes.

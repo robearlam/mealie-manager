@@ -6,7 +6,8 @@ window), optionally finds real web recipes through an LLM's web-search tool (Mea
 imports them after user approval), and saves the plan and a shopping list back to Mealie. One
 optional AI provider also classifies recipes, ingredients and dish names (labels only). It never
 invents recipes.
-Single admin password, no user accounts, one Docker container, one SQLite file.
+Single admin password, no user accounts, one Docker container (or a native Proxmox LXC install,
+ADR-026), one SQLite file.
 
 Spec: `factory/prd.md`, `factory/intake.md`. Decisions: `factory/adr/` (binding).
 Standards: `factory/standards/` (coding, testing, design) — preloaded as skills.
@@ -32,6 +33,8 @@ tests/
   fakes/      FakeMealie (httpx.MockTransport), FakeUrlFinder, FakeClassifier
   unit/ integration/ acceptance/ browser/ contract/ smoke/
 Dockerfile  docker-compose.yml  pyproject.toml  uv.lock  alembic.ini
+deploy/       docker/deploy.sh, proxmox/create-lxc.sh (ADR-026)
+.github/workflows/   ci.yml, image.yml (publishes to GHCR)
 ```
 
 Imports point downward only: web → services → (domain, clients, db). `domain/` is pure.
@@ -85,6 +88,8 @@ New migration: `uv run alembic revision --autogenerate -m "<what>"`.
 - A browser test uses one browser context only: with `FACTORY_SANDBOX=1` each gets its own
   single-process Chromium (ADR-024).
 - Add dependencies with `uv add`; commit `uv.lock`.
+- The `Dockerfile` is the source for the uv version and the start command; the LXC script reads or
+  matches it. Tests never reach Docker, Proxmox or GHCR (ADR-026).
 - UI colours, sizes and radii come from `factory/design/tokens.css` (copied to
   `web/static/tokens.css`); never hard-code them. Fonts are vendored with `factory-fetch`, never
   loaded from a CDN. Plan figures (summary, chips, savings) come from `domain/insights.py`.

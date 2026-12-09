@@ -86,6 +86,15 @@ Binding decisions: `factory/adr/ADR-001` to `ADR-008`. This file is how to apply
 - Dates are `datetime.date`; timestamps are timezone-aware UTC `datetime`. "Today" comes from
   the injected `Clock` and is the date in the process's local time zone, `TZ` (ADR-019).
 
+## Shell scripts (`deploy/`, ADR-026)
+
+- `#!/usr/bin/env bash`, `set -euo pipefail`, committed executable, clean under `bash -n` and
+  `shellcheck`.
+- Must run on bash 3.2 with BSD or GNU tools.
+- Never print the secret key or pass it as a command argument; create files holding it under
+  `umask 077`.
+- Versions and the app's start command follow the `Dockerfile`; don't copy a version number.
+
 ## Style
 
 - Ruff format (line length 100) is authoritative. Imports sorted by ruff (`I`).

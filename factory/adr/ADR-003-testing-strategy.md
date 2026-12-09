@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (RUN-2026-11-29-PROJECT-ARCH); amended by ADR-017 (recorded Mealie scrape reply, live Make plan smoke test), ADR-024 (sandbox-safe browser in the browser tests) and ADR-025 (pytest skips .env files)
+Accepted (RUN-2026-11-29-PROJECT-ARCH); amended by ADR-017 (recorded Mealie scrape reply, live Make plan smoke test), ADR-024 (sandbox-safe browser in the browser tests) and ADR-025 (pytest skips .env files); and by ADR-026 (acceptance tests of the deployment files)
 
 ## Context
 

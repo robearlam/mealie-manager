@@ -524,3 +524,37 @@ path = "tests/acceptance/test_f58_env_ignore.py"
 milestone = "M11"
 increment = 10
 enabled = true
+
+[[test]]
+id = "AT-060"
+title = "Deploy F1 Image workflow: pushes to main and v* tags publish amd64 and arm64 to GHCR with the PRD's tags and labels"
+task = "T068"
+path = "tests/acceptance/test_f59_image_workflow.py"
+milestone = "M12"
+increment = 11
+enabled = false
+
+[[test]]
+id = "AT-061"
+title = "Deploy F2 Docker script: usage, dry run, private env file made once, upgrade keeps key and data"
+task = "T067"
+path = "tests/acceptance/test_f60_docker_deploy.py"
+milestone = "M12"
+increment = 11
+enabled = false
+
+[[test]]
+id = "AT-062"
+title = "Deploy F3 Proxmox script: create and update dry runs, systemd unit, env file, uv version from the Dockerfile"
+path = "tests/acceptance/test_f61_proxmox_lxc.py"
+milestone = "M13"
+increment = 11
+enabled = false
+
+[[test]]
+id = "AT-063"
+title = "Deploy F4 README: the Deploying section with its three subsections, existing sections kept"
+path = "tests/acceptance/test_f62_readme_deploying.py"
+milestone = "M13"
+increment = 11
+enabled = false

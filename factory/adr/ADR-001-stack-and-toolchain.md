@@ -3,7 +3,8 @@
 ## Status
 
 Accepted (RUN-2026-11-29-PROJECT-ARCH). The Pico.css styling decision in "Front end" is
-Superseded by ADR-009; everything else here still holds.
+Superseded by ADR-009; everything else here still holds. Amended by ADR-026 (published image,
+deploy scripts, the `shellcheck-py` dev dependency).
 
 ## Context
 
