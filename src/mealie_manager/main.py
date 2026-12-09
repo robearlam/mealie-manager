@@ -17,6 +17,7 @@ from mealie_manager.security import session_secret
 from mealie_manager.services.plan_run import PlanRunRegistry, RunLauncher, launch_in_thread
 from mealie_manager.services.providers import ClassifierFactory, FinderFactory
 from mealie_manager.services.save_guard import SaveGuard
+from mealie_manager.version import get_version
 from mealie_manager.web.csrf import csrf_middleware
 from mealie_manager.web.deps import LoginRedirect, require_login
 from mealie_manager.web.routes import auth, health, pages, runs
@@ -49,6 +50,7 @@ class Overrides:
     finder_factory: FinderFactory | None = None
     classifier_factory: ClassifierFactory | None = None
     run_launcher: RunLauncher | None = None
+    app_version: str | None = None
 
 
 def create_app(settings: Settings | None = None, overrides: Overrides | None = None) -> FastAPI:
@@ -62,6 +64,8 @@ def create_app(settings: Settings | None = None, overrides: Overrides | None = N
 
     engine = make_engine(db_path)
     app = FastAPI(title="Mealie Manager")
+    app_version = overrides.app_version if overrides.app_version is not None else get_version()
+    app.state.app_version = app_version
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = make_session_factory(engine)
@@ -84,6 +88,8 @@ def create_app(settings: Settings | None = None, overrides: Overrides | None = N
         loader=FileSystemLoader(WEB_DIR / "templates"),
         autoescape=select_autoescape(["html"]),
     )
+    # A global, not a context processor: tests render base.html bare (ADR-027).
+    app.state.templates.globals["app_version"] = app_version
 
     app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
     app.add_exception_handler(LoginRedirect, _login_redirect)

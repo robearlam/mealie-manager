@@ -6,7 +6,6 @@ from importlib.metadata import version as installed_version
 from pathlib import Path
 from typing import Any
 
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -31,7 +30,6 @@ def _dockerfile_lines() -> list[str]:
     return [" ".join(line.split()) for line in text.replace("\\\n", " ").splitlines()]
 
 
-@pytest.mark.skip(reason="pending: F63 version in the app")
 def test_f63_login_footer_and_healthz_show_the_stubbed_version(tmp_path: Path) -> None:
     """PRD 012 F1: "With the app's version function stubbed to return 9.9.9, GET /login shows
     Mealie Manager 9.9.9 in [data-testid="app-version"], and GET /healthz returns
@@ -48,7 +46,6 @@ def test_f63_login_footer_and_healthz_show_the_stubbed_version(tmp_path: Path) -
     assert footer.text == "Mealie Manager 9.9.9"
 
 
-@pytest.mark.skip(reason="pending: F63 version in the app")
 def test_f63_every_page_has_the_footer_including_setup_and_signed_in_pages(
     tmp_path: Path,
 ) -> None:
@@ -64,7 +61,6 @@ def test_f63_every_page_has_the_footer_including_setup_and_signed_in_pages(
     assert page(after).text("app-version") == "Mealie Manager 9.9.9"
 
 
-@pytest.mark.skip(reason="pending: F63 version in the app")
 def test_f63_unstubbed_footer_equals_the_installed_version(client: TestClient) -> None:
     """PRD 012 F1: "Unstubbed, the footer equals importlib.metadata.version("mealie-manager")"."""
     response = client.get("/login", follow_redirects=True)
@@ -79,14 +75,12 @@ def test_f63_unstubbed_footer_equals_the_installed_version(client: TestClient) -
     }
 
 
-@pytest.mark.skip(reason="pending: F63 version in the app")
 def test_f63_version_is_read_once_at_startup(app: FastAPI) -> None:
     """PRD 012 F1: "At startup the app reads its version once"; ADR-027 keeps it as
     app.state.app_version."""
     assert app.state.app_version == installed_version("mealie-manager")
 
 
-@pytest.mark.skip(reason="pending: F63 version in the app")
 def test_f63_pyproject_takes_its_version_from_git_tags() -> None:
     """PRD 012 F1: "pyproject.toml has dynamic = ["version"], no static version, hatch-vcs in
     the build requirements and source = "vcs"", with a fallback of 0.0.0."""
@@ -104,7 +98,6 @@ def test_f63_pyproject_takes_its_version_from_git_tags() -> None:
     assert version["raw-options"]["fallback_version"] == "0.0.0"
 
 
-@pytest.mark.skip(reason="pending: F63 version in the app")
 def test_f63_dockerfile_passes_the_version_to_both_uv_syncs() -> None:
     """PRD 012 F1: "the Dockerfile declares ARG APP_VERSION before the first uv sync, and uses
     it in SETUPTOOLS_SCM_PRETEND_VERSION for both uv sync steps"; it sets the OCI version
@@ -126,7 +119,6 @@ def test_f63_dockerfile_passes_the_version_to_both_uv_syncs() -> None:
     )
 
 
-@pytest.mark.skip(reason="pending: F63 version in the app")
 def test_f63_dockerignore_still_leaves_out_git() -> None:
     """PRD 012 F1: "The .dockerignore keeps leaving out .git"."""
     entries = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()

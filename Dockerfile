@@ -12,13 +12,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends tzdata && rm -r
 
 WORKDIR /app
 
+# The version comes from git tags outside the image; the build passes it in (ADR-027).
+ARG APP_VERSION=0.0.0
+LABEL org.opencontainers.image.version=$APP_VERSION
+
 # Dependencies first so this layer is cached until the lock file changes.
 COPY pyproject.toml uv.lock .python-version README.md ./
-RUN uv sync --locked --no-dev --no-install-project
+RUN SETUPTOOLS_SCM_PRETEND_VERSION=$APP_VERSION uv sync --locked --no-dev --no-install-project
 
 COPY src ./src
 COPY alembic.ini ./
-RUN uv sync --locked --no-dev
+RUN SETUPTOOLS_SCM_PRETEND_VERSION=$APP_VERSION uv sync --locked --no-dev
 
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app \
     && mkdir /data \
