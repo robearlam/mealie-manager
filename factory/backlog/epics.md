@@ -50,7 +50,10 @@ Task order M10 (increment 9): T065 only. E25 is the M10 epic; see `factory/incre
 Task order M11 (increment 10): T066 only. E26 is the M11 epic; see `factory/increments/10/plan.md`.
 
 Task order M12 (increment 11): T067 (Docker host script), then T068 (image workflow), independent.
-E27 is the M12 epic; see `factory/increments/11/plan.md`. M13 is planned when M12 finishes.
+E27 is the M12 epic; see `factory/increments/11/plan.md`.
+
+Task order M13 (increment 11): T069 (Proxmox script), then T070 (Docker script input checks, a
+follow-up from M12), then T071 (README, after both). E28 is the M13 epic; T070 belongs to E27.
 
 Acceptance tests are written as pending files under `tests/acceptance/`, one file per PRD feature.
 `tests/acceptance/helpers.py` documents the fixtures and test-visible contracts that T001 and the
@@ -120,8 +123,8 @@ feature tasks must provide.
 | AT-059 | M11 | F1: pytest's `addopts` includes `--ignore-glob=.env*` | `test_f58_env_ignore.py` | T066 |
 | AT-060 | M12 | F1: the image workflow's triggers, permissions, image, platforms, tags and labels | `test_f59_image_workflow.py` | T068 |
 | AT-061 | M12 | F2: `deploy.sh` usage, dry run, env file made once and never printed, upgrade | `test_f60_docker_deploy.py` | T067 |
-| AT-062 | M13 | F3: `create-lxc.sh` create and update dry runs, unit, env file, uv version | `test_f61_proxmox_lxc.py` | planned with M13 |
-| AT-063 | M13 | F4: README `## Deploying` and its subsections | `test_f62_readme_deploying.py` | planned with M13 |
+| AT-062 | M13 | F3: `create-lxc.sh` create and update dry runs, unit, env file, uv version | `test_f61_proxmox_lxc.py` | T069 |
+| AT-063 | M13 | F4: README `## Deploying` and its subsections | `test_f62_readme_deploying.py` | T071 |
 
 ## E1 — Foundation and access
 
@@ -322,7 +325,15 @@ Tasks: T066 Make pytest skip .env files.
 Goal: the image is published to GHCR by CI, and one script creates or upgrades a container on any
 Docker host (ADR-026).
 
-Tasks: T067 Deploy to a Docker host with one script; T068 Publish the image to GHCR from CI.
+Tasks: T067 Deploy to a Docker host with one script; T068 Publish the image to GHCR from CI. M13
+follow-up: T070 Refuse bad Docker deploy inputs before the old container is removed.
+
+## E28 — Proxmox LXC install and deployment docs
+
+Goal: one script on a Proxmox VE host creates an LXC with Mealie Manager running as a service and
+upgrades it later, and the README says how to deploy all three ways (ADR-026).
+
+Tasks: T069 Install and upgrade on Proxmox VE with one script; T071 Say how to deploy in the README.
 
 ## E7 — Web suggestions verification
 
