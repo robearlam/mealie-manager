@@ -11,4 +11,5 @@ __pycache__
 *.pyc
 *.db
 .env
+mealie-manager.env
 test-results
