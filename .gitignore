@@ -11,5 +11,6 @@ build/
 *.sqlite
 *.db
 .env
+mealie-manager.env
 .DS_Store
 test-results/

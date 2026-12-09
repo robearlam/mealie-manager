@@ -59,19 +59,16 @@ def _run_line(name: str, port: str, volume: str, env_file: Path, image: str) -> 
     )
 
 
-@pytest.mark.skip(reason="pending: F60 docker deploy script")
 def test_f60_script_passes_bash_syntax_check() -> None:
     """PRD 011 F2: "bash -n passes"."""
     assert_bash_syntax(SCRIPT)
 
 
-@pytest.mark.skip(reason="pending: F60 docker deploy script")
 def test_f60_script_passes_shellcheck() -> None:
     """PRD 011 F2: "shellcheck reports nothing"."""
     assert_shellcheck_clean(SCRIPT)
 
 
-@pytest.mark.skip(reason="pending: F60 docker deploy script")
 def test_f60_help_prints_the_usage(host: FakeHost, work: Path) -> None:
     """PRD 011 F2: "--help prints the usage above and exits 0"."""
     result = _deploy(host, work, "--help")
@@ -83,7 +80,6 @@ def test_f60_help_prints_the_usage(host: FakeHost, work: Path) -> None:
     assert host.calls("docker") == []
 
 
-@pytest.mark.skip(reason="pending: F60 docker deploy script")
 def test_f60_unknown_option_prints_the_usage_to_stderr(host: FakeHost, work: Path) -> None:
     """PRD 011 F2: "An unknown option prints the usage to stderr and exits 2"."""
     result = _deploy(host, work, "--nope")
@@ -94,7 +90,6 @@ def test_f60_unknown_option_prints_the_usage_to_stderr(host: FakeHost, work: Pat
     assert host.calls("docker") == []
 
 
-@pytest.mark.skip(reason="pending: F60 docker deploy script")
 def test_f60_missing_docker_is_reported(host: FakeHost, work: Path) -> None:
     """PRD 011 F2: "else it exits 1 with Docker is not installed or not on the PATH."."""
     env = host.env_without_docker(MM_DEPLOY_HEALTH_TIMEOUT="0")
@@ -106,7 +101,6 @@ def test_f60_missing_docker_is_reported(host: FakeHost, work: Path) -> None:
     assert list(work.iterdir()) == []
 
 
-@pytest.mark.skip(reason="pending: F60 docker deploy script")
 def test_f60_dry_run_prints_the_commands_and_creates_nothing(host: FakeHost, work: Path) -> None:
     """PRD 011 F2: "With --dry-run --env-file <tmp>/x.env and no env file there, the output
     contains" the pull and run lines, and "nothing is created at <tmp>/x.env"."""
@@ -127,7 +121,6 @@ def test_f60_dry_run_prints_the_commands_and_creates_nothing(host: FakeHost, wor
     assert host.calls("docker") == []
 
 
-@pytest.mark.skip(reason="pending: F60 docker deploy script")
 def test_f60_dry_run_build_builds_this_checkout(host: FakeHost, work: Path) -> None:
     """PRD 011 F2: "--dry-run --build --port 9000 prints + docker build -t mealie-manager:local
     <repo root> and a docker run with -p 9000:8000 ... mealie-manager:local"."""
@@ -144,7 +137,6 @@ def test_f60_dry_run_build_builds_this_checkout(host: FakeHost, work: Path) -> N
     assert list(work.iterdir()) == []
 
 
-@pytest.mark.skip(reason="pending: F60 docker deploy script")
 def test_f60_first_run_creates_a_private_env_file_and_starts_the_container(
     host: FakeHost, work: Path
 ) -> None:
@@ -168,7 +160,6 @@ def test_f60_first_run_creates_a_private_env_file_and_starts_the_container(
     assert re.search(r"Mealie Manager is running at http://\S+:8000", result.stdout)
 
 
-@pytest.mark.skip(reason="pending: F60 docker deploy script")
 def test_f60_second_run_upgrades_and_keeps_the_env_file(host: FakeHost, work: Path) -> None:
     """PRD 011 F2: "a second run leaves the file byte-for-byte the same"; "If a container with
     that name exists, it stops and removes it. The data volume stays." """
@@ -189,7 +180,6 @@ def test_f60_second_run_upgrades_and_keeps_the_env_file(host: FakeHost, work: Pa
     assert not any("-v" in call for call in host.calls("docker") if call[0] == "rm")
 
 
-@pytest.mark.skip(reason="pending: F60 docker deploy script")
 def test_f60_never_prints_the_secret_key(host: FakeHost, work: Path) -> None:
     """PRD 011 F2: "the key appears nowhere in the script's output"."""
     env_file = work / "mm.env"
@@ -204,7 +194,6 @@ def test_f60_never_prints_the_secret_key(host: FakeHost, work: Path) -> None:
     assert not any(key.group(1) in word for call in host.calls("docker") for word in call)
 
 
-@pytest.mark.skip(reason="pending: F60 docker deploy script")
 def test_f60_host_path_volume_is_created_and_owned_by_the_app_user(
     host: FakeHost, work: Path
 ) -> None:
