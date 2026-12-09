@@ -58,6 +58,112 @@ docker run -d -p 8000:8000 -v "$PWD/manager-data:/data" \
   mealie-manager
 ```
 
+## Deploying
+
+There are three ways to run Mealie Manager: pull the published image yourself, use the Docker host
+script, or install it in a Proxmox VE LXC with the Proxmox script. Run the scripts from a checkout
+of this repository.
+
+### Published image
+
+CI publishes the image to `ghcr.io/robearlam/mealie-manager` with these tags:
+
+- `latest`: the `main` branch. A release tag never moves it.
+- `sha-<commit>`: the short commit of the build.
+- `X.Y.Z` and `X.Y`: a release tagged `vX.Y.Z`.
+
+While the package is private, pulling needs `docker login ghcr.io` with a GitHub token that has
+`read:packages`. Paste the token at the prompt instead of passing it as an argument.
+
+```
+docker login ghcr.io -u <github-user>
+docker pull ghcr.io/robearlam/mealie-manager:latest
+```
+
+### Docker host
+
+`deploy/docker/deploy.sh` creates or upgrades the container on a host with `docker` (and `curl`,
+for the health check on `/healthz`).
+
+```
+deploy/docker/deploy.sh [--image IMAGE] [--build] [--name NAME] [--port PORT]
+                        [--volume VOLUME] [--env-file FILE] [--tz TZ] [--dry-run] [--help]
+```
+
+The defaults are the image `ghcr.io/robearlam/mealie-manager:latest`, the container name
+`mealie-manager`, host port `8000` (mapped to the container's 8000), the named volume
+`mealie-manager-data`, and the env file `./mealie-manager.env`. A `--volume` that is an absolute
+host path is made writable for uid 10001 (with `sudo` when you are not root). `--build` builds this
+checkout and tags it `mealie-manager:local` instead of pulling. `--dry-run` prints the commands and
+runs none.
+
+First run, on port 8080 with data in `/srv/mealie-manager`:
+
+```
+deploy/docker/deploy.sh --port 8080 --volume /srv/mealie-manager
+```
+
+To upgrade, run the script again with the same options. It pulls the image, removes the old
+container and starts a new one on the same data:
+
+```
+deploy/docker/deploy.sh --port 8080 --volume /srv/mealie-manager
+```
+
+The secret key lives in the env file. If `mealie-manager.env` does not exist, the script creates it
+(mode 0600) with a new `MEALIE_MANAGER_SECRET_KEY` and `TZ`, and never prints the key. An existing
+file is never changed. The default path is relative to the current folder, so a run from another
+folder creates a new key, and the API keys already stored can no longer be read. Run it from the
+same folder each time, or pass `--env-file` with an absolute path, and back the file up with the
+data.
+
+### Proxmox VE LXC
+
+`deploy/proxmox/create-lxc.sh` creates an unprivileged Debian 12 container and installs the app in
+it natively, without Docker. Run it as root on the Proxmox host, from a checkout of this
+repository. It deploys the committed `HEAD`: uncommitted changes are not included.
+
+```
+deploy/proxmox/create-lxc.sh [--ctid ID] [--hostname NAME] [--storage STORAGE]
+                             [--template-storage STORAGE] [--bridge BRIDGE]
+                             [--ip dhcp|CIDR] [--gateway IP] [--cores N] [--memory MB]
+                             [--disk GB] [--port PORT] [--tz TZ] [--dry-run] [--help]
+deploy/proxmox/create-lxc.sh --update ID [--dry-run]
+```
+
+With no options it uses the next free container ID, hostname `mealie-manager`, storage `local-lvm`,
+template storage `local`, bridge `vmbr0`, DHCP, 2 cores, 1024 MB of memory, a 4 GB disk and port
+`8000`.
+
+Create with the defaults:
+
+```
+deploy/proxmox/create-lxc.sh
+```
+
+Create with a static IP. `--ip` needs a prefix, and `--gateway` is required with it:
+
+```
+deploy/proxmox/create-lxc.sh --ip 192.168.1.50/24 --gateway 192.168.1.1
+```
+
+Update container 105 to the code in this checkout. The key and data stay, and `--update` cannot be
+combined with options that create a container (only `--dry-run`):
+
+```
+deploy/proxmox/create-lxc.sh --update 105
+```
+
+The app is in `/opt/mealie-manager`, run by the `mealie-manager` systemd service. The secret key is
+in `/etc/mealie-manager/env` and the data is in `/var/lib/mealie-manager`. To back up, take a
+backup of the container, or copy `/etc/mealie-manager/env` together with
+`/var/lib/mealie-manager`.
+
+Two limits:
+
+- `--update` does not upgrade uv inside the container.
+- A failed update can leave the service stopped until you run the update again.
+
 ## Allow-listed sites
 
 A recipe suggested from a site on your allow list is imported into Mealie while the plan is being
