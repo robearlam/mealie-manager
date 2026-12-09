@@ -114,7 +114,8 @@ sys.exit(97)
 class FakeHost:
     """Stub commands under ``root``; ``env()`` puts them first on ``PATH``."""
 
-    def __init__(self, root: Path, *, dirty: bool = False) -> None:
+    def __init__(self, root: Path, *, dirty: bool = False, real_git: bool = False) -> None:
+        """``real_git`` leaves ``git`` unstubbed, for a run against a throwaway repository."""
         self.bin = root / "bin"
         self.state = root / "state"
         self.bin.mkdir(parents=True)
@@ -124,6 +125,8 @@ class FakeHost:
             python=sys.executable, state=str(self.state), sha=SHORT_SHA, timezone=HOST_TIMEZONE
         )
         for command in _COMMANDS:
+            if real_git and command == "git":
+                continue
             path = self.bin / command
             path.write_text(stub, encoding="utf-8")
             path.chmod(0o755)

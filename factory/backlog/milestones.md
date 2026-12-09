@@ -213,3 +213,34 @@ A run on a real Proxmox host is checked by hand.
 
 Size: M (3 tasks, T069 to T071: the Proxmox script, one follow-up from M12 on the Docker script, then
 the README). Planned at the end of M12.
+
+## M14 — Version source (increment 12)
+
+Goal: the app knows and shows which version it is. The version comes from `vX.Y.Z` git tags through
+`hatch-vcs` (nothing commits a bump), the footer on every page and `/healthz` show it, the Docker
+build takes it as `APP_VERSION`, and `deploy/release/version.py` is the one place versions are worked
+out. Follows the change PRD's first delivery milestone unchanged.
+
+PRD features (change PRD 012): 1 (version from git tags, shown in the app), 2 (the version helper),
+and change 1 (`/healthz` reports the version).
+
+Exit criteria: AT-064 and AT-065 enabled and passing, AT-001 to AT-063 still passing as before
+(AT-060 and AT-061 are superseded in M15, not yet), and `uv sync --locked` and `factory/validate all`
+passing in a checkout with no tags.
+
+Size: M (2 tasks, T072 and T073).
+
+## M15 — Release (increment 12)
+
+Goal: a human publishes a version by hand from GitHub Actions. The manual Release workflow replaces
+publish-on-every-merge, the Docker and Proxmox scripts pass the version, and the README says how to
+release. Follows the change PRD's second delivery milestone unchanged.
+
+PRD features (change PRD 012): 3 (the Release workflow), 4 (README Releases), and changes 2 to 4
+(publishing moves to a manual release, `deploy.sh --build` and `create-lxc.sh` carry the version).
+
+Exit criteria: AT-066 to AT-069 enabled and passing, AT-060 and AT-061 superseded by AT-066 and
+AT-067, and the other tests of AT-001 to AT-063 still passing. The first real run (`bump: minor`,
+which makes `v0.1.0`) is a human step after this ships.
+
+Size: M (tasks set when M14 finishes).
