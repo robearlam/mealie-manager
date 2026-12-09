@@ -10,7 +10,10 @@ services:
     restart: unless-stopped
 
   mealie-manager:
-    build: .
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-0.0.0}
     ports:
       - "8000:8000"
     environment:

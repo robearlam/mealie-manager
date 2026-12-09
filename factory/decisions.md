@@ -1057,3 +1057,13 @@
 ## T075 QA (RUN-2026-12-09-T075-QA)
 
 - T075 (RUN-2026-12-09-T075-QA): README line about publishing on every main push is left to T078; QA finding on README.md:70 recorded non-blocking — T075 scope lists the README as out of scope and T078 rewrites Published image
+
+## T076 Plan (RUN-2026-12-09-T076-PLAN)
+
+- T076 (RUN-2026-12-09-T076-PLAN): Version lookup sits inside the --build branch after repo_root — it is only used there, and without --build nothing may change
+- T076 (RUN-2026-12-09-T076-PLAN): Lookup failure handled with || version empty, a 0.0.0 default and 2>/dev/null — one line covers non-zero exit, empty output and missing python3 without failing the script
+- T076 (RUN-2026-12-09-T076-PLAN): Compose check is a plain-text test and the helper-failure test copies the script into a folder with no helper — avoids a YAML dependency and hiding python3 from PATH
+
+## T076 QA (RUN-2026-12-09-T076-QA)
+
+- T076 (RUN-2026-12-09-T076-QA): Carry-forward nits 1, 3 and 4 kept as designed, non-blocking: silent 0.0.0 fallback, compose APP_VERSION default 0.0.0 (documented in T078) and the plain-text compose test were all plan decisions — they match ADR-027 and the acceptance criteria

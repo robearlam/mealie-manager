@@ -227,7 +227,26 @@ def test_image_with_build_prints_a_note(host: FakeHost, work: Path) -> None:
 
     assert result.returncode == 0, result.stderr
     assert "--image is ignored" in result.stderr
-    assert "+ docker build -t mealie-manager:local " in result.stdout
+    assert "+ docker build --build-arg APP_VERSION=" in result.stdout
+    assert " -t mealie-manager:local " in result.stdout
+
+
+def test_build_without_the_version_helper_uses_version_zero(host: FakeHost, tmp_path: Path) -> None:
+    folder = tmp_path / "bare" / "deploy" / "docker"
+    folder.mkdir(parents=True)
+    script = folder / "deploy.sh"
+    script.write_bytes(SCRIPT.read_bytes())
+    script.chmod(0o755)
+    work = tmp_path / "bare-work"
+    work.mkdir()
+    env = host.env(MM_DEPLOY_HEALTH_TIMEOUT="0")
+
+    result = run_script(
+        script, "--env-file", str(work / "mm.env"), "--dry-run", "--build", env=env, cwd=work
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "+ docker build --build-arg APP_VERSION=0.0.0 -t mealie-manager:local " in result.stdout
 
 
 @pytest.mark.parametrize("args", [("--build",), ("--image", "x")])

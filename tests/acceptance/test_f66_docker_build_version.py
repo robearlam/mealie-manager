@@ -7,8 +7,6 @@ script runs from a throwaway repository, so its version is known.
 import subprocess
 from pathlib import Path
 
-import pytest
-
 from tests.acceptance.deploy_helpers import run_script
 from tests.acceptance.release_helpers import Repo, checkout_with_scripts, copy_scripts
 from tests.fakes.fake_host import FakeHost
@@ -37,7 +35,6 @@ def _commands(result: subprocess.CompletedProcess[str]) -> list[str]:
     return [line for line in result.stdout.splitlines() if line.startswith("+ ")]
 
 
-@pytest.mark.skip(reason="pending: F66 docker build version")
 def test_f66_dry_run_build_passes_the_tagged_version(tmp_path: Path) -> None:
     """PRD 012 C3: "on a checkout of the commit tagged v0.2.0, --dry-run --build prints + docker
     build --build-arg APP_VERSION=0.2.0 -t mealie-manager:local <repo root>"."""
@@ -58,7 +55,6 @@ def test_f66_dry_run_build_passes_the_tagged_version(tmp_path: Path) -> None:
     assert runs[0].endswith(" mealie-manager:local")
 
 
-@pytest.mark.skip(reason="pending: F66 docker build version")
 def test_f66_a_commit_after_the_tag_builds_a_dev_version(tmp_path: Path) -> None:
     """PRD 012 F2 and C3: the version is what ``version.py describe`` prints, so one commit
     after v0.2.0 is 0.2.1.dev1+g<sha>."""
@@ -72,7 +68,6 @@ def test_f66_a_commit_after_the_tag_builds_a_dev_version(tmp_path: Path) -> None
     assert any(line.startswith(expected) for line in _commands(result))
 
 
-@pytest.mark.skip(reason="pending: F66 docker build version")
 def test_f66_a_checkout_with_no_git_history_builds_version_zero(tmp_path: Path) -> None:
     """ADR-027: the version lookup never fails the script; with no history it is 0.0.0."""
     folder = tmp_path / "archive"
@@ -87,7 +82,6 @@ def test_f66_a_checkout_with_no_git_history_builds_version_zero(tmp_path: Path) 
     )
 
 
-@pytest.mark.skip(reason="pending: F66 docker build version")
 def test_f66_without_build_nothing_changes(tmp_path: Path) -> None:
     """PRD 012 C3: "Without --build, nothing changes. The default image stays
     ghcr.io/robearlam/mealie-manager:latest"."""

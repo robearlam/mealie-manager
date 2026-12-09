@@ -188,7 +188,10 @@ fi
 
 if [ "$build" -eq 1 ]; then
   repo_root="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
-  run docker build -t "$image" "$repo_root"
+  # Not wrapped in run, so a dry run shows the real version. Any failure gives 0.0.0 (ADR-027).
+  version="$(cd "$repo_root" && python3 deploy/release/version.py describe 2>/dev/null)" || version=""
+  version="${version:-0.0.0}"
+  run docker build --build-arg "APP_VERSION=$version" -t "$image" "$repo_root"
 else
   run docker pull "$image"
 fi

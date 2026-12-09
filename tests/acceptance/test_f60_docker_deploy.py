@@ -121,22 +121,6 @@ def test_f60_dry_run_prints_the_commands_and_creates_nothing(host: FakeHost, wor
     assert host.calls("docker") == []
 
 
-def test_f60_dry_run_build_builds_this_checkout(host: FakeHost, work: Path) -> None:
-    """PRD 011 F2: "--dry-run --build --port 9000 prints + docker build -t mealie-manager:local
-    <repo root> and a docker run with -p 9000:8000 ... mealie-manager:local"."""
-    result = _deploy(host, work, "--dry-run", "--build", "--port", "9000")
-
-    assert result.returncode == 0, result.stderr
-    commands = _commands(result)
-    assert f"+ docker build -t mealie-manager:local {ROOT}" in commands
-    assert not any(line.startswith("+ docker pull") for line in commands)
-    runs = [line for line in commands if line.startswith("+ docker run ")]
-    assert len(runs) == 1
-    assert " -p 9000:8000 " in runs[0]
-    assert runs[0].endswith(" mealie-manager:local")
-    assert list(work.iterdir()) == []
-
-
 def test_f60_first_run_creates_a_private_env_file_and_starts_the_container(
     host: FakeHost, work: Path
 ) -> None:
