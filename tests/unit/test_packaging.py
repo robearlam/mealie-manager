@@ -33,6 +33,12 @@ def test_dockerfile_has_a_healthcheck_on_healthz() -> None:
     assert "/healthz" in healthcheck.group(0)
 
 
+def test_dockerfile_sets_no_persistent_pretend_version() -> None:
+    joined = _read("Dockerfile").replace("\\\n", " ")
+
+    assert not re.search(r"^ENV .*SETUPTOOLS_SCM_PRETEND_VERSION", joined, re.MULTILINE)
+
+
 def test_image_has_zone_files_and_compose_passes_tz() -> None:
     dockerfile = _read("Dockerfile")
     compose = _read("docker-compose.yml")

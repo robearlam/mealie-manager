@@ -141,6 +141,15 @@ body > main {
   padding: var(--space-6) var(--space-8);
 }
 
+body > footer {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 var(--space-8) var(--space-6);
+  color: var(--ink-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
 /* Buttons: bare buttons are primary until later tasks add classes. */
 button,
 .btn {
@@ -1408,7 +1417,8 @@ button.pill:disabled {
 
 @media (max-width: 639px) {
   body > header nav,
-  body > main {
+  body > main,
+  body > footer {
     padding-left: var(--space-4);
     padding-right: var(--space-4);
   }
