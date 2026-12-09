@@ -559,4 +559,4 @@ task = "T071"
 path = "tests/acceptance/test_f62_readme_deploying.py"
 milestone = "M13"
 increment = 11
-enabled = false
+enabled = true

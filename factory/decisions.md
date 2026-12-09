@@ -1002,3 +1002,9 @@
 ## T070 QA (RUN-2026-12-09-T070-QA)
 
 - T070 (RUN-2026-12-09-T070-QA): Volume validation stays limited to the slash rule in AC2; names like data:ro or with spaces are not checked in T070 — the AC and plan define only the slash case, so wider volume-name validation is a follow-up, not a Build rework.
+
+## T071 Plan (RUN-2026-12-09-T071-PLAN)
+
+- T071 (RUN-2026-12-09-T071-PLAN): Deploying section placed after the Bind mounts subsection, so it is the next ## after Running with Docker Compose as AT-063 requires — Bind mounts belongs to the Compose section
+- T071 (RUN-2026-12-09-T071-PLAN): MM_DEPLOY_HEALTH_TIMEOUT is left out of the README — ADR-026 makes it a test hook of the Docker script, not a user option
+- T071 (RUN-2026-12-09-T071-PLAN): Remove an unused import pytest from the F62 acceptance file if deleting the skip markers leaves it unused — lint must pass and it is the smallest change the marker removal forces

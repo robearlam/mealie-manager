@@ -3,8 +3,6 @@
 import re
 from pathlib import Path
 
-import pytest
-
 README = Path(__file__).parents[2] / "README.md"
 
 
@@ -14,7 +12,6 @@ def _sections() -> dict[str, str]:
     return {title.strip(): body for title, body in zip(parts[1::2], parts[2::2], strict=True)}
 
 
-@pytest.mark.skip(reason="pending: F62 README deploying")
 def test_f62_deploying_follows_docker_compose_and_names_the_three_ways() -> None:
     """PRD 011 F4: "README.md has the ## Deploying heading after ## Running with Docker Compose,
     and mentions deploy/docker/deploy.sh, deploy/proxmox/create-lxc.sh and
@@ -32,7 +29,6 @@ def test_f62_deploying_follows_docker_compose_and_names_the_three_ways() -> None
         assert name in sections["Deploying"]
 
 
-@pytest.mark.skip(reason="pending: F62 README deploying")
 def test_f62_deploying_has_the_three_subsections() -> None:
     """PRD 011 F4: the subsections "Published image" (login with read:packages), "Docker host"
     and "Proxmox VE LXC" (create, static IP, update and backup)."""
@@ -57,7 +53,6 @@ def test_f62_deploying_has_the_three_subsections() -> None:
         assert text in proxmox
 
 
-@pytest.mark.skip(reason="pending: F62 README deploying")
 def test_f62_existing_sections_stay() -> None:
     """PRD 011: "The README gains new sections (Feature 4), and its existing sections stay as
     they are"."""
