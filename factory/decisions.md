@@ -936,3 +936,9 @@
 - Change Intake (RUN-2026-12-09-PROJECT-CINTAKE): The Proxmox update reads the port from the installed unit — the update command takes no port option and must not rewrite the unit or env file
 - Change Intake (RUN-2026-12-09-PROJECT-CINTAKE): Add mealie-manager.env to .gitignore — the Docker script's default env file would otherwise leave a secret key untracked but committable in the checkout
 - Change Intake (RUN-2026-12-09-PROJECT-CINTAKE): Register the PRD's script, workflow and README checks as acceptance tests from f59 on — they start processes, which the testing standard's unit level does not allow for, and increments 9 and 10 set the precedent
+
+## Architecture Review (RUN-2026-12-09-PROJECT-ARCHREV)
+
+- Architecture Review (RUN-2026-12-09-PROJECT-ARCHREV): ADR-026 records deployment: published GHCR image, Docker host script and native Proxmox LXC install, with the Dockerfile as the one source for the uv version and start command; ADR-001 and ADR-003 amended — no existing decision covered shipping beyond a hand build, and the app itself is unchanged.
+- Architecture Review (RUN-2026-12-09-PROJECT-ARCHREV): The PRD script, workflow and README checks are acceptance tests from test_f59 on, run as subprocesses or file reads with a fake docker and dry runs; PyYAML parses image.yml; shellcheck-py is the only new dependency and factory/stack.toml is unchanged — the unit level is limited to fast pure code, and the PRD names no stack change.
+- Architecture Review (RUN-2026-12-09-PROJECT-ARCHREV): Scripts run on bash 3.2, make the 64-character key with od from the system random source, and never pass it as an argument; a refused workflow write parks the task for the human — tests run on macOS and Linux, a tr and head pipeline fails under pipefail, and the guard is not to be worked around.
