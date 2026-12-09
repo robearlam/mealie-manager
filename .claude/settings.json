@@ -72,6 +72,8 @@
       "Bash(factory-state approve*)",
       "Bash(factory-state init-project*)",
       "Bash(factory-state complete-advance*)",
+      "Bash(factory-state complete-steps*)",
+      "Bash(factory-state gate*)",
       "Bash(factory-state stall*)",
       "Bash(factory-state start-increment*)",
       "Bash(factory-state milestone-complete*)",
