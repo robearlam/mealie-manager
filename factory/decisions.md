@@ -1047,3 +1047,13 @@
 
 - T074 (RUN-2026-12-09-T074-QA): Keep the plan's rule that any failure of git rev-parse --short=7 HEAD in describe reports No commits yet. — the plan fixes this wording and order (Decisions section); a narrower unborn-branch check is a possible follow-up, not a Build rework
 - T074 (RUN-2026-12-09-T074-QA): Keep matching git's no-tag message on lower-cased stderr under LC_ALL=C — the plan chose this deliberately; unknown wording fails closed (exit 1), never a wrong version, so a git tag --merged probe is not needed
+
+## T075 Plan (RUN-2026-12-09-T075-PLAN)
+
+- T075 (RUN-2026-12-09-T075-PLAN): Remove import pytest from test_f65_release_workflow.py with the skip markers — it becomes unused and ruff F401 would fail lint
+- T075 (RUN-2026-12-09-T075-PLAN): Pick the latest check run per name in shell after gh api --paginate --jq emits TSV, and treat a missing or null-conclusion run as failure — avoids --slurp support issues, works across pages, and the PRD requires an explicit success
+- T075 (RUN-2026-12-09-T075-PLAN): Version step writes version and minor outputs and lists commits since the previous release tag in the summary; tag created with a bot git identity set in the step; push expressed as inputs.dry_run negation, never push: true — one version step feeds tags and build-arg, squash subjects carry PR numbers, annotated tags need a committer, and AT-066 searches for the push: true literal
+
+## T075 QA (RUN-2026-12-09-T075-QA)
+
+- T075 (RUN-2026-12-09-T075-QA): README line about publishing on every main push is left to T078; QA finding on README.md:70 recorded non-blocking — T075 scope lists the README as out of scope and T078 rewrites Published image

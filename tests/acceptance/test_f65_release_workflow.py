@@ -7,7 +7,6 @@ import re
 from pathlib import Path
 from typing import Any
 
-import pytest
 import yaml  # type: ignore[import-untyped]  # no stubs; ADR-026 adds no types-PyYAML
 
 WORKFLOWS = Path(__file__).parents[2] / ".github" / "workflows"
@@ -55,7 +54,6 @@ def _lines(value: str) -> list[str]:
     return [line.strip() for line in value.splitlines() if line.strip()]
 
 
-@pytest.mark.skip(reason="pending: F65 release workflow")
 def test_f65_runs_only_by_hand_with_bump_and_dry_run_inputs() -> None:
     """PRD 012 F3: "runs only on workflow_dispatch, with inputs: bump: a choice of minor, patch,
     major, default minor; dry_run: a boolean, default false"."""
@@ -72,7 +70,6 @@ def test_f65_runs_only_by_hand_with_bump_and_dry_run_inputs() -> None:
     assert inputs["dry_run"]["default"] is False
 
 
-@pytest.mark.skip(reason="pending: F65 release workflow")
 def test_f65_permissions_and_concurrency() -> None:
     """PRD 012 F3: "permissions: contents: write, packages: write, checks: read and
     concurrency: release (it never cancels a run in progress)"."""
@@ -88,7 +85,6 @@ def test_f65_permissions_and_concurrency() -> None:
     assert concurrency == {"group": "release", "cancel-in-progress": False}
 
 
-@pytest.mark.skip(reason="pending: F65 release workflow")
 def test_f65_refuses_off_main_then_checks_out_the_full_history() -> None:
     """PRD 012 F3: steps 1 and 2: "Refuses unless it's run on main: Releases are made from main
     only."; "Checks out with full history (fetch-depth: 0)"."""
@@ -104,7 +100,6 @@ def test_f65_refuses_off_main_then_checks_out_the_full_history() -> None:
     assert _steps()[checkout]["with"]["fetch-depth"] == 0
 
 
-@pytest.mark.skip(reason="pending: F65 release workflow")
 def test_f65_requires_green_validate_and_docker_check_runs() -> None:
     """PRD 012 F3 step 3: "Through gh api, it reads the check runs for the commit and requires
     validate and docker to have concluded success. Otherwise it fails with CI has not passed on
@@ -122,7 +117,6 @@ def test_f65_requires_green_validate_and_docker_check_runs() -> None:
     assert number < _first("version.py")
 
 
-@pytest.mark.skip(reason="pending: F65 release workflow")
 def test_f65_works_out_the_version_with_the_helper_and_the_bump_input() -> None:
     """PRD 012 F3 step 4: "python3 deploy/release/version.py next --bump <bump> gives X.Y.Z",
     written to the job summary with the list of PRs since the previous tag. Inputs reach the
@@ -137,7 +131,6 @@ def test_f65_works_out_the_version_with_the_helper_and_the_bump_input() -> None:
         assert "${{ inputs." not in str(other.get("run", "")), "inputs go through env:"
 
 
-@pytest.mark.skip(reason="pending: F65 release workflow")
 def test_f65_builds_both_platforms_with_the_version_and_pushes_unless_dry_run() -> None:
     """PRD 012 F3 step 5: "Builds the image for linux/amd64,linux/arm64 (Buildx and QEMU) with
     --build-arg APP_VERSION=X.Y.Z"; "it pushes unless dry_run. It logs in with GITHUB_TOKEN"."""
@@ -157,7 +150,6 @@ def test_f65_builds_both_platforms_with_the_version_and_pushes_unless_dry_run() 
     assert secrets <= {"GITHUB_TOKEN"}
 
 
-@pytest.mark.skip(reason="pending: F65 release workflow")
 def test_f65_tags_are_x_y_z_x_y_and_latest_with_the_version_label() -> None:
     """PRD 012 F3 step 5: "Tags: ghcr.io/robearlam/mealie-manager:X.Y.Z, :X.Y and :latest,
     through docker/metadata-action with explicit type=raw tags"; labels source, revision and
@@ -178,7 +170,6 @@ def test_f65_tags_are_x_y_z_x_y_and_latest_with_the_version_label() -> None:
     assert re.search(r"steps\.\w+\.outputs\.labels", build["labels"])
 
 
-@pytest.mark.skip(reason="pending: F65 release workflow")
 def test_f65_pushes_the_image_before_the_tag_and_the_release() -> None:
     """PRD 012 F3 step 6: "creates the annotated tag vX.Y.Z on the commit and pushes it, then
     runs gh release create vX.Y.Z --verify-tag --generate-notes --title "vX.Y.Z"". "The image is
@@ -199,7 +190,6 @@ def test_f65_pushes_the_image_before_the_tag_and_the_release() -> None:
         assert "inputs.dry_run" in str(steps[number].get("if", ""))
 
 
-@pytest.mark.skip(reason="pending: F65 release workflow")
 def test_f65_a_dry_run_says_what_it_would_release() -> None:
     """PRD 012 F3: "A dry run does steps 1 to 5 without pushing anything, and ends with Dry run:
     would release vX.Y.Z. in the summary"."""
@@ -210,7 +200,6 @@ def test_f65_a_dry_run_says_what_it_would_release() -> None:
     assert _steps()[-1] is step or "inputs.dry_run" in str(_steps()[-1].get("if", ""))
 
 
-@pytest.mark.skip(reason="pending: F65 release workflow")
 def test_f65_every_action_is_pinned_to_a_major_version() -> None:
     """PRD 012 F3: "Every third-party action is pinned to a major version, like ci.yml"."""
     used = [str(step["uses"]) for step in _steps() if "uses" in step]
@@ -219,7 +208,6 @@ def test_f65_every_action_is_pinned_to_a_major_version() -> None:
     assert all(re.fullmatch(r"[\w.-]+/[\w./-]+@v\d+", item) for item in used), used
 
 
-@pytest.mark.skip(reason="pending: F65 release workflow")
 def test_f65_the_image_workflow_is_gone() -> None:
     """PRD 012 Change 2: "image.yml is deleted, and the new Release workflow is the only thing
     that publishes images"."""
@@ -233,7 +221,6 @@ def test_f65_the_image_workflow_is_gone() -> None:
     assert publishers == []
 
 
-@pytest.mark.skip(reason="pending: F65 release workflow")
 def test_f65_no_workflow_triggers_on_a_pushed_tag() -> None:
     """PRD 012 F3: "nothing in the repo triggers on push with tags any more"."""
     paths = sorted([*WORKFLOWS.glob("*.yml"), *WORKFLOWS.glob("*.yaml")])
