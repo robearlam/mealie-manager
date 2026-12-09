@@ -550,7 +550,7 @@ task = "T069"
 path = "tests/acceptance/test_f61_proxmox_lxc.py"
 milestone = "M13"
 increment = 11
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-063"
