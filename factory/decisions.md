@@ -1037,3 +1037,13 @@
 ## Milestone Review (RUN-2026-12-09-PROJECT-REVIEWM14)
 
 - Milestone Review (RUN-2026-12-09-PROJECT-REVIEWM14): M15 planned as T074 to T078, with the helper-hardening follow-up first because the scripts call the helper. The T072 compose follow-up is folded into T076. No follow-up dropped and no acceptance test added.
+
+## T074 Plan (RUN-2026-12-09-T074-PLAN)
+
+- T074 (RUN-2026-12-09-T074-PLAN): describe checks No commits yet first, then tag points-at HEAD (max release tag), then git describe; only a no-tag message gives the 0.0.0 fallback, other failures exit 1 with git's stderr — keeps existing messages and makes describe agree with next
+- T074 (RUN-2026-12-09-T074-PLAN): Failure tests use a fake git script on PATH and a new optional path keyword on run_version, in a new tests/integration file — dubious ownership and describe failures cannot be reproduced reliably, and AT-065's file must stay unchanged
+
+## T074 QA (RUN-2026-12-09-T074-QA)
+
+- T074 (RUN-2026-12-09-T074-QA): Keep the plan's rule that any failure of git rev-parse --short=7 HEAD in describe reports No commits yet. — the plan fixes this wording and order (Decisions section); a narrower unborn-branch check is a possible follow-up, not a Build rework
+- T074 (RUN-2026-12-09-T074-QA): Keep matching git's no-tag message on lower-cased stderr under LC_ALL=C — the plan chose this deliberately; unknown wording fails closed (exit 1), never a wrong version, so a git tag --merged probe is not needed

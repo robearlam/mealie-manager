@@ -65,10 +65,15 @@ class Repo:
 
 
 def run_version(
-    repo_path: Path, *args: str, ceiling: Path | None = None
+    repo_path: Path, *args: str, ceiling: Path | None = None, path: str | None = None
 ) -> subprocess.CompletedProcess[str]:
-    """Run ``deploy/release/version.py`` with the current folder set to ``repo_path``."""
+    """Run ``deploy/release/version.py`` with the current folder set to ``repo_path``.
+
+    ``path``, when given, replaces ``PATH`` in the child's environment.
+    """
     env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+    if path is not None:
+        env["PATH"] = path
     if ceiling is not None:
         env["GIT_CEILING_DIRECTORIES"] = str(ceiling)
     return subprocess.run(  # noqa: S603  # the project's own script
