@@ -4,7 +4,7 @@ Written by the factory (D-045). Address each item in the retrospective: allow th
 
 ## Permission denials that recur across increments
 
-- `orchestrator: Bash grep -n`: 28× (increment 10: 2, increment 11: 6, increment 5: 2, increment 6: 9, increment 7: 2, increment 8: 3, increment 9: 4)
+- `orchestrator: Bash grep -n`: 35× (increment 10: 2, increment 11: 13, increment 5: 2, increment 6: 9, increment 7: 2, increment 8: 3, increment 9: 4)
 - `qa: Bash git grep`: 27× (increment 1: 2, increment 5: 9, increment 6: 6, increment 7: 8, increment 9: 2)
 - `qa: Bash git diff`: 25× (increment 1: 5, increment 2: 2, increment 3: 1, increment 4: 2, increment 5: 6, increment 6: 5, increment 7: 2, increment 9: 2)
 - `general-purpose: Bash cd /Users/rob/projects/mealie-manager`: 17× (increment 11: 1, increment 5: 8, increment 6: 5, increment 7: 1, increment 9: 2)
