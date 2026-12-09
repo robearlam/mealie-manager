@@ -3,8 +3,6 @@
 import re
 from pathlib import Path
 
-import pytest
-
 README = Path(__file__).parents[2] / "README.md"
 
 
@@ -14,7 +12,6 @@ def _sections() -> dict[str, str]:
     return {title.strip(): body for title, body in zip(parts[1::2], parts[2::2], strict=True)}
 
 
-@pytest.mark.skip(reason="pending: F68 README releases")
 def test_f68_releases_follows_deploying_and_covers_the_process() -> None:
     """PRD 012 F4: "A test checks the ## Releases heading comes after ## Deploying, and
     mentions Release, minor, patch and /healthz"."""
@@ -27,7 +24,6 @@ def test_f68_releases_follows_deploying_and_covers_the_process() -> None:
         assert word in sections["Releases"], word
 
 
-@pytest.mark.skip(reason="pending: F68 README releases")
 def test_f68_releases_names_the_tags_and_the_pin_command() -> None:
     """PRD 012 F4: "The tags you get: X.Y.Z, X.Y and latest. Pin a version with
     deploy/docker/deploy.sh --image ghcr.io/robearlam/mealie-manager:0.2.0"."""
@@ -41,7 +37,6 @@ def test_f68_releases_names_the_tags_and_the_pin_command() -> None:
     assert "footer" in body
 
 
-@pytest.mark.skip(reason="pending: F68 README releases")
 def test_f68_published_image_says_only_releases_publish() -> None:
     """PRD 012 F4: "'Published image' text changes to say images are published only by
     releases"; AT-063's words stay."""
@@ -54,7 +49,6 @@ def test_f68_published_image_says_only_releases_publish() -> None:
         assert word in image, word
 
 
-@pytest.mark.skip(reason="pending: F68 README releases")
 def test_f68_every_other_section_stays() -> None:
     """PRD 012 F4: "every other section stays as it is"."""
     titles = list(_sections())
