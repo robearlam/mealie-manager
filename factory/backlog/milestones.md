@@ -243,4 +243,5 @@ Exit criteria: AT-066 to AT-069 enabled and passing, AT-060 and AT-061 supersede
 AT-067, and the other tests of AT-001 to AT-063 still passing. The first real run (`bump: minor`,
 which makes `v0.1.0`) is a human step after this ships.
 
-Size: M (tasks set when M14 finishes).
+Size: M (5 tasks, T074 to T078: a helper-hardening follow-up from M14, the Release workflow, the Docker
+and Proxmox scripts, then the README). Planned at the end of M14.

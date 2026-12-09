@@ -56,8 +56,11 @@ Task order M13 (increment 11): T069 (Proxmox script), then T070 (Docker script i
 follow-up from M12), then T071 (README, after both). E28 is the M13 epic; T070 belongs to E27.
 
 Task order M14 (increment 12): T072 (version from git tags, shown in the app), then T073 (the version
-helper), independent. E29 is the M14 epic; see `factory/increments/12/plan.md`. M15 is planned when
-M14 finishes.
+helper), independent. E29 is the M14 epic; see `factory/increments/12/plan.md`.
+
+Task order M15 (increment 12): T074 (harden the helper, a follow-up from M14, E29), T075 (Release
+workflow), T076 (Docker build version), T077 (Proxmox version), then T078 (README). Priorities 10 to
+50 are in run order, lowest first. E30 is the M15 epic.
 
 Acceptance tests are written as pending files under `tests/acceptance/`, one file per PRD feature.
 `tests/acceptance/helpers.py` documents the fixtures and test-visible contracts that T001 and the
@@ -131,10 +134,10 @@ feature tasks must provide.
 | AT-063 | M13 | F4: README `## Deploying` and its subsections | `test_f62_readme_deploying.py` | T071 |
 | AT-064 | M14 | Versioning F1: footer and `/healthz` show the version, `pyproject.toml` and the Dockerfile take it from git tags | `test_f63_version_in_app.py` | T072 |
 | AT-065 | M14 | Versioning F2: `version.py describe` and `next --bump` on throwaway repos, exit codes, hatch-vcs parity | `test_f64_version_helper.py` | T073 |
-| AT-066 | M15 | Versioning F3: the manual Release workflow, `image.yml` gone, no tag triggers (supersedes AT-060) | `test_f65_release_workflow.py` | set when M15 is planned |
-| AT-067 | M15 | Versioning C3: `deploy.sh --build` passes `APP_VERSION` (supersedes AT-061's build test) | `test_f66_docker_build_version.py` | set when M15 is planned |
-| AT-068 | M15 | Versioning C4: `create-lxc.sh` says the version and installs with it | `test_f67_proxmox_version.py` | set when M15 is planned |
-| AT-069 | M15 | Versioning F4: README `## Releases` | `test_f68_readme_releases.py` | set when M15 is planned |
+| AT-066 | M15 | Versioning F3: the manual Release workflow, `image.yml` gone, no tag triggers (supersedes AT-060) | `test_f65_release_workflow.py` | T075 |
+| AT-067 | M15 | Versioning C3: `deploy.sh --build` passes `APP_VERSION` (supersedes AT-061's build test) | `test_f66_docker_build_version.py` | T076 |
+| AT-068 | M15 | Versioning C4: `create-lxc.sh` says the version and installs with it | `test_f67_proxmox_version.py` | T077 |
+| AT-069 | M15 | Versioning F4: README `## Releases` | `test_f68_readme_releases.py` | T078 |
 
 ## E1 — Foundation and access
 
@@ -351,6 +354,16 @@ Goal: the version comes from git tags, the app shows it in the footer and `/heal
 build accepts it, and one helper script works out versions (ADR-027).
 
 Tasks: T072 Show the version from git tags in the app; T073 Work out versions with one helper script.
+M15 follow-up: T074 Harden the version helper.
+
+## E30 — Release
+
+Goal: a human publishes a version by hand from GitHub Actions; the Docker and Proxmox scripts pass
+the version; the README says how to release (ADR-027).
+
+Tasks: T075 Publish a version with a manual Release workflow; T076 Docker builds pass the version
+(includes the compose follow-up from T072); T077 Proxmox install says and passes the version; T078
+Say how to release in the README.
 
 ## E7 — Web suggestions verification
 

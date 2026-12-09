@@ -588,6 +588,7 @@ enabled = true
 [[test]]
 id = "AT-066"
 title = "Versioning F3 Release workflow: manual only, inputs, permissions, green CI check, version from the helper, both platforms, three tags, image before tag, no tag triggers, image.yml gone"
+task = "T075"
 path = "tests/acceptance/test_f65_release_workflow.py"
 milestone = "M15"
 increment = 12
@@ -596,6 +597,7 @@ enabled = false
 [[test]]
 id = "AT-067"
 title = "Versioning C3 deploy.sh --build passes --build-arg APP_VERSION with the checkout's version"
+task = "T076"
 path = "tests/acceptance/test_f66_docker_build_version.py"
 milestone = "M15"
 increment = 12
@@ -604,6 +606,7 @@ enabled = false
 [[test]]
 id = "AT-068"
 title = "Versioning C4 create-lxc.sh says which version it deploys and installs with SETUPTOOLS_SCM_PRETEND_VERSION"
+task = "T077"
 path = "tests/acceptance/test_f67_proxmox_version.py"
 milestone = "M15"
 increment = 12
@@ -612,6 +615,7 @@ enabled = false
 [[test]]
 id = "AT-069"
 title = "Versioning F4 README: the Releases section after Deploying, Published image says only releases publish"
+task = "T078"
 path = "tests/acceptance/test_f68_readme_releases.py"
 milestone = "M15"
 increment = 12
