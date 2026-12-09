@@ -8,6 +8,7 @@ Only tags that are exactly ``v`` plus three dot-separated numbers count. Standar
 """
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -15,6 +16,9 @@ import sys
 RELEASE_TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)", re.ASCII)
 MATCH_GLOB = "v[0-9]*.[0-9]*.[0-9]*"
 DESCRIBED = re.compile(r"v(\d+)\.(\d+)\.(\d+)-(\d+)-g([0-9a-f]+)", re.ASCII)
+
+NO_TAG = ("no names found", "no tags can describe")
+NOT_A_REPOSITORY = "not a git repository"
 
 Version = tuple[int, int, int]
 
@@ -30,7 +34,12 @@ def _git(*args: str) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         check=False,
+        env={**os.environ, "LC_ALL": "C"},
     )
+
+
+def _git_failure(result: subprocess.CompletedProcess[str]) -> str:
+    return result.stderr.strip() or "git failed."
 
 
 def _release_version(tag: str) -> Version | None:
@@ -50,22 +59,33 @@ def _release_versions(output: str) -> list[Version]:
 
 
 def _describe() -> int:
+    short = _git("rev-parse", "--short=7", "HEAD")
+    if short.returncode != 0:
+        return _fail("No commits yet.")
+    on_head = _git("tag", "--points-at", "HEAD")
+    if on_head.returncode != 0:
+        return _fail(_git_failure(on_head))
+    released = _release_versions(on_head.stdout)
+    if released:
+        print("{}.{}.{}".format(*max(released)))
+        return 0
     tags = _git("tag", "--list")
     if tags.returncode != 0:
-        return _fail(tags.stderr.strip() or "git failed.")
+        return _fail(_git_failure(tags))
     args = ["describe", "--tags", "--long", "--abbrev=7", "--match", MATCH_GLOB]
     for tag in tags.stdout.splitlines():
         tag = tag.strip()
         if tag and _release_version(tag) is None:
             args += ["--exclude", tag]
     described = _git(*args)
-    found = DESCRIBED.fullmatch(described.stdout.strip()) if described.returncode == 0 else None
+    if described.returncode != 0:
+        if any(phrase in described.stderr.lower() for phrase in NO_TAG):
+            print(f"0.0.0+g{short.stdout.strip()}")
+            return 0
+        return _fail(_git_failure(described))
+    found = DESCRIBED.fullmatch(described.stdout.strip())
     if found is None:
-        short = _git("rev-parse", "--short=7", "HEAD")
-        if short.returncode != 0:
-            return _fail("No commits yet.")
-        print(f"0.0.0+g{short.stdout.strip()}")
-        return 0
+        return _fail(_git_failure(described))
     major, minor, patch, count = (int(found.group(i)) for i in range(1, 5))
     if count == 0:
         print(f"{major}.{minor}.{patch}")
@@ -77,14 +97,14 @@ def _describe() -> int:
 def _next(bump: str) -> int:
     tags = _git("tag", "--list")
     if tags.returncode != 0:
-        return _fail(tags.stderr.strip() or "git failed.")
+        return _fail(_git_failure(tags))
     versions = _release_versions(tags.stdout)
     if not versions:
         print("0.1.0")
         return 0
     on_head = _git("tag", "--points-at", "HEAD")
     if on_head.returncode != 0:
-        return _fail(on_head.stderr.strip() or "git failed.")
+        return _fail(_git_failure(on_head))
     released = _release_versions(on_head.stdout)
     if released:
         return _fail(f"HEAD is already released as {_tag_name(max(released))}.")
@@ -114,7 +134,9 @@ def main(argv: list[str] | None = None) -> int:
     except FileNotFoundError:
         return _fail("git is not installed.")
     if inside.returncode != 0:
-        return _fail("Not a git repository.")
+        if NOT_A_REPOSITORY in inside.stderr.lower():
+            return _fail("Not a git repository.")
+        return _fail(_git_failure(inside))
     if args.command == "describe":
         return _describe()
     return _next(args.bump)
