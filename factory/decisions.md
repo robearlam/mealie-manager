@@ -960,3 +960,12 @@
 - T068 (RUN-2026-12-09-T068-QA): Keep image.yml without a concurrency group in this task, although runs that finish out of order, or a re-run of an old main run, can leave latest on an older commit — the T068 plan decided it, re-running the newest run repairs it, and a group would cancel queued main runs and so skip their sha- tags; proposed as a follow-up
 - T068 (RUN-2026-12-09-T068-QA): A version tag on a commit already built from main may overwrite its sha- tag with a new digest — PRD 011 F1 and ADR-026 require the sha- tag on both pushes and promise no immutability
 - T068 (RUN-2026-12-09-T068-QA): Keep the v* trigger although a tag that is not a version publishes only the sha- tag and stays green — the PRD and AT-060 fix the trigger, tags are pushed by hand, and the plan lists this as an accepted risk
+
+## T067 Plan (RUN-2026-12-09-T067-PLAN)
+
+- T067 (RUN-2026-12-09-T067-PLAN): deploy.sh polls with curl only; a real run with a non-zero health timeout and no curl exits 1 before changing anything — one tool behaves the same on every host, and a missing one must not report a healthy app as failed
+- T067 (RUN-2026-12-09-T067-PLAN): The health poll stops at whichever comes first, the counted 2-second sleeps or the elapsed seconds, reaching the timeout — it keeps the 60-second limit when a request hangs and lets a test with a stub sleep run without waiting
+- T067 (RUN-2026-12-09-T067-PLAN): A dry run describes env file creation on a plain line without the plus prefix, prints the curl line only when the health timeout is above 0, and prints no success message — a file write is not a command, and nothing was started
+- T067 (RUN-2026-12-09-T067-PLAN): A host-path volume is prepared before the pull and container removal, with sudo on both mkdir and chown when not root, and chown on every run — a sudo failure leaves the old container running, and paths such as /srv need sudo to create
+- T067 (RUN-2026-12-09-T067-PLAN): An option value that is empty or starts with two hyphens counts as missing, and a MM_DEPLOY_HEALTH_TIMEOUT that is not a whole number exits 2 — stops --name --dry-run from doing a real run and avoids a bash arithmetic error
+- T067 (RUN-2026-12-09-T067-PLAN): With --build any --image value is ignored; only a --volume starting with a slash is treated as a host path; the host in the success message is the output of hostname, else localhost — follows the PRD table, and hostname works with both BSD and GNU tools
