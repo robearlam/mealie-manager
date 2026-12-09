@@ -583,7 +583,7 @@ task = "T073"
 path = "tests/acceptance/test_f64_version_helper.py"
 milestone = "M14"
 increment = 12
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-066"
