@@ -1073,3 +1073,13 @@
 - T077 (RUN-2026-12-09-T077-PLAN): Compute the version inside report_tree, which already runs first on create and update and holds the sha — one place, one printed line
 - T077 (RUN-2026-12-09-T077-PLAN): Show commit as unknown when git gives no sha, reusing the existing fallback — keeps the version line well formed for a copy with no history
 - T077 (RUN-2026-12-09-T077-PLAN): Put SETUPTOOLS_SCM_PRETEND_VERSION right after UV_PYTHON_INSTALL_DIR in the env words of the uv sync line — beside them on one line, so AT-062 order checks hold
+
+## T078 Plan (RUN-2026-12-10-T078-PLAN)
+
+- T078 (RUN-2026-12-10-T078-PLAN): Remove the unused import pytest with the four skip markers — ruff would fail lint otherwise
+- T078 (RUN-2026-12-10-T078-PLAN): Describe sha- tags as older images only in Published image — release.yml no longer makes them but AT-063 needs the word, and ADR-027 says older ones remain
+- T078 (RUN-2026-12-10-T078-PLAN): Releases section says main only and needs validate and docker green — taken from release.yml; one section with no ### subsections to keep test splitting simple
+
+## T078 QA (RUN-2026-12-10-T078-QA)
+
+- T078 (RUN-2026-12-10-T078-QA): README keeps the phrase 'stale increment 11 image' because the plan's acceptance criteria require it; its staleness after v0.1.0 and the factory jargon are recorded as a non-blocking follow-up, not a Build rework — the criterion is a deliberate decision
