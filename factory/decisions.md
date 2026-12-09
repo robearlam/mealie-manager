@@ -1014,3 +1014,15 @@
 - T071 (RUN-2026-12-09-T071-PLAN): Deploying section placed after the Bind mounts subsection, so it is the next ## after Running with Docker Compose as AT-063 requires — Bind mounts belongs to the Compose section
 - T071 (RUN-2026-12-09-T071-PLAN): MM_DEPLOY_HEALTH_TIMEOUT is left out of the README — ADR-026 makes it a test hook of the Docker script, not a user option
 - T071 (RUN-2026-12-09-T071-PLAN): Remove an unused import pytest from the F62 acceptance file if deleting the skip markers leaves it unused — lint must pass and it is the smallest change the marker removal forces
+
+## T072 Plan (RUN-2026-12-09-T072-PLAN)
+
+- T072 (RUN-2026-12-09-T072-PLAN): Put ARG APP_VERSION and the OCI LABEL after the tzdata RUN, just before the first COPY and uv sync — a changed version then leaves the apt layer cached, and ADR-027 only requires the ARG before the first uv sync
+- T072 (RUN-2026-12-09-T072-PLAN): Add tool.uv cache-keys (pyproject.toml plus git commit and tags) so a uv sync after a new tag rebuilds the project and picks up the new version — without it uv reuses the cached editable build and the PRD's 'until the next uv sync' would not hold
+- T072 (RUN-2026-12-09-T072-PLAN): Footer sits outside every Jinja block in base.html and is styled as body > footer (13px, --ink-muted, centred, same max-width and padding as main, narrower padding under 640px) — every page gets it and cannot drop it, and 13px matches the existing small-text size since tokens.css has no font-size tokens
+- T072 (RUN-2026-12-09-T072-PLAN): Keep ADR-027's git_describe_command raw option; if the installed setuptools-scm rejects it outright (not just warns), use the same command under its newer scm.git.describe_command spelling and note it in build.md — same behaviour, and AT-064 checks only source and fallback_version
+- T072 (RUN-2026-12-09-T072-PLAN): Add a unit test for get_version (installed value, and 0.0.0 when PackageNotFoundError is raised via monkeypatch) and a packaging test that the Dockerfile sets no persistent ENV SETUPTOOLS_SCM_PRETEND_VERSION — AT-064 covers neither the fallback branch nor the not-an-ENV rule
+
+## T072 QA (RUN-2026-12-09-T072-QA)
+
+- T072 (RUN-2026-12-09-T072-QA): docker-compose.yml build: . passes no APP_VERSION, so compose-built images report 0.0.0; accepted for T072 and left to M15 or a later spec change — ADR-027 lists only deploy.sh, create-lxc.sh and release.yml as version passers and accepts 0.0.0 for builds without APP_VERSION, and T072 scopes deploy scripts out (deploy.sh --build is AT-067)
