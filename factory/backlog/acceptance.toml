@@ -532,7 +532,7 @@ task = "T068"
 path = "tests/acceptance/test_f59_image_workflow.py"
 milestone = "M12"
 increment = 11
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-061"

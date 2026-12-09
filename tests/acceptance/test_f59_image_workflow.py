@@ -4,7 +4,6 @@ import re
 from pathlib import Path
 from typing import Any
 
-import pytest
 import yaml  # type: ignore[import-untyped]  # no stubs; ADR-026 adds no types-PyYAML
 
 WORKFLOW = Path(__file__).parents[2] / ".github" / "workflows" / "image.yml"
@@ -30,7 +29,6 @@ def _lines(value: str) -> list[str]:
     return [line.strip() for line in value.splitlines() if line.strip()]
 
 
-@pytest.mark.skip(reason="pending: F59 image workflow")
 def test_f59_runs_on_pushes_to_main_and_version_tags_only() -> None:
     """PRD 011 F1: "its triggers are push to main and tags matching v*, with no
     pull_request"."""
@@ -41,7 +39,6 @@ def test_f59_runs_on_pushes_to_main_and_version_tags_only() -> None:
     assert triggers["push"] == {"branches": ["main"], "tags": ["v*"]}
 
 
-@pytest.mark.skip(reason="pending: F59 image workflow")
 def test_f59_may_write_packages_and_logs_in_with_the_built_in_token() -> None:
     """PRD 011 F1: "packages: write is set"; "it logs in with the built-in GITHUB_TOKEN ...
     No other secret is needed"."""
@@ -59,7 +56,6 @@ def test_f59_may_write_packages_and_logs_in_with_the_built_in_token() -> None:
     assert secrets == {"GITHUB_TOKEN"}
 
 
-@pytest.mark.skip(reason="pending: F59 image workflow")
 def test_f59_builds_and_pushes_the_named_image_for_both_platforms() -> None:
     """PRD 011 F1: "the image name is ghcr.io/robearlam/mealie-manager"; "the platforms are
     exactly linux/amd64,linux/arm64"; the OCI labels come from docker/metadata-action."""
@@ -75,7 +71,6 @@ def test_f59_builds_and_pushes_the_named_image_for_both_platforms() -> None:
     assert build.get("file", "Dockerfile").removeprefix("./") == "Dockerfile"
 
 
-@pytest.mark.skip(reason="pending: F59 image workflow")
 def test_f59_tags_latest_on_main_short_sha_and_semver_on_tags() -> None:
     """PRD 011 F1: "the tag rules give latest only on the default branch, sha- short tags, and
     semver {{version}} and {{major}}.{{minor}} on tags"; "A tag doesn't move latest"."""
@@ -91,7 +86,6 @@ def test_f59_tags_latest_on_main_short_sha_and_semver_on_tags() -> None:
     assert "latest=false" in _lines(metadata["flavor"])
 
 
-@pytest.mark.skip(reason="pending: F59 image workflow")
 def test_f59_pins_every_action_to_its_major_version() -> None:
     """PRD 011 F1: "Every third-party action is pinned to a major version"; Stack Changes names
     the five Docker actions."""

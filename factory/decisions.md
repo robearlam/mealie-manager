@@ -947,3 +947,16 @@
 
 - Decomposition (RUN-2026-12-09-PROJECT-DECOMP): Increment 11 is M12 (features 1 and 2) and M13 (features 3 and 4), as the PRD's Delivery Milestones say; M12 is T067 (Docker script, AT-061) then T068 (image workflow, AT-060), independent — the workflow goes second because the guard may refuse a write under .github and park it, which must not delay the script.
 - Decomposition (RUN-2026-12-09-PROJECT-DECOMP): The deployment acceptance tests share one stand-in host, tests/fakes/fake_host.py, with its own integration test, and the executable bit of the scripts is a task criterion rather than an acceptance test — the editor tools cannot set it, so a test of it could stall the build.
+
+## T068 Plan (RUN-2026-12-09-T068-PLAN)
+
+- T068 (RUN-2026-12-09-T068-PLAN): image.yml's build step sets context: . — build-push-action defaults to a Git context that ignores the checkout; this builds the same files as ci.yml
+- T068 (RUN-2026-12-09-T068-PLAN): image.yml declares permissions once at workflow level with one job named publish — the PRD words them as the workflow's, and there is nothing to split
+- T068 (RUN-2026-12-09-T068-PLAN): The GHCR login username is github.actor — the usual pairing with GITHUB_TOKEN, and no extra secret
+- T068 (RUN-2026-12-09-T068-PLAN): image.yml sets no concurrency group, build cache or provenance option — neither the PRD nor ADR-026 asks, and the action defaults are enough
+
+## T068 QA (RUN-2026-12-09-T068-QA)
+
+- T068 (RUN-2026-12-09-T068-QA): Keep image.yml without a concurrency group in this task, although runs that finish out of order, or a re-run of an old main run, can leave latest on an older commit — the T068 plan decided it, re-running the newest run repairs it, and a group would cancel queued main runs and so skip their sha- tags; proposed as a follow-up
+- T068 (RUN-2026-12-09-T068-QA): A version tag on a commit already built from main may overwrite its sha- tag with a new digest — PRD 011 F1 and ADR-026 require the sha- tag on both pushes and promise no immutability
+- T068 (RUN-2026-12-09-T068-QA): Keep the v* trigger although a tag that is not a version publishes only the sha- tag and stays green — the PRD and AT-060 fix the trigger, tags are pushed by hand, and the plan lists this as an accepted risk
