@@ -936,6 +936,8 @@
 - Change Intake (RUN-2026-12-09-PROJECT-CINTAKE): The Proxmox update reads the port from the installed unit — the update command takes no port option and must not rewrite the unit or env file
 - Change Intake (RUN-2026-12-09-PROJECT-CINTAKE): Add mealie-manager.env to .gitignore — the Docker script's default env file would otherwise leave a secret key untracked but committable in the checkout
 - Change Intake (RUN-2026-12-09-PROJECT-CINTAKE): Register the PRD's script, workflow and README checks as acceptance tests from f59 on — they start processes, which the testing standard's unit level does not allow for, and increments 9 and 10 set the precedent
+- Change Intake (RUN-2026-12-09-PROJECT-CINTAKE): AT-060, AT-061 and AT-062 are the only tests listed under Behaviour Changes; AT-060 is retired with image.yml, AT-061 and AT-062 get replacement tests — the PRD names each of them. test_health.py::test_healthz_returns_ok and tests/integration/test_docker_deploy.py line 230 are not in the registry, so the design updates them as ordinary tests
+- Change Intake (RUN-2026-12-09-PROJECT-CINTAKE): Keep the README Published image subsection mentioning sha- and latest, and keep the exact dirty-tree notice Deploying commit <sha>; uncommitted changes are not included. — AT-063 and the AT-062 dirty-tree test assert them and the PRD says they still pass or stay
 
 ## Architecture Review (RUN-2026-12-09-PROJECT-ARCHREV)
 
