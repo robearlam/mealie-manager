@@ -546,6 +546,7 @@ enabled = true
 [[test]]
 id = "AT-062"
 title = "Deploy F3 Proxmox script: create and update dry runs, systemd unit, env file, uv version from the Dockerfile"
+task = "T069"
 path = "tests/acceptance/test_f61_proxmox_lxc.py"
 milestone = "M13"
 increment = 11
@@ -554,6 +555,7 @@ enabled = false
 [[test]]
 id = "AT-063"
 title = "Deploy F4 README: the Deploying section with its three subsections, existing sections kept"
+task = "T071"
 path = "tests/acceptance/test_f62_readme_deploying.py"
 milestone = "M13"
 increment = 11

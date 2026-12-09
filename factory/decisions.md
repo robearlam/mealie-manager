@@ -975,3 +975,9 @@
 - T067 (RUN-2026-12-09-T067-QA-REV3): Keep the default env file at ./mealie-manager.env relative to the working directory, and create a new key whenever that file is missing, although a re-run from another directory replaces the container with a new key and leaves stored secrets unreadable — PRD 011 F2 fixes both the default and the rule that a missing env file is created; refusing a new key when the named container already exists is proposed as a follow-up needing a PRD change
 - T067 (RUN-2026-12-09-T067-QA-REV3): A re-run without the first run's --volume, --port or --image recreates the container with the defaults — PRD 011 F2 defines a stateless script with these defaults; the README documentation in a later task should say to repeat the same options on upgrade
 - T067 (RUN-2026-12-09-T067-QA-REV3): With --build any --image value is ignored without a warning — the T067 plan decision and PRD 011 F2 fix the built tag as mealie-manager:local; a warning on stderr is a possible follow-up
+
+## Milestone Review (RUN-2026-12-09-PROJECT-REVIEWM12)
+
+- Milestone Review (RUN-2026-12-09-PROJECT-REVIEWM12): M13 is T069 Proxmox script, T070 Docker deploy input checks, T071 README, in that order — T069 is riskiest and stays one task because AT-062 is one file; T071 last so it documents the final scripts
+- Milestone Review (RUN-2026-12-09-PROJECT-REVIEWM12): M13 task priorities are 10, 20, 30 in run order — the trace and merge history show the lowest number is taken first
+- Milestone Review (RUN-2026-12-09-PROJECT-REVIEWM12): Follow-ups: only the deploy.sh input checks become a task (T070); the image.yml concurrency group and tag edge cases are dropped as contrary to or defined by PRD 011, and refusing a new key waits for a PRD change

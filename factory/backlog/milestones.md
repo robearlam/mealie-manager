@@ -211,4 +211,5 @@ PRD features (change PRD 011): 3 (Proxmox script), 4 (README deployment sections
 Exit criteria: AT-062 and AT-063 enabled and passing, and AT-001 to AT-061 still passing as before.
 A run on a real Proxmox host is checked by hand.
 
-Size: M (about 2 tasks). Planned when M12 finishes.
+Size: M (3 tasks, T069 to T071: the Proxmox script, one follow-up from M12 on the Docker script, then
+the README). Planned at the end of M12.
