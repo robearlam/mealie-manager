@@ -950,6 +950,9 @@
 
 - Decomposition (RUN-2026-12-09-PROJECT-DECOMP): Increment 11 is M12 (features 1 and 2) and M13 (features 3 and 4), as the PRD's Delivery Milestones say; M12 is T067 (Docker script, AT-061) then T068 (image workflow, AT-060), independent — the workflow goes second because the guard may refuse a write under .github and park it, which must not delay the script.
 - Decomposition (RUN-2026-12-09-PROJECT-DECOMP): The deployment acceptance tests share one stand-in host, tests/fakes/fake_host.py, with its own integration test, and the executable bit of the scripts is a task criterion rather than an acceptance test — the editor tools cannot set it, so a test of it could stall the build.
+- Decomposition (RUN-2026-12-09-PROJECT-DECOMP): Two milestones, M14 (version source: PRD features 1 and 2, change 1) and M15 (release: feature 3, changes 2 to 4, feature 4), as the PRD's Delivery Milestones say, unchanged; only M14 is planned now (T072, T073) — M15 tasks are set when M14 finishes.
+- Decomposition (RUN-2026-12-09-PROJECT-DECOMP): AT-060 is superseded by AT-066 and AT-061 by AT-067 (both listed under Behaviour Changes in the increment 12 intake); AT-061 is superseded only for test_f60_dry_run_build_builds_this_checkout, the other tests in its file stay. AT-062 and AT-063 are not superseded: the new Proxmox version checks are a separate AT-068 and the README Releases checks are AT-069, since the existing substring checks keep passing.
+- Decomposition (RUN-2026-12-09-PROJECT-DECOMP): Added a real_git option to tests/fakes/fake_host.py FakeHost (default off) so script tests can run against throwaway git repos with a known version, plus tests/acceptance/release_helpers.py for the repos — the PRD asks for tests with fixed known versions and the git stub cannot answer describe; existing tests are unchanged.
 
 ## T068 Plan (RUN-2026-12-09-T068-PLAN)
 

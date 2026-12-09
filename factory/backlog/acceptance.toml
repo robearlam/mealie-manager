@@ -533,6 +533,9 @@ path = "tests/acceptance/test_f59_image_workflow.py"
 milestone = "M12"
 increment = 11
 enabled = true
+status = "superseded"
+superseded_by = "AT-066"
+reason = "PRD 012: \"Publishing moves from every merge to a manual release (AT-060). ... image.yml is deleted, and the new Release workflow (Feature 3) is the only thing that publishes images. AT-060 is replaced by Feature 3's acceptance test.\""
 
 [[test]]
 id = "AT-061"
@@ -542,6 +545,9 @@ path = "tests/acceptance/test_f60_docker_deploy.py"
 milestone = "M12"
 increment = 11
 enabled = true
+status = "superseded"
+superseded_by = "AT-067"
+reason = "PRD 012: \"deploy/docker/deploy.sh --build labels its build with the version (AT-061). ... Instead: it runs docker build --build-arg APP_VERSION=<version> -t mealie-manager:local <repo root>\". Only test_f60_dry_run_build_builds_this_checkout is superseded; the other tests in the file stay."
 
 [[test]]
 id = "AT-062"
@@ -560,3 +566,53 @@ path = "tests/acceptance/test_f62_readme_deploying.py"
 milestone = "M13"
 increment = 11
 enabled = true
+
+[[test]]
+id = "AT-064"
+title = "Versioning F1 Version in the app: footer on every page and /healthz show the version (stubbed 9.9.9 and installed), pyproject and Dockerfile take it from git tags"
+task = "T072"
+path = "tests/acceptance/test_f63_version_in_app.py"
+milestone = "M14"
+increment = 12
+enabled = false
+
+[[test]]
+id = "AT-065"
+title = "Versioning F2 Version helper: describe and next --bump on throwaway repos, ignored tags, exit codes, stdlib only, hatch-vcs parity"
+task = "T073"
+path = "tests/acceptance/test_f64_version_helper.py"
+milestone = "M14"
+increment = 12
+enabled = false
+
+[[test]]
+id = "AT-066"
+title = "Versioning F3 Release workflow: manual only, inputs, permissions, green CI check, version from the helper, both platforms, three tags, image before tag, no tag triggers, image.yml gone"
+path = "tests/acceptance/test_f65_release_workflow.py"
+milestone = "M15"
+increment = 12
+enabled = false
+
+[[test]]
+id = "AT-067"
+title = "Versioning C3 deploy.sh --build passes --build-arg APP_VERSION with the checkout's version"
+path = "tests/acceptance/test_f66_docker_build_version.py"
+milestone = "M15"
+increment = 12
+enabled = false
+
+[[test]]
+id = "AT-068"
+title = "Versioning C4 create-lxc.sh says which version it deploys and installs with SETUPTOOLS_SCM_PRETEND_VERSION"
+path = "tests/acceptance/test_f67_proxmox_version.py"
+milestone = "M15"
+increment = 12
+enabled = false
+
+[[test]]
+id = "AT-069"
+title = "Versioning F4 README: the Releases section after Deploying, Published image says only releases publish"
+path = "tests/acceptance/test_f68_readme_releases.py"
+milestone = "M15"
+increment = 12
+enabled = false

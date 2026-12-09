@@ -55,6 +55,10 @@ E27 is the M12 epic; see `factory/increments/11/plan.md`.
 Task order M13 (increment 11): T069 (Proxmox script), then T070 (Docker script input checks, a
 follow-up from M12), then T071 (README, after both). E28 is the M13 epic; T070 belongs to E27.
 
+Task order M14 (increment 12): T072 (version from git tags, shown in the app), then T073 (the version
+helper), independent. E29 is the M14 epic; see `factory/increments/12/plan.md`. M15 is planned when
+M14 finishes.
+
 Acceptance tests are written as pending files under `tests/acceptance/`, one file per PRD feature.
 `tests/acceptance/helpers.py` documents the fixtures and test-visible contracts that T001 and the
 feature tasks must provide.
@@ -125,6 +129,12 @@ feature tasks must provide.
 | AT-061 | M12 | F2: `deploy.sh` usage, dry run, env file made once and never printed, upgrade | `test_f60_docker_deploy.py` | T067 |
 | AT-062 | M13 | F3: `create-lxc.sh` create and update dry runs, unit, env file, uv version | `test_f61_proxmox_lxc.py` | T069 |
 | AT-063 | M13 | F4: README `## Deploying` and its subsections | `test_f62_readme_deploying.py` | T071 |
+| AT-064 | M14 | Versioning F1: footer and `/healthz` show the version, `pyproject.toml` and the Dockerfile take it from git tags | `test_f63_version_in_app.py` | T072 |
+| AT-065 | M14 | Versioning F2: `version.py describe` and `next --bump` on throwaway repos, exit codes, hatch-vcs parity | `test_f64_version_helper.py` | T073 |
+| AT-066 | M15 | Versioning F3: the manual Release workflow, `image.yml` gone, no tag triggers (supersedes AT-060) | `test_f65_release_workflow.py` | set when M15 is planned |
+| AT-067 | M15 | Versioning C3: `deploy.sh --build` passes `APP_VERSION` (supersedes AT-061's build test) | `test_f66_docker_build_version.py` | set when M15 is planned |
+| AT-068 | M15 | Versioning C4: `create-lxc.sh` says the version and installs with it | `test_f67_proxmox_version.py` | set when M15 is planned |
+| AT-069 | M15 | Versioning F4: README `## Releases` | `test_f68_readme_releases.py` | set when M15 is planned |
 
 ## E1 — Foundation and access
 
@@ -334,6 +344,13 @@ Goal: one script on a Proxmox VE host creates an LXC with Mealie Manager running
 upgrades it later, and the README says how to deploy all three ways (ADR-026).
 
 Tasks: T069 Install and upgrade on Proxmox VE with one script; T071 Say how to deploy in the README.
+
+## E29 — Version source
+
+Goal: the version comes from git tags, the app shows it in the footer and `/healthz`, the Docker
+build accepts it, and one helper script works out versions (ADR-027).
+
+Tasks: T072 Show the version from git tags in the app; T073 Work out versions with one helper script.
 
 ## E7 — Web suggestions verification
 
