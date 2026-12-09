@@ -969,3 +969,9 @@
 - T067 (RUN-2026-12-09-T067-PLAN): A host-path volume is prepared before the pull and container removal, with sudo on both mkdir and chown when not root, and chown on every run — a sudo failure leaves the old container running, and paths such as /srv need sudo to create
 - T067 (RUN-2026-12-09-T067-PLAN): An option value that is empty or starts with two hyphens counts as missing, and a MM_DEPLOY_HEALTH_TIMEOUT that is not a whole number exits 2 — stops --name --dry-run from doing a real run and avoids a bash arithmetic error
 - T067 (RUN-2026-12-09-T067-PLAN): With --build any --image value is ignored; only a --volume starting with a slash is treated as a host path; the host in the success message is the output of hostname, else localhost — follows the PRD table, and hostname works with both BSD and GNU tools
+
+## T067 QA (RUN-2026-12-09-T067-QA-REV3)
+
+- T067 (RUN-2026-12-09-T067-QA-REV3): Keep the default env file at ./mealie-manager.env relative to the working directory, and create a new key whenever that file is missing, although a re-run from another directory replaces the container with a new key and leaves stored secrets unreadable — PRD 011 F2 fixes both the default and the rule that a missing env file is created; refusing a new key when the named container already exists is proposed as a follow-up needing a PRD change
+- T067 (RUN-2026-12-09-T067-QA-REV3): A re-run without the first run's --volume, --port or --image recreates the container with the defaults — PRD 011 F2 defines a stateless script with these defaults; the README documentation in a later task should say to repeat the same options on upgrade
+- T067 (RUN-2026-12-09-T067-QA-REV3): With --build any --image value is ignored without a warning — the T067 plan decision and PRD 011 F2 fix the built tag as mealie-manager:local; a warning on stderr is a possible follow-up
