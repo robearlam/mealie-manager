@@ -7,8 +7,6 @@ version is known; only ``--dry-run`` is used.
 import subprocess
 from pathlib import Path
 
-import pytest
-
 from tests.acceptance.deploy_helpers import run_script
 from tests.acceptance.release_helpers import Repo, checkout_with_scripts, copy_scripts
 from tests.fakes.fake_host import FakeHost
@@ -41,7 +39,6 @@ def _sync_lines(result: subprocess.CompletedProcess[str]) -> list[str]:
     ]
 
 
-@pytest.mark.skip(reason="pending: F67 proxmox version")
 def test_f67_update_says_the_version_before_it_pushes_anything(tmp_path: Path) -> None:
     """PRD 012 C4: "--dry-run --update 123 on a checkout at the v0.2.0 tag prints Deploying
     Mealie Manager 0.2.0 (commit 1a2b3c4)." and "Before pushing, the script always prints"
@@ -57,7 +54,6 @@ def test_f67_update_says_the_version_before_it_pushes_anything(tmp_path: Path) -
     assert lines.index(notice) < first_command
 
 
-@pytest.mark.skip(reason="pending: F67 proxmox version")
 def test_f67_update_installs_with_the_version(tmp_path: Path) -> None:
     """PRD 012 C4: "its uv sync line includes SETUPTOOLS_SCM_PRETEND_VERSION=0.2.0"; ADR-027
     keeps UV_PYTHON_INSTALL_DIR and uv sync on the same line."""
@@ -71,7 +67,6 @@ def test_f67_update_installs_with_the_version(tmp_path: Path) -> None:
     assert "UV_PYTHON_INSTALL_DIR=/opt/mealie-manager/python" in syncs[0]
 
 
-@pytest.mark.skip(reason="pending: F67 proxmox version")
 def test_f67_create_says_the_version_and_installs_with_it(tmp_path: Path) -> None:
     """PRD 012 C4: "create and --update" both install with the version."""
     repo = _checkout(tmp_path)
@@ -84,7 +79,6 @@ def test_f67_create_says_the_version_and_installs_with_it(tmp_path: Path) -> Non
     assert "SETUPTOOLS_SCM_PRETEND_VERSION=0.2.0" in syncs[0]
 
 
-@pytest.mark.skip(reason="pending: F67 proxmox version")
 def test_f67_a_commit_after_the_tag_deploys_its_dev_version(tmp_path: Path) -> None:
     """PRD 012 F2: the archive has no .git, so the version is worked out from the checkout:
     one commit after v0.2.0 is 0.2.1.dev1+g<sha>."""
@@ -98,7 +92,6 @@ def test_f67_a_commit_after_the_tag_deploys_its_dev_version(tmp_path: Path) -> N
     assert f"SETUPTOOLS_SCM_PRETEND_VERSION={version}" in _sync_lines(result)[0]
 
 
-@pytest.mark.skip(reason="pending: F67 proxmox version")
 def test_f67_dirty_tree_notice_stays_after_the_version_line(tmp_path: Path) -> None:
     """PRD 012 C4: "The dirty-tree warning stays, after that line." Its wording is AT-062's."""
     repo = _checkout(tmp_path)
@@ -113,7 +106,6 @@ def test_f67_dirty_tree_notice_stays_after_the_version_line(tmp_path: Path) -> N
     assert version_line < notice
 
 
-@pytest.mark.skip(reason="pending: F67 proxmox version")
 def test_f67_clean_tree_prints_the_version_line_and_no_dirty_notice(tmp_path: Path) -> None:
     """PRD 012 C4: the version line is always printed; the notice only for a dirty tree."""
     repo = _checkout(tmp_path)
@@ -124,7 +116,6 @@ def test_f67_clean_tree_prints_the_version_line_and_no_dirty_notice(tmp_path: Pa
     assert "uncommitted changes" not in result.stdout + result.stderr
 
 
-@pytest.mark.skip(reason="pending: F67 proxmox version")
 def test_f67_a_copy_with_no_git_history_deploys_version_zero(tmp_path: Path) -> None:
     """ADR-027: the version lookup never fails the script; with no history it is 0.0.0."""
     folder = tmp_path / "archive"

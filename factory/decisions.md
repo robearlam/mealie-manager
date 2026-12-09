@@ -1067,3 +1067,9 @@
 ## T076 QA (RUN-2026-12-09-T076-QA)
 
 - T076 (RUN-2026-12-09-T076-QA): Carry-forward nits 1, 3 and 4 kept as designed, non-blocking: silent 0.0.0 fallback, compose APP_VERSION default 0.0.0 (documented in T078) and the plain-text compose test were all plan decisions — they match ADR-027 and the acceptance criteria
+
+## T077 Plan (RUN-2026-12-09-T077-PLAN)
+
+- T077 (RUN-2026-12-09-T077-PLAN): Compute the version inside report_tree, which already runs first on create and update and holds the sha — one place, one printed line
+- T077 (RUN-2026-12-09-T077-PLAN): Show commit as unknown when git gives no sha, reusing the existing fallback — keeps the version line well formed for a copy with no history
+- T077 (RUN-2026-12-09-T077-PLAN): Put SETUPTOOLS_SCM_PRETEND_VERSION right after UV_PYTHON_INSTALL_DIR in the env words of the uv sync line — beside them on one line, so AT-062 order checks hold
