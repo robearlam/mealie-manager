@@ -9,8 +9,6 @@ import shutil
 import subprocess
 from pathlib import Path
 
-import pytest
-
 from tests.acceptance.deploy_helpers import (
     ROOT,
     assert_bash_syntax,
@@ -74,19 +72,16 @@ def _index(lines: list[str], *parts: str) -> int:
     raise AssertionError(f"no command holds {parts}")
 
 
-@pytest.mark.skip(reason="pending: F61 proxmox LXC script")
 def test_f61_script_passes_bash_syntax_check() -> None:
     """PRD 011 F3: "bash -n passes"."""
     assert_bash_syntax(SCRIPT)
 
 
-@pytest.mark.skip(reason="pending: F61 proxmox LXC script")
 def test_f61_script_passes_shellcheck() -> None:
     """PRD 011 F3: "shellcheck reports nothing"."""
     assert_shellcheck_clean(SCRIPT)
 
 
-@pytest.mark.skip(reason="pending: F61 proxmox LXC script")
 def test_f61_help_prints_the_usage(tmp_path: Path) -> None:
     """PRD 011 F3: "--help prints the usage above and exits 0"."""
     result, _ = _run(tmp_path, "--help")
@@ -97,7 +92,6 @@ def test_f61_help_prints_the_usage(tmp_path: Path) -> None:
         assert option in result.stdout
 
 
-@pytest.mark.skip(reason="pending: F61 proxmox LXC script")
 def test_f61_unknown_option_prints_the_usage_to_stderr(tmp_path: Path) -> None:
     """PRD 011 F3: "An unknown option exits 2 with the usage on stderr"."""
     result, _ = _run(tmp_path, "--nope")
@@ -107,7 +101,6 @@ def test_f61_unknown_option_prints_the_usage_to_stderr(tmp_path: Path) -> None:
     assert "--update" in result.stderr
 
 
-@pytest.mark.skip(reason="pending: F61 proxmox LXC script")
 def test_f61_dry_run_with_a_static_ip_creates_starts_and_pushes(tmp_path: Path) -> None:
     """PRD 011 F3: "--dry-run --ctid 123 --ip 192.168.1.50/24 --gateway 192.168.1.1 prints a
     + pct create 123 ... line ... then + pct start 123, then a pct push 123 of the source
@@ -134,7 +127,6 @@ def test_f61_dry_run_with_a_static_ip_creates_starts_and_pushes(tmp_path: Path) 
     assert _index(lines, "archive", "--format=tar.gz", "HEAD") < push
 
 
-@pytest.mark.skip(reason="pending: F61 proxmox LXC script")
 def test_f61_dry_run_defaults_to_id_100_dhcp_and_the_host_time_zone(tmp_path: Path) -> None:
     """PRD 011 F3: "A dry run ... uses 100 when no --ctid is given"; --ip defaults to dhcp and
     --tz to timedatectl's time zone."""
@@ -146,7 +138,6 @@ def test_f61_dry_run_defaults_to_id_100_dhcp_and_the_host_time_zone(tmp_path: Pa
     assert f"--timezone {HOST_TIMEZONE}" in create
 
 
-@pytest.mark.skip(reason="pending: F61 proxmox LXC script")
 def test_f61_static_ip_without_a_gateway_is_a_usage_error(tmp_path: Path) -> None:
     """PRD 011 F3: "--dry-run --ip 192.168.1.50/24 (no gateway) exits 2 with --gateway is
     required with a static --ip."."""
@@ -157,7 +148,6 @@ def test_f61_static_ip_without_a_gateway_is_a_usage_error(tmp_path: Path) -> Non
     assert "pct create" not in result.stdout
 
 
-@pytest.mark.skip(reason="pending: F61 proxmox LXC script")
 def test_f61_dry_run_installs_natively_and_starts_the_service(tmp_path: Path) -> None:
     """PRD 011 F3 Create steps 5 to 8: the packages, the system user, uv, the source, the
     private env file, the data folder and the service."""
@@ -175,7 +165,6 @@ def test_f61_dry_run_installs_natively_and_starts_the_service(tmp_path: Path) ->
     assert not any("docker" in line for line in lines if line.startswith("+ "))
 
 
-@pytest.mark.skip(reason="pending: F61 proxmox LXC script")
 def test_f61_dry_run_shows_the_unit_and_env_file_without_a_key(tmp_path: Path) -> None:
     """PRD 011 F3: "It checks the User, EnvironmentFile, ExecStart (matching the Dockerfile's
     CMD apart from the port) and hardening lines"; "The script never prints the secret key"."""
@@ -204,7 +193,6 @@ def test_f61_dry_run_shows_the_unit_and_env_file_without_a_key(tmp_path: Path) -
     assert not re.search(r"[0-9a-f]{64}", "\n".join(lines))
 
 
-@pytest.mark.skip(reason="pending: F61 proxmox LXC script")
 def test_f61_uv_version_is_read_from_the_dockerfile(tmp_path: Path) -> None:
     """PRD 011 F3: "A test checks that the uv version the script installs is read from the
     Dockerfile, so the two can't drift"."""
@@ -223,7 +211,6 @@ def test_f61_uv_version_is_read_from_the_dockerfile(tmp_path: Path) -> None:
     assert version not in SCRIPT.read_text("utf-8")
 
 
-@pytest.mark.skip(reason="pending: F61 proxmox LXC script")
 def test_f61_dirty_tree_is_reported(tmp_path: Path) -> None:
     """PRD 011 F3: "it prints Deploying commit <short sha>; uncommitted changes are not
     included. when the tree is dirty"."""
@@ -234,7 +221,6 @@ def test_f61_dirty_tree_is_reported(tmp_path: Path) -> None:
     assert notice in result.stdout + result.stderr
 
 
-@pytest.mark.skip(reason="pending: F61 proxmox LXC script")
 def test_f61_clean_tree_prints_no_notice(tmp_path: Path) -> None:
     """PRD 011 F3: the uncommitted-changes notice is for a dirty tree only."""
     result, _ = _run(tmp_path, "--dry-run")
@@ -243,7 +229,6 @@ def test_f61_clean_tree_prints_no_notice(tmp_path: Path) -> None:
     assert "uncommitted changes" not in result.stdout + result.stderr
 
 
-@pytest.mark.skip(reason="pending: F61 proxmox LXC script")
 def test_f61_dry_run_update_replaces_the_code_and_keeps_key_and_data(tmp_path: Path) -> None:
     """PRD 011 F3: "--dry-run --update 123 prints a pct push 123, uv sync --locked --no-dev and
     systemctl restart mealie-manager, and no pct create, and nothing that writes
