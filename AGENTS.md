@@ -33,8 +33,8 @@ tests/
   fakes/      FakeMealie (httpx.MockTransport), FakeUrlFinder, FakeClassifier
   unit/ integration/ acceptance/ browser/ contract/ smoke/
 Dockerfile  docker-compose.yml  pyproject.toml  uv.lock  alembic.ini
-deploy/       docker/deploy.sh, proxmox/create-lxc.sh (ADR-026)
-.github/workflows/   ci.yml, image.yml (publishes to GHCR)
+deploy/       docker/deploy.sh, proxmox/create-lxc.sh (ADR-026), release/version.py (ADR-027)
+.github/workflows/   ci.yml, release.yml (manual; publishes to GHCR, ADR-027)
 ```
 
 Imports point downward only: web → services → (domain, clients, db). `domain/` is pure.
@@ -82,6 +82,11 @@ New migration: `uv run alembic revision --autogenerate -m "<what>"`.
 - A web recipe with the same dish name as a library recipe is dropped; names are normalised in
   `domain/dishes.py` (ADR-020). A search gets the library's dish names through the finder's
   `avoid_dishes`; the `find_recipe_urls` call does not change (ADR-023).
+- The version comes from `vX.Y.Z` git tags through `hatch-vcs`; never write a version in
+  `pyproject.toml`. The app reads it once in `mealie_manager/version.py` (`app.state.app_version`);
+  the footer and `/healthz` use that. `deploy/release/version.py` is the one place versions are
+  worked out, and scripts and workflows call it. Only the manual `release.yml` publishes images
+  (ADR-027).
 - "Today" is the local date (`TZ`); stored times are UTC (ADR-019).
 - Schema changes only through new Alembic revisions.
 - Tests read HTML via `data-testid` attributes listed in the design standard.

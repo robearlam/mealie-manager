@@ -5,7 +5,8 @@ Date: 2026-12-09
 ## Status
 
 Accepted (RUN-2026-12-09-PROJECT-ARCHREV). Amends ADR-001 (shipping, dev dependencies) and
-ADR-003 (how deployment files are tested).
+ADR-003 (how deployment files are tested). Amended by ADR-027: the "Image workflow" section
+(`image.yml`) is superseded by a manual `release.yml`, and both scripts pass a version.
 
 ## Context
 

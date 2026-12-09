@@ -944,6 +944,7 @@
 - Architecture Review (RUN-2026-12-09-PROJECT-ARCHREV): ADR-026 records deployment: published GHCR image, Docker host script and native Proxmox LXC install, with the Dockerfile as the one source for the uv version and start command; ADR-001 and ADR-003 amended — no existing decision covered shipping beyond a hand build, and the app itself is unchanged.
 - Architecture Review (RUN-2026-12-09-PROJECT-ARCHREV): The PRD script, workflow and README checks are acceptance tests from test_f59 on, run as subprocesses or file reads with a fake docker and dry runs; PyYAML parses image.yml; shellcheck-py is the only new dependency and factory/stack.toml is unchanged — the unit level is limited to fast pure code, and the PRD names no stack change.
 - Architecture Review (RUN-2026-12-09-PROJECT-ARCHREV): Scripts run on bash 3.2, make the 64-character key with od from the system random source, and never pass it as an argument; a refused workflow write parks the task for the human — tests run on macOS and Linux, a tr and head pipeline fails under pipefail, and the guard is not to be worked around.
+- Architecture Review (RUN-2026-12-09-PROJECT-ARCHREV): ADR-027: version from hatch-vcs tags, one get_version read once into app.state and a Jinja global, Overrides.app_version stub, scripts fall back to 0.0.0 without git, manual release.yml replaces image.yml; ADR-026 amended — keeps earlier acceptance tests working except AT-060 and AT-061 build line, which the PRD supersedes
 
 ## Decomposition (RUN-2026-12-09-PROJECT-DECOMP)
 

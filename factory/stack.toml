@@ -8,7 +8,7 @@ typecheck = "uv run --locked mypy"
 test = "uv run --locked pytest"     # unit, integration, acceptance (pending = skipped), browser
 
 [environment]
-commands = ["uv"]
+commands = ["uv", "git"]           # git: the version helper's tests build throwaway repos (ADR-027)
 env_vars = []                       # tests set MEALIE_MANAGER_SECRET_KEY themselves
 
 [permissions]
