@@ -541,7 +541,7 @@ task = "T067"
 path = "tests/acceptance/test_f60_docker_deploy.py"
 milestone = "M12"
 increment = 11
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-062"
