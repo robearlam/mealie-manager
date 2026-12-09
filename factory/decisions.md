@@ -1033,3 +1033,7 @@
 - T073 (RUN-2026-12-09-T073-PLAN): No commits exits 1 with 'No commits yet.' and missing git exits 1 with 'git is not installed.' — PRD is silent; a clear failure with empty stdout fits the stated error rules
 - T073 (RUN-2026-12-09-T073-PLAN): When several release tags sit on HEAD, next names the highest in the already-released message — deterministic where the task is silent
 - T073 (RUN-2026-12-09-T073-PLAN): Run mypy on deploy/release/version.py by hand and leave pyproject.toml files unchanged — the task allows this and pyproject is out of scope
+
+## Milestone Review (RUN-2026-12-09-PROJECT-REVIEWM14)
+
+- Milestone Review (RUN-2026-12-09-PROJECT-REVIEWM14): M15 planned as T074 to T078, with the helper-hardening follow-up first because the scripts call the helper. The T072 compose follow-up is folded into T076. No follow-up dropped and no acceptance test added.
