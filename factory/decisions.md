@@ -928,3 +928,11 @@
 ## T066 Plan (RUN-2026-12-08-T066-PLAN)
 
 - T066 (RUN-2026-12-08-T066-PLAN): Turning on AT-059 also removes the then-unused import pytest line (and its blank line) from tests/acceptance/test_f58_env_ignore.py, beyond deleting the skip marker — the marker is its only use, so ruff F401 would fail factory/validate lint; assertions and docstring stay unchanged
+
+## Change Intake (RUN-2026-12-09-PROJECT-CINTAKE)
+
+- Change Intake (RUN-2026-12-09-PROJECT-CINTAKE): Increment 11 has no behaviour changes — the PRD's Changes to Existing Features section says None, so no acceptance test may be superseded
+- Change Intake (RUN-2026-12-09-PROJECT-CINTAKE): The guard on .github/ stands and image.yml should sit in its own task — project history shows agents could not write there, and the rest of the increment should not wait on it
+- Change Intake (RUN-2026-12-09-PROJECT-CINTAKE): The Proxmox update reads the port from the installed unit — the update command takes no port option and must not rewrite the unit or env file
+- Change Intake (RUN-2026-12-09-PROJECT-CINTAKE): Add mealie-manager.env to .gitignore — the Docker script's default env file would otherwise leave a secret key untracked but committable in the checkout
+- Change Intake (RUN-2026-12-09-PROJECT-CINTAKE): Register the PRD's script, workflow and README checks as acceptance tests from f59 on — they start processes, which the testing standard's unit level does not allow for, and increments 9 and 10 set the precedent
