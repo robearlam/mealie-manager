@@ -992,3 +992,13 @@
 
 - T069 (RUN-2026-12-09-T069-QA): Correctness pass gave 6 findings (2 important, 4 nit); passed to QA as carry-forwards to confirm or reject against the plan and PRD — plan chose Dockerfile read at create, update replaces tree except python/
 - T069 (RUN-2026-12-09-T069-QA): Update does not rewrite the unit, env file or uv (spec question from correctness pass), and update's replace-in-place has no rollback — both are recorded plan decisions and AC10 says update writes neither env nor unit; not sent back, offered as a follow-up (re-render unit and re-install uv on update, stage-and-swap)
+
+## T070 Plan (RUN-2026-12-09-T070-PLAN)
+
+- T070 (RUN-2026-12-09-T070-PLAN): Port is normalised with 10# arithmetic and the normalised value is used everywhere — avoids octal reading of 0080 and keeps -p and the health URL equal
+- T070 (RUN-2026-12-09-T070-PLAN): A dangling symlink or directory at the env path exits 1; the check also runs in a dry run, after the docker and curl PATH checks — it only reads, and writing through a dangling symlink would put the key somewhere the user did not choose
+- T070 (RUN-2026-12-09-T070-PLAN): No automated test for the default time zone trim and no chmod 000 test — the script reads a fixed system path, and a runtime skip for root is allowed only for shellcheck; message wording is chosen here, tests assert key phrases only
+
+## T070 QA (RUN-2026-12-09-T070-QA)
+
+- T070 (RUN-2026-12-09-T070-QA): Volume validation stays limited to the slash rule in AC2; names like data:ro or with spaces are not checked in T070 — the AC and plan define only the slash case, so wider volume-name validation is a follow-up, not a Build rework.

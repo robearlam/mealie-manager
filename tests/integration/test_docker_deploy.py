@@ -145,6 +145,107 @@ def test_time_zone_defaults_to_etc_timezone_else_utc(host: FakeHost, work: Path)
     assert f"TZ={expected}" in (work / "mm.env").read_text(encoding="utf-8").splitlines()
 
 
+def _seed_container(host: FakeHost) -> None:
+    (host.state / "containers.json").write_text('["mealie-manager"]', encoding="utf-8")
+
+
+def _containers(host: FakeHost) -> str:
+    return (host.state / "containers.json").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("value", ["80OO", "127.0.0.1:9000", "0", "65536", "-1", "123456"])
+def test_bad_port_is_a_usage_error(host: FakeHost, work: Path, value: str) -> None:
+    env = host.env_without_docker(MM_DEPLOY_HEALTH_TIMEOUT="0")
+
+    result = _deploy(env, work, "--port", value)
+
+    assert result.returncode == 2
+    assert "--port" in result.stderr
+    assert value in result.stderr
+    assert "Usage: deploy/docker/deploy.sh" in result.stderr
+    assert list(work.iterdir()) == []
+    assert host.calls("docker") == []
+
+
+def test_leading_zero_port_is_read_as_decimal(host: FakeHost, work: Path) -> None:
+    result = _deploy(host.env(MM_DEPLOY_HEALTH_TIMEOUT="0"), work, "--port", "0080", "--dry-run")
+
+    assert result.returncode == 0, result.stderr
+    assert " -p 80:8000 " in result.stdout
+
+
+@pytest.mark.parametrize("value", ["data/x", "./data", "~/x"])
+def test_bad_volume_is_a_usage_error(host: FakeHost, work: Path, value: str) -> None:
+    env = host.env_without_docker(MM_DEPLOY_HEALTH_TIMEOUT="0")
+
+    result = _deploy(env, work, "--volume", value)
+
+    assert result.returncode == 2
+    assert "--volume" in result.stderr
+    assert value in result.stderr
+    assert "Usage: deploy/docker/deploy.sh" in result.stderr
+    assert list(work.iterdir()) == []
+    assert host.calls("docker") == []
+
+
+def test_volume_name_is_still_accepted(host: FakeHost, work: Path) -> None:
+    result = _deploy(
+        host.env(MM_DEPLOY_HEALTH_TIMEOUT="0"), work, "--volume", "mealie-manager-data", "--dry-run"
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "-v mealie-manager-data:/data" in result.stdout
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+@pytest.mark.parametrize("kind", ["directory", "dangling-symlink"])
+def test_unreadable_env_file_stops_before_any_change(
+    host: FakeHost, work: Path, kind: str, dry_run: bool
+) -> None:
+    _seed_container(host)
+    bad = work / "bad.env"
+    if kind == "directory":
+        bad.mkdir()
+    else:
+        bad.symlink_to(work / "nowhere")
+    args = ["--env-file", str(bad), *(["--dry-run"] if dry_run else [])]
+
+    result = _deploy(host.env(MM_DEPLOY_HEALTH_TIMEOUT="0"), work, *args)
+
+    assert result.returncode == 1
+    assert str(bad) in result.stderr
+    assert "Usage:" not in result.stderr
+    verbs = {call[0] for call in host.calls("docker")}
+    assert verbs.isdisjoint({"pull", "build", "stop", "rm", "run"})
+    assert _containers(host) == '["mealie-manager"]'
+
+
+def test_image_with_build_prints_a_note(host: FakeHost, work: Path) -> None:
+    env = host.env(MM_DEPLOY_HEALTH_TIMEOUT="0")
+
+    result = _deploy(env, work, "--image", "x", "--build", "--dry-run")
+
+    assert result.returncode == 0, result.stderr
+    assert "--image is ignored" in result.stderr
+    assert "+ docker build -t mealie-manager:local " in result.stdout
+
+
+@pytest.mark.parametrize("args", [("--build",), ("--image", "x")])
+def test_build_or_image_alone_prints_no_note(
+    host: FakeHost, work: Path, args: tuple[str, ...]
+) -> None:
+    result = _deploy(host.env(MM_DEPLOY_HEALTH_TIMEOUT="0"), work, *args, "--dry-run")
+
+    assert result.returncode == 0, result.stderr
+    assert "ignored" not in result.stderr
+
+
+def test_dockerignore_lists_the_env_file() -> None:
+    lines = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+
+    assert "mealie-manager.env" in lines
+
+
 def test_dry_run_host_path_creates_nothing(host: FakeHost, work: Path, stubs: Stubs) -> None:
     stubs.add("curl")
     env = stubs.env(host)

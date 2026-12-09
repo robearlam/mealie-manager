@@ -11,6 +11,7 @@ volume="mealie-manager-data"
 env_file="./mealie-manager.env"
 tz=""
 dry_run=0
+image_given=0
 
 usage() {
   cat <<'EOF'
@@ -52,6 +53,9 @@ default_tz() {
     # read fails on a last line with no newline, but still fills the variable.
     IFS= read -r line </etc/timezone || true
   fi
+  line="${line%$'\r'}"
+  line="${line#"${line%%[![:space:]]*}"}"
+  line="${line%"${line##*[![:space:]]}"}"
   printf '%s' "${line:-UTC}"
 }
 
@@ -81,7 +85,10 @@ while [ $# -gt 0 ]; do
         usage_error "Missing value for $1."
       fi
       case "$1" in
-        --image) image="$2" ;;
+        --image)
+          image="$2"
+          image_given=1
+          ;;
         --name) name="$2" ;;
         --port) port="$2" ;;
         --volume) volume="$2" ;;
@@ -96,6 +103,24 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# Bad values are refused here, before any machine check, so nothing has changed yet.
+case "$port" in
+  '' | *[!0-9]*) usage_error "Invalid value for --port: $port (use a whole number from 1 to 65535)." ;;
+esac
+if [ "${#port}" -gt 5 ]; then
+  usage_error "Invalid value for --port: $port (use a whole number from 1 to 65535)."
+fi
+# Read as decimal: 0080 is port 80, and the -p flag and the health URL then agree.
+port=$((10#$port))
+if [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
+  usage_error "Invalid value for --port: $port (use a whole number from 1 to 65535)."
+fi
+
+case "$volume" in
+  /*) ;;
+  */*) usage_error "Invalid value for --volume: $volume (use a volume name or an absolute path)." ;;
+esac
+
 health_timeout="${MM_DEPLOY_HEALTH_TIMEOUT:-60}"
 case "$health_timeout" in
   *[!0-9]*)
@@ -106,6 +131,9 @@ esac
 health_timeout=$((10#$health_timeout))
 
 if [ "$build" -eq 1 ]; then
+  if [ "$image_given" -eq 1 ]; then
+    printf 'Note: --image is ignored with --build; the image is built and tagged mealie-manager:local.\n' >&2
+  fi
   image="mealie-manager:local"
 fi
 
@@ -117,6 +145,14 @@ fi
 if [ "$dry_run" -eq 0 ] && [ "$health_timeout" -gt 0 ] && ! command -v curl >/dev/null 2>&1; then
   printf 'curl is needed for the health check and is not on the PATH.\n' >&2
   exit 1
+fi
+
+# A path that is there but cannot be read as a file stops the run before the old container goes.
+if [ -e "$env_file" ] || [ -L "$env_file" ]; then
+  if [ ! -f "$env_file" ] || [ ! -r "$env_file" ]; then
+    printf 'Cannot read the env file %s: it is not a readable regular file.\n' "$env_file" >&2
+    exit 1
+  fi
 fi
 
 # An existing env file is never changed: it holds the key that reads the stored secrets.
