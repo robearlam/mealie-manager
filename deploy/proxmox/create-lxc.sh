@@ -19,6 +19,7 @@ tz=""
 dry_run=0
 update_id=""
 create_options=0
+version=""
 
 usage() {
   cat <<'EOF'
@@ -243,8 +244,12 @@ unit_text() {
 
 report_tree() {
   local sha="" changes=""
+  version="$(cd "$repo_root" && python3 deploy/release/version.py describe 2>/dev/null)" ||
+    version=""
+  version="${version:-0.0.0}"
   changes="$(git -C "$repo_root" status --porcelain 2>/dev/null || true)"
   sha="$(git -C "$repo_root" rev-parse --short HEAD 2>/dev/null || true)"
+  printf 'Deploying Mealie Manager %s (commit %s).\n' "$version" "${sha:-unknown}"
   if [ -n "$changes" ]; then
     printf 'Deploying commit %s; uncommitted changes are not included.\n' "${sha:-unknown}"
   fi
@@ -305,7 +310,7 @@ install_source() {
   run pct exec "$ctid" -- tar -xzf /tmp/mealie-manager-src.tar.gz -C /opt/mealie-manager
   run pct exec "$ctid" -- rm -f /tmp/mealie-manager-src.tar.gz
   run pct exec "$ctid" -- env UV_PYTHON_INSTALL_DIR=/opt/mealie-manager/python \
-    UV_COMPILE_BYTECODE=1 /usr/local/bin/uv sync --locked --no-dev --directory /opt/mealie-manager
+    SETUPTOOLS_SCM_PRETEND_VERSION="$version" UV_COMPILE_BYTECODE=1 /usr/local/bin/uv sync --locked --no-dev --directory /opt/mealie-manager
   run pct exec "$ctid" -- chown -R root:root /opt/mealie-manager
 }
 
