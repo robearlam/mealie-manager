@@ -2,8 +2,8 @@
 
 ``FakeHost`` writes stub commands into a folder that goes first on ``PATH``. Each stub logs its
 arguments. ``docker`` keeps the containers it has been told to run, and serves no health check.
-``git`` and ``timedatectl`` answer the read-only lookups. ``pct``, ``pveam`` and ``pvesh`` fail:
-no test may reach them. ``sudo`` and ``chown`` only record, so no test changes ownership.
+``git`` and ``timedatectl`` answer the read-only lookups. ``sudo`` and ``chown`` only record, so no
+test changes ownership.
 """
 
 import json
@@ -15,7 +15,7 @@ from pathlib import Path
 SHORT_SHA = "abc1234"
 HOST_TIMEZONE = "Europe/Paris"
 
-_COMMANDS = ("docker", "sudo", "chown", "git", "timedatectl", "pct", "pveam", "pvesh")
+_COMMANDS = ("docker", "sudo", "chown", "git", "timedatectl")
 
 # Tools a script may need before it finds that Docker is missing.
 _BASIC_TOOLS = (

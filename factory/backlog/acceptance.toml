@@ -652,7 +652,7 @@ task = "T080"
 path = "tests/acceptance/test_f70_proxmox_install.py"
 milestone = "M16"
 increment = 13
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-072"
@@ -670,7 +670,7 @@ task = "T080"
 path = "tests/acceptance/test_f72_proxmox_ci_job.py"
 milestone = "M16"
 increment = 13
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-074"

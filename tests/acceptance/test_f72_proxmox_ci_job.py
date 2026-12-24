@@ -2,8 +2,6 @@
 
 import re
 
-import pytest
-
 from tests.acceptance.deploy_helpers import ROOT, assert_bash_syntax
 
 SCRIPT = ROOT / "tests" / "ci" / "proxmox-install.sh"
@@ -17,7 +15,6 @@ def _jobs() -> dict[str, str]:
     return dict(zip(parts[1::2], parts[2::2], strict=True))
 
 
-@pytest.mark.skip(reason="pending: F72 Proxmox CI job")
 def test_f72_ci_has_a_proxmox_install_job_beside_validate_and_docker() -> None:
     """PRD 013: "A new job in ci.yml runs the install and update steps"; "the validate and docker
     jobs keep their names"."""
@@ -27,7 +24,6 @@ def test_f72_ci_has_a_proxmox_install_job_beside_validate_and_docker() -> None:
     assert "tests/ci/proxmox-install.sh" in jobs["proxmox-install"]
 
 
-@pytest.mark.skip(reason="pending: F72 Proxmox CI job")
 def test_f72_runs_the_install_script_in_a_container_with_systemd() -> None:
     """PRD 013: "in a clean Debian 13 container with systemd, using a source archive of the commit
     under test in place of the downloaded release"."""
@@ -48,7 +44,6 @@ def test_f72_runs_the_install_script_in_a_container_with_systemd() -> None:
     assert re.search(r"\bgit\b[^\n]*\barchive\b", text)
 
 
-@pytest.mark.skip(reason="pending: F72 Proxmox CI job")
 def test_f72_the_shim_replaces_only_the_release_lookup_and_download() -> None:
     """ADR-028: the shim overrides only the three functions that fetch a release, and the product
     scripts have no test hook."""

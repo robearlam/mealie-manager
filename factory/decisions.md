@@ -1119,3 +1119,13 @@
 
 - T079 (RUN-2026-12-24-T079-QA): deploy.sh mapping to container port 6325 fails with images that listen on 8000 (v0.1.0, and latest until the next release): accepted, not sent back to Build — PRD 013 fixes the -p PORT:6325 line and allows no fallback, and the T079 plan decision names this exact case; publish a release before upgrading a host this way
 - T079 (RUN-2026-12-24-T079-QA): The README upgrade note stays a single line in Docker host, with no separate note for Compose or docker run users — PRD 013 Compatibility asks for exactly that line in that section, and the pending AT-074 test allows 8000 on one README line only
+
+## T080 Plan (RUN-2026-12-24-T080-PLAN)
+
+- T080 (RUN-2026-12-24-T080-PLAN): T080's update_script prints 'Updating Mealie Manager is not supported yet. Nothing was changed.' with msg_error and exits 1 — a zero exit would let the shared exit trap run its update cleanup, which changes the container
+- T080 (RUN-2026-12-24-T080-PLAN): The CI release shim calls the shared _forge_require_jq inside its _forge_release_json override — the function it replaces is what installs jq, which the shared deploy code needs straight after
+- T080 (RUN-2026-12-24-T080-PLAN): The proxmox-install job builds its systemd image from debian:13 inside the test script, serves the commit under test as release v0.1.0 from a fixed folder inside the throwaway container, and runs the install with VERBOSE=yes — no third-party systemd image, and the no-key-in-output check then covers the output of every command
+
+## T080 Build (RUN-2026-12-24-T080-BUILD)
+
+- T080 (RUN-2026-12-24-T080-BUILD): Turning on AT-071 and AT-073 also removed the then unused import pytest from their two test files — ruff F401 fails lint otherwise; no assertion changed
