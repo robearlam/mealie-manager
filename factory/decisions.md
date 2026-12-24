@@ -1129,3 +1129,7 @@
 ## T080 Build (RUN-2026-12-24-T080-BUILD)
 
 - T080 (RUN-2026-12-24-T080-BUILD): Turning on AT-071 and AT-073 also removed the then unused import pytest from their two test files — ruff F401 fails lint otherwise; no assertion changed
+
+## T080 QA (RUN-2026-12-24-T080-QA)
+
+- T080 (RUN-2026-12-24-T080-QA): README keeps naming the deleted deploy/proxmox/create-lxc.sh until T082, not sent back to Build — the T080 task puts the README out of scope and T082 rewrites the Proxmox section; T082 must land before the next release or before the repository goes public
