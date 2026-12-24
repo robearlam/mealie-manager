@@ -72,3 +72,12 @@ jobs:
           done
           docker logs mm
           exit 1
+
+  proxmox-install:
+    name: proxmox-install
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # The install script in a Debian 13 container with systemd (ADR-028).
+      - run: bash tests/ci/proxmox-install.sh

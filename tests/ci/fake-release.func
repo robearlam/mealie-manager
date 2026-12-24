@@ -1,0 +1,17 @@
+# CI only (ADR-028): tests/ci/proxmox-install.sh appends this to the shared lib/tools.func, so the
+# install takes its "release" from /opt/fake-release instead of GitHub. The file "latest" there
+# holds the tag. Only the release lookup and download are replaced.
+
+_forge_release_json() {
+  _forge_require_jq "$2" || return $?
+  printf '{"tag_name":"%s","draft":false,"prerelease":false}\n' "$(</opt/fake-release/latest)" >"$5"
+}
+
+_forge_designated_release() {
+  printf '{"tag_name":"%s","draft":false,"prerelease":false}\n' "$(</opt/fake-release/latest)" >"$4"
+  return 0
+}
+
+_download_source_tarball() {
+  cp "/opt/fake-release/${1##*/}" "$2"
+}

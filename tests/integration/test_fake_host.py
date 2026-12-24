@@ -31,7 +31,7 @@ def test_docker_keeps_the_containers_it_runs_and_logs_each_call(tmp_path: Path) 
     assert ["stop", "mm"] in host.calls("docker")
 
 
-def test_lookups_answer_and_proxmox_commands_fail(tmp_path: Path) -> None:
+def test_lookups_answer(tmp_path: Path) -> None:
     host = FakeHost(tmp_path / "host", dirty=True)
     env = host.env()
 
@@ -42,7 +42,6 @@ def test_lookups_answer_and_proxmox_commands_fail(tmp_path: Path) -> None:
     assert _run(env, "timedatectl", "show").stdout == f"{HOST_TIMEZONE}\n"
     assert _run(env, "sudo", "chown", "10001:10001", "x").returncode == 0
     assert host.calls("chown") == [["10001:10001", "x"]]
-    assert _run(env, "pct", "status", "100").returncode != 0
 
 
 def test_a_path_without_docker_still_has_bash(tmp_path: Path) -> None:

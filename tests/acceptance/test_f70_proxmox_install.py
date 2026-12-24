@@ -10,8 +10,6 @@ import re
 import subprocess
 from pathlib import Path
 
-import pytest
-
 from tests.acceptance.deploy_helpers import (
     ROOT,
     assert_bash_syntax,
@@ -50,7 +48,6 @@ def _run_ct(
     return run_script(CT, env=fake.env(), cwd=work), fake
 
 
-@pytest.mark.skip(reason="pending: F70 Proxmox installer")
 def test_f70_the_old_script_is_gone_and_both_new_scripts_are_clean() -> None:
     """PRD 013 C1 and F1: "deploy/proxmox/ no longer exists"; "Two scripts"; shellcheck "checks
     both new scripts in the test suite"."""
@@ -62,7 +59,6 @@ def test_f70_the_old_script_is_gone_and_both_new_scripts_are_clean() -> None:
         assert "8000" not in _text(script)
 
 
-@pytest.mark.skip(reason="pending: F70 Proxmox installer")
 def test_f70_default_container(tmp_path: Path) -> None:
     """PRD 013 F1: "unprivileged, Debian 13, 2 CPU cores, 2048 MB memory, 6 GB disk, hostname
     mealie-manager, DHCP, amd64 only"."""
@@ -84,7 +80,6 @@ def test_f70_default_container(tmp_path: Path) -> None:
         assert settings[name] == value, name
 
 
-@pytest.mark.skip(reason="pending: F70 Proxmox installer")
 def test_f70_finishes_with_the_url_on_6325(tmp_path: Path) -> None:
     """PRD 013 F1: "Completed successfully! Mealie Manager setup has been successfully
     initialized! Access it using the following URL: http://192.168.1.50:6325"."""
@@ -100,7 +95,6 @@ def test_f70_finishes_with_the_url_on_6325(tmp_path: Path) -> None:
     ]
 
 
-@pytest.mark.skip(reason="pending: F70 Proxmox installer")
 def test_f70_a_failed_install_prints_no_url(tmp_path: Path) -> None:
     """PRD 013 F1: "The install step fails ... the script stops with the shared scripts' error
     message, and never prints a URL"."""
@@ -112,7 +106,6 @@ def test_f70_a_failed_install_prints_no_url(tmp_path: Path) -> None:
     assert "Completed successfully" not in result.stdout
 
 
-@pytest.mark.skip(reason="pending: F70 Proxmox installer")
 def test_f70_one_marked_block_points_at_this_repository(tmp_path: Path) -> None:
     """PRD 013 F1: the install script comes from robearlam/mealie-manager, "kept in one clearly
     marked block, so that deleting the block is the only change needed"."""
@@ -130,7 +123,6 @@ def test_f70_one_marked_block_points_at_this_repository(tmp_path: Path) -> None:
     assert "COMMUNITY_SCRIPTS_ALLOW_UNOFFICIAL" not in rest
 
 
-@pytest.mark.skip(reason="pending: F70 Proxmox installer")
 def test_f70_shared_functions_are_loaded_and_not_copied() -> None:
     """PRD 013 F1: "Both use the community repository's own shared functions, loaded from that
     repository at run time. They are not copied into this one"."""
@@ -144,7 +136,6 @@ def test_f70_shared_functions_are_loaded_and_not_copied() -> None:
         assert not re.search(rf"^\s*(function\s+)?({shared})\s*\(\)", _text(script), re.MULTILINE)
 
 
-@pytest.mark.skip(reason="pending: F70 Proxmox installer")
 def test_f70_installs_the_latest_release_natively_like_the_dockerfile() -> None:
     """PRD 013 F2: "the latest GitHub release ... from its source tarball"; "uv sync --locked
     --no-dev"; "The uv version is the one named in the Dockerfile of the release"; "Docker is not
@@ -171,7 +162,6 @@ def test_f70_installs_the_latest_release_natively_like_the_dockerfile() -> None:
     assert not re.search(r"\bdocker\b", code)
 
 
-@pytest.mark.skip(reason="pending: F70 Proxmox installer")
 def test_f70_service_runs_as_its_own_user_with_hardening() -> None:
     """PRD 013 F2: a systemd service under a dedicated user on 0.0.0.0:6325; "The start command
     matches the Dockerfile's CMD apart from the install folder"; the hardening lines."""
@@ -202,7 +192,6 @@ def test_f70_service_runs_as_its_own_user_with_hardening() -> None:
     assert re.search(r"\b60\b", text)
 
 
-@pytest.mark.skip(reason="pending: F70 Proxmox installer")
 def test_f70_private_env_file_with_a_key_that_is_never_held_or_passed() -> None:
     """PRD 013 F2: the env file is "root:mealie-manager, mode 0640"; the key is random, "never
     printed or logged, and never passed as a command argument"."""
