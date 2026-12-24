@@ -546,8 +546,8 @@ milestone = "M12"
 increment = 11
 enabled = true
 status = "superseded"
-superseded_by = "AT-067"
-reason = "PRD 012: \"deploy/docker/deploy.sh --build labels its build with the version (AT-061). ... Instead: it runs docker build --build-arg APP_VERSION=<version> -t mealie-manager:local <repo root>\". Only test_f60_dry_run_build_builds_this_checkout is superseded; the other tests in the file stay."
+superseded_by = "AT-070"
+reason = "PRD 012: \"deploy/docker/deploy.sh --build labels its build with the version (AT-061). ... Instead: it runs docker build --build-arg APP_VERSION=<version> -t mealie-manager:local <repo root>\". test_f60_dry_run_build_builds_this_checkout was replaced by AT-067, which AT-070 now replaces. PRD 013: \"AT-061 (tests/acceptance/test_f60_docker_deploy.py): the expected docker run lines and the printed URL\" change with the port, so the two port tests are replaced too; the other tests in the file stay."
 
 [[test]]
 id = "AT-062"
@@ -557,6 +557,9 @@ path = "tests/acceptance/test_f61_proxmox_lxc.py"
 milestone = "M13"
 increment = 11
 enabled = true
+status = "superseded"
+superseded_by = "AT-071"
+reason = "PRD 013: \"deploy/proxmox/create-lxc.sh is deleted. The new installer (New Features, 1 to 3) is the only Proxmox install.\""
 
 [[test]]
 id = "AT-063"
@@ -566,6 +569,9 @@ path = "tests/acceptance/test_f62_readme_deploying.py"
 milestone = "M13"
 increment = 11
 enabled = true
+status = "superseded"
+superseded_by = "AT-074"
+reason = "PRD 013: \"'Proxmox VE LXC' keeps its heading and place, and its content is replaced\" and \"The docker login ghcr.io and read:packages instructions are removed\". test_f62_existing_sections_stay is unchanged and stays in the file."
 
 [[test]]
 id = "AT-064"
@@ -602,6 +608,9 @@ path = "tests/acceptance/test_f66_docker_build_version.py"
 milestone = "M15"
 increment = 12
 enabled = true
+status = "superseded"
+superseded_by = "AT-070"
+reason = "PRD 013: \"AT-067 (tests/acceptance/test_f66_docker_build_version.py): -p 9000:8000 becomes -p 9000:6325.\" Only test_f66_dry_run_build_passes_the_tagged_version is replaced; the other tests in the file stay."
 
 [[test]]
 id = "AT-068"
@@ -611,6 +620,9 @@ path = "tests/acceptance/test_f67_proxmox_version.py"
 milestone = "M15"
 increment = 12
 enabled = true
+status = "superseded"
+superseded_by = "AT-071"
+reason = "PRD 013: \"deploy/proxmox/create-lxc.sh is deleted\"; \"AT-062 (...) and AT-068 (tests/acceptance/test_f67_proxmox_version.py) are superseded by this PRD's tests for New Features 1 to 3.\""
 
 [[test]]
 id = "AT-069"
@@ -620,3 +632,60 @@ path = "tests/acceptance/test_f68_readme_releases.py"
 milestone = "M15"
 increment = 12
 enabled = true
+status = "superseded"
+superseded_by = "AT-074"
+reason = "PRD 013: \"The docker login ghcr.io and read:packages instructions are removed\" and the README \"no longer contains docker login ghcr.io\". Only test_f68_published_image_says_only_releases_publish is replaced; the other tests in the file stay."
+
+[[test]]
+id = "AT-070"
+title = "Installer C3 Default port: the image, compose, CI and deploy.sh use 6325"
+task = "T079"
+path = "tests/acceptance/test_f69_default_port.py"
+milestone = "M16"
+increment = 13
+enabled = false
+
+[[test]]
+id = "AT-071"
+title = "Installer F1 and F2: ct and install scripts, default container, closing URL, native install, hardened service, private env file"
+task = "T080"
+path = "tests/acceptance/test_f70_proxmox_install.py"
+milestone = "M16"
+increment = 13
+enabled = false
+
+[[test]]
+id = "AT-072"
+title = "Installer F3 Update: release check, database backup, previous version kept, fallback message, env file untouched"
+task = "T081"
+path = "tests/acceptance/test_f71_proxmox_update.py"
+milestone = "M16"
+increment = 13
+enabled = false
+
+[[test]]
+id = "AT-073"
+title = "Installer testing: the proxmox-install CI job runs the install script in a Debian 13 container with systemd"
+task = "T080"
+path = "tests/acceptance/test_f72_proxmox_ci_job.py"
+milestone = "M16"
+increment = 13
+enabled = false
+
+[[test]]
+id = "AT-074"
+title = "Installer F4 README: the new Proxmox section, no registry login, checkout needed only for the Docker script, port upgrade note"
+task = "T082"
+path = "tests/acceptance/test_f73_readme_proxmox.py"
+milestone = "M16"
+increment = 13
+enabled = false
+
+[[test]]
+id = "AT-075"
+title = "Installer F5 Licence: MIT LICENSE held by robearlam"
+task = "T082"
+path = "tests/acceptance/test_f74_licence.py"
+milestone = "M16"
+increment = 13
+enabled = false
