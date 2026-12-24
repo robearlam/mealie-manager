@@ -6,7 +6,7 @@ set -euo pipefail
 image="ghcr.io/robearlam/mealie-manager:latest"
 build=0
 name="mealie-manager"
-port="8000"
+port="6325"
 volume="mealie-manager-data"
 env_file="./mealie-manager.env"
 tz=""
@@ -23,7 +23,7 @@ Create or upgrade a Mealie Manager container on this Docker host.
   --image IMAGE     image to pull and run (default ghcr.io/robearlam/mealie-manager:latest)
   --build           build this checkout and tag it mealie-manager:local instead of pulling
   --name NAME       container name (default mealie-manager)
-  --port PORT       host port mapped to the container's 8000 (default 8000)
+  --port PORT       host port mapped to the container's 6325 (default 6325)
   --volume VOLUME   named volume or absolute host path for /data (default mealie-manager-data)
   --env-file FILE   secret key and TZ file (default ./mealie-manager.env)
   --tz TZ           time zone for a new env file (default /etc/timezone, else UTC)
@@ -202,7 +202,7 @@ if [ "$dry_run" -eq 1 ] || docker container inspect "$name" >/dev/null 2>&1; the
   run docker rm "$name"
 fi
 
-run docker run -d --name "$name" --restart unless-stopped -p "$port:8000" \
+run docker run -d --name "$name" --restart unless-stopped -p "$port:6325" \
   -v "$volume:/data" --env-file "$env_file" "$image"
 
 health_url="http://127.0.0.1:$port/healthz"

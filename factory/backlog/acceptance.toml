@@ -643,7 +643,7 @@ task = "T079"
 path = "tests/acceptance/test_f69_default_port.py"
 milestone = "M16"
 increment = 13
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-071"

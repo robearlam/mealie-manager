@@ -84,7 +84,7 @@ def test_unhealthy_container_prints_the_logs_and_fails(
 
     assert result.returncode == 1
     assert (
-        "Mealie Manager did not answer at http://127.0.0.1:8000/healthz within 4 seconds. "
+        "Mealie Manager did not answer at http://127.0.0.1:6325/healthz within 4 seconds. "
         "Last 50 log lines:" in result.stderr
     )
     assert "is running at" not in result.stdout
@@ -171,7 +171,7 @@ def test_leading_zero_port_is_read_as_decimal(host: FakeHost, work: Path) -> Non
     result = _deploy(host.env(MM_DEPLOY_HEALTH_TIMEOUT="0"), work, "--port", "0080", "--dry-run")
 
     assert result.returncode == 0, result.stderr
-    assert " -p 80:8000 " in result.stdout
+    assert " -p 80:6325 " in result.stdout
 
 
 @pytest.mark.parametrize("value", ["data/x", "./data", "~/x"])

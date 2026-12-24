@@ -60,11 +60,11 @@ jobs:
           fi
       - name: Starts and serves /healthz with the key
         run: |
-          docker run -d --name mm -p 8000:8000 \
+          docker run -d --name mm -p 6325:6325 \
             -e MEALIE_MANAGER_SECRET_KEY="ci-only-secret-key-0123456789abcdef" \
             mealie-manager:ci
           for i in $(seq 1 30); do
-            if curl -fsS http://localhost:8000/healthz; then
+            if curl -fsS http://localhost:6325/healthz; then
               docker rm -f mm >/dev/null
               exit 0
             fi

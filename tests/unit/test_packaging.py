@@ -16,7 +16,7 @@ def test_dockerfile_runs_one_non_root_uvicorn_worker_with_a_data_volume() -> Non
     assert dockerfile.startswith("FROM python:3.12-slim")
     assert re.search(r"^USER app$", dockerfile, re.MULTILINE)
     assert re.search(r"^VOLUME /data$", dockerfile, re.MULTILINE)
-    assert re.search(r"^EXPOSE 8000$", dockerfile, re.MULTILINE)
+    assert re.search(r"^EXPOSE 6325$", dockerfile, re.MULTILINE)
     assert "MEALIE_MANAGER_DATA_DIR=/data" in dockerfile
     cmd = re.search(r"^CMD (\[.*\])$", dockerfile, re.MULTILINE)
     assert cmd is not None
