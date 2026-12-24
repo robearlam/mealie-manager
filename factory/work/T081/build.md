@@ -1,39 +1,47 @@
 # Build Record — T081: Update the container, falling back if it fails
 
 Task: T081
-Run: RUN-2026-12-24-T081-BUILD
+Run: RUN-2026-12-24-T081-BUILD-2
 Date: 2026-12-24
 
 ## Summary
 
-`update_script` in `ct/mealie-manager.sh` now installs the latest release. It backs up the database,
-keeps the old program in `/opt/mealie-manager.previous`, deploys and builds in a subshell, and waits
-for `/healthz`. On failure it restores the program, database and version file and says which version
-is running. It first restores an interrupted update, and it removes
-`/root/.mealie-manager.pending` itself on success.
+Fix pass for the `proxmox-install` CI failure. The first update stopped in the shared
+`check_container_storage`: inside the test container `/` is the runner's disk, which was 83% full,
+and the check refuses an unattended update over 80%. The install and restart checks before it
+passed. The update itself never ran.
 
-`tests/ci/proxmox-install.sh` now serves versions 999.0.x and runs four update scenarios after the
-install checks: a newer release, updating again, a build failure, and a release that migrates and
-then fails to start.
+The fix is in `tests/ci/proxmox-install.sh` only:
 
-**The update code has not been executed.** No pytest test runs `update_script`, and the
-`proxmox-install` job needs Docker and the network. Its first run is on the pull request (T080's
-notes say the job had never run). Read that log before calling the task done; criteria 2, 3, 4 and 8
-rest on it. The scripts were checked against the shared functions in
-`factory/increments/13/upstream/core` by reading.
+- `shim_root_disk_usage` puts `/usr/local/bin/df` in the test container. It answers exactly
+  `df / -P` with 10% used and passes every other call to `/usr/bin/df`. The real shared check still
+  runs.
+- `run_update` sets `var_cpu=1` and `var_ram=1`, so `check_container_resources` (exit 113) cannot
+  depend on the runner's size.
 
-Not exercised by any test, CI included: the interrupted-update recovery, a failed release check, a
-failed backup, a failed download, and the "is not running" message.
+Both cover all four update scenarios. No scenario or assertion changed, and no product script or
+workflow changed. The plan suggested freeing space on the runner; that would still depend on the
+runner, so a shim was used instead (recorded in `factory/decisions.md`).
 
-No workflow file changed; the existing `proxmox-install` job runs the longer script.
+The `curl: (22) ... 404` lines are the shared `get_header` looking for this app's ASCII banner in
+`community-scripts/core` (`headers/ct/mealie-manager`, then `headers/ct/pve/mealie-manager`). The
+app is not upstream, so neither exists and the fallback banner is printed. There is one pair per
+`header_info` call, two per update run. They do not affect the run, so nothing changed.
+
+**Unverified: nothing past the storage check has ever run.** There is no Docker here. The four
+scenarios, the two shims' effect and the update code in `ct/mealie-manager.sh` run first in the next
+CI run. I read the path against the copy of the shared functions in
+`factory/increments/13/upstream/core` (`start`, the two checks, `check_for_release`,
+`fetch_and_deploy_release`, `setup_uv`, `silent`, `error_handler`, `on_exit`) and found no other
+blocker. That is reading, not execution, not every helper was read, and CI clones upstream `main`,
+which may differ.
+
+Also not exercised by any test, CI included: the interrupted-update recovery, a failed release
+check, a failed backup, a failed download, and the "is not running" message.
 
 ## Files Changed
 
-- `ct/mealie-manager.sh` (the `mm_` helpers and the new `update_script`)
-- `tests/ci/proxmox-install.sh` (versions 999.0.x, `publish`, data markers, the four scenarios)
-- `tests/acceptance/test_f71_proxmox_update.py` (five skip markers and the then unused
-  `import pytest` removed)
-- `factory/backlog/acceptance.toml` (AT-072 enabled)
+- `tests/ci/proxmox-install.sh` (`shim_root_disk_usage`; `var_cpu` and `var_ram` in `run_update`)
 - `factory/decisions.md` (one entry)
 
 ## Validation Evidence
@@ -42,26 +50,22 @@ No workflow file changed; the existing `proxmox-install` job runs the longer scr
 |---|---|
 | `factory/validate all` | PASS 3/3: ruff check clean, 278 files formatted; mypy no issues in 272 files; pytest 2048 passed, 27 skipped, 12 deselected |
 
-The skips shown in the output are contract tests (`MEALIE_TEST_URL` unset); the rest of the skip
-list was not shown. A focused `uv run pytest` of `test_f71_proxmox_update.py` and
-`test_f70_proxmox_install.py` gave 14 passed and no skips, so `shellcheck` ran on
-`ct/mealie-manager.sh`.
-
-`shellcheck` was **not** run on `tests/ci/proxmox-install.sh`: no test covers it and the session
-refused a direct call. Its syntax is checked with `bash -n` by `test_f72_proxmox_ci_job.py`.
+The skips shown are contract tests (`MEALIE_TEST_URL` unset); the rest of the skip list was not
+shown. `shellcheck` was not run on `tests/ci/proxmox-install.sh`; `test_f72_proxmox_ci_job.py`
+checks its syntax with `bash -n`.
 
 ## Acceptance Tests Enabled
 
-- AT-072 (`tests/acceptance/test_f71_proxmox_update.py`, 5 tests)
+- AT-072 (`tests/acceptance/test_f71_proxmox_update.py`, 5 tests), enabled in the first Build pass
+  and unchanged here.
 
 ## Assumptions and Follow-ups
 
-- If the `proxmox-install` job stops with exit 114 or 113, the shared resource checks tripped on the
-  runner (disk over 80% full, or too little RAM or CPU). Fix it in the CI job, not the product
-  script.
-- The job clones `community-scripts/core` `main`, so it may differ from the copy read here.
-- The build steps are now in both `install/mealie-manager-install.sh` and `mm_build_release`; a
-  change to one needs the other.
+- `df` is found on `PATH` ahead of `/usr/bin` in `docker exec`. If upstream changes the command its
+  storage check runs, the shim passes it through and the real check applies again.
+- `factory/work/T081/ci-failure.log` is left untracked.
+- The build steps are in both `install/mealie-manager-install.sh` and `mm_build_release`; a change
+  to one needs the other.
 - `README.md` is T082.
 
 ## Standards Additions

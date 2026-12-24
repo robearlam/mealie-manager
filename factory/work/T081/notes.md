@@ -9,9 +9,15 @@
 - No test covers the interrupted-update restore, a failed release check or download, or the
   "is not running" message. `shellcheck` was not run on `tests/ci/proxmox-install.sh`.
 - `review.md` is a duplicate of `qa.md`: the orchestrator gave QA the wrong path. `qa.md` counts.
+- CI fix `57ab382` (disk and resource checks stubbed in the CI test only). QA round 2: Pass With
+  Minor Issues. Correctness pass 2: 5 findings, all confirmed, none blocking.
+- Still unrun: everything in the update past the disk check. By reading, the later CI scenarios can
+  pass, but CI clones upstream `main`. A further CI failure is the first real test of that code.
 
 ## Follow-ups
 
 - Harden the update against interruption: restore (or say what to do) on INT and TERM; warn, also
   in the README (T082), that data entered since an interrupted update is replaced; add CI scenarios
-  for an interrupted update and a failed download.
+  for an interrupted update and a failed download. Keep a copy of the live database before
+  restoring an interrupted update, and make the build-failure CI scenario assert a build-specific
+  line.

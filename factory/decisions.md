@@ -1158,3 +1158,7 @@
 ## T081 Build (RUN-2026-12-24-T081-BUILD-2)
 
 - T081 (RUN-2026-12-24-T081-BUILD-2): The proxmox-install job puts a df in the test container that answers only the shared storage check (df / -P) with 10 percent used, and runs the update with var_cpu=1 and var_ram=1, instead of freeing runner disk as the plan's Risks suggested, so neither shared check depends on the runner and the product script has no test hook.
+
+## T081 QA (RUN-2026-12-24-T081-QA-2)
+
+- T081 (RUN-2026-12-24-T081-QA-2): Second QA round confirms two earlier spec resolutions, neither sent back to Build: an interrupted update is restored even over newer data, and the shared storage and resource checks run before that restore — criterion 5 and ADR-028 steps 1 and 2 require this order; a follow-up should keep a copy of the live database before the restore and warn about newer data

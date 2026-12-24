@@ -1,0 +1,162 @@
+=== run 51557206851 ===
+g up jq (1.7.1-6+deb13u4) ...
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:01.5459955Z Processing triggers for libc-bin (2.41-12+deb13u6) ...
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:01.6982917Z 
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:01.8246134Z ^[[2K  ⏳   ^[[33mFetching github release: mealie-manager (999.0.0)^[[m
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:01.8257981Z ^[[K  ✔️  ^[[1;92mDeployed: mealie-manager (999.0.0)^[[m
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:01.8884201Z 
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:02.7275664Z ^[[2K  ⏳   ^[[33mSetup uv 0.13.10^[[m
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:02.8369456Z ^[[2K  ⏳   ^[[33mInstalling Python 3.12 via uv^[[mDownloading cpython-3.12.16-linux-x86_64-gnu (download) (33.1MiB)
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:03.6166505Z  Downloaded cpython-3.12.16-linux-x86_64-gnu (download)
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:03.6199009Z Installed Python 3.12.16 in 877ms
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:03.6199882Z  + cpython-3.12.16-linux-x86_64-gnu (python3.12)
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:03.6202223Z warning: `/root/.local/bin` is not on your PATH. To use installed Python executables, run `export PATH="/root/.local/bin:$PATH"` or `uv python update-shell`.
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:03.7394593Z 
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:03.7404293Z ^[[K  ✔️  ^[[1;92mPython 3.12 installed^[[m
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:03.7558164Z 
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:03.7666003Z ^[[2K  ⏳   ^[[33mSetup uv 0.13.10^[[m
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:03.7680456Z ^[[K  ✔️  ^[[1;92mSetup uv 0.13.10^[[m
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:03.8135899Z 
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:03.9738218Z ^[[2K  ⏳   ^[[33mInstalling Mealie Manager^[[mUsing CPython 3.12.16
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:03.9738970Z Creating virtual environment at: .venv
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:03.9773705Z Resolved 74 packages in 0.95ms
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:04.0001709Z    Building mealie-manager @ file:///opt/mealie-manager
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:04.1021690Z Downloading google-genai (1.4MiB)
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:04.1022445Z Downloading pydantic-core (2.2MiB)
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:04.1022925Z Downloading uvloop (4.3MiB)
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:04.1023344Z Downloading cryptography (4.5MiB)
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:04.1023798Z Downloading sqlalchemy (4.5MiB)
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:04.1024281Z Downloading openai (2.3MiB)
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:04.1065286Z Downloading anthropic (2.6MiB)
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:04.3869273Z  Downloaded pydantic-core
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:04.4802634Z  Downloaded google-genai
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:04.5151394Z  Downloaded uvloop
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:04.5223023Z  Downloaded cryptography
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:04.5356427Z  Downloaded sqlalchemy
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:04.7077852Z  Downloaded openai
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:04.8197064Z  Downloaded anthropic
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:05.4004329Z       Built mealie-manager @ file:///opt/mealie-manager
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:05.4020241Z Prepared 54 packages in 1.42s
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:05.5792774Z Installed 54 packages in 176ms
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7281557Z Bytecode compiled 7428 files in 6.14s
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7300807Z  + alembic==1.20.1
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7320766Z  + annotated-doc==0.0.7
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7321350Z  + annotated-types==0.8.0
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7340776Z  + anthropic==2.14.0
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7360796Z  + anyio==4.16.0
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7380760Z  + argon2-cffi==25.1.0
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7381324Z  + argon2-cffi-bindings==26.2.0
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7400846Z  + certifi==2026.11.20
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7420710Z  + cffi==2.1.1
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7440680Z  + charset-normalizer==3.5.3
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7441317Z  + click==8.5.1
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7460730Z  + cryptography==50.0.2
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7474545Z  + distro==1.9.0
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7481988Z  + docstring-parser==0.18.0
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7501535Z  + fastapi==0.165.0
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7521840Z  + google-auth==2.63.1
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7541997Z  + google-genai==3.6.1
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7561654Z  + h11==0.16.0
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7582008Z  + httpcore==1.0.9
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7596074Z  + httpcore2==2.16.2
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7596869Z  + httptools==0.9.0
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7597527Z  + httpx==0.29.0
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7598111Z  + httpx2==2.16.2
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7598638Z  + idna==3.20
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7599300Z  + itsdangerous==2.2.0
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7599919Z  + jinja2==3.1.6
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7601696Z  + jiter==0.19.0
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7602289Z  + mako==1.4.3
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7602964Z  + markupsafe==3.0.4
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7603845Z  + mealie-manager==999.0.0 (from file:///opt/mealie-manager)
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7604649Z  + openai==3.60.0
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7605213Z  + opentelemetry-api==1.45.2
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7605773Z  + pyasn1==0.6.5
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7607049Z  + pyasn1-modules==0.4.2
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7607955Z  + pycparser==3.12
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7608572Z  + pydantic==2.14.4
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7609203Z  + pydantic-core==2.50.5
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7612446Z  + pydantic-settings==2.16.3
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7613088Z  + python-dotenv==1.2.4
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7614799Z  + python-multipart==0.0.34
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7615378Z  + pyyaml==6.0.4
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7616972Z  + requests==2.34.2
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7617709Z  + sniffio==1.3.1
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7618749Z  + sqlalchemy==2.1.9
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7619370Z  + starlette==1.10.0
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7621581Z  + tenacity==9.1.4
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7622489Z  + truststore==0.10.5
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7624666Z  + typing-extensions==4.16.0
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7625525Z  + typing-inspection==0.4.5
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7628087Z  + urllib3==2.8.0
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7631200Z  + uvicorn==0.55.0
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7631773Z  + uvloop==0.23.0
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7632276Z  + watchfiles==1.3.0
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:11.7633765Z  + websockets==17.4
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:12.2753604Z 
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:12.2768622Z ^[[K  ✔️  ^[[1;92mInstalled Mealie Manager^[[m
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:12.3290690Z 
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:12.3602943Z ^[[2K  ⏳   ^[[33mWriting Environment File^[[m
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:12.3621479Z ^[[K  ✔️  ^[[1;92mWrote Environment File^[[m
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:12.4100679Z 
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:12.5514134Z ^[[2K  ⏳   ^[[33mCreating Service^[[m
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:12.5523295Z ^[[K  ✔️  ^[[1;92mCreated Service^[[m
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:12.6044265Z 
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:16.6638432Z ^[[2K  ⏳   ^[[33mWaiting for Mealie Manager^[[m
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:16.6651217Z ^[[K  ✔️  ^[[1;92mMealie Manager is running^[[m
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:16.7482143Z 
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:17.2512706Z ^[[2K  ⏳   ^[[33mCustomizing Container^[[m
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:17.2531006Z ^[[K  ✔️  ^[[1;92mCustomized Container^[[m
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:17.3027403Z 
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:17.8487837Z ^[[2K  ⏳   ^[[33mCleaning up^[[mReading package lists...
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:18.0218607Z Building dependency tree...
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:18.0223369Z Reading state information...
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:18.1946326Z Summary:
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:18.1947545Z   Upgrading: 0, Installing: 0, Removing: 0, Not Upgrading: 0
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:18.6051247Z 
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:18.6067858Z ^[[K  ✔️  ^[[1;92mCleaned^[[m
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:20.0104019Z mm-proxmox-install
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:25.0015196Z curl: (22) The requested URL returned error: 404
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:25.2365441Z curl: (22) The requested URL returned error: 404
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:25.2442568Z    ______                                      _ __           _____           _       __
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:25.2443665Z   / ____/___  ____ ___  ____ ___  __  ______  (_) /___  __   / ___/__________(_)___  / /______
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:25.2445279Z  / /   / __ \/ __ `__ \/ __ `__ \/ / / / __ \/ / __/ / / /   \__ \/ ___/ ___/ / __ \/ __/ ___/
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:25.2446283Z / /___/ /_/ / / / / / / / / / / / /_/ / / / / / /_/ /_/ /   ___/ / /__/ /  / / /_/ / /_(__  )
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:25.2447200Z \____/\____/_/ /_/ /_/_/ /_/ /_/\__,_/_/ /_/_/\__/\__, /   /____/\___/_/  /_/ .___/\__/____/
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:25.2448027Z                                                  /____/                    /_/
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:25.2448736Z   Mealie-Manager
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:26.8763145Z curl: (22) The requested URL returned error: 404
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:26.9744655Z curl: (22) The requested URL returned error: 404
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:26.9817701Z    ______                                      _ __           _____           _       __
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:26.9818874Z   / ____/___  ____ ___  ____ ___  __  ______  (_) /___  __   / ___/__________(_)___  / /______
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:26.9819875Z  / /   / __ \/ __ `__ \/ __ `__ \/ / / / __ \/ / __/ / / /   \__ \/ ___/ ___/ / __ \/ __/ ___/
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:26.9821120Z / /___/ /_/ / / / / / / / / / / / /_/ / / / / / /_/ /_/ /   ___/ / /__/ /  / / /_/ / /_(__  )
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:26.9822108Z \____/\____/_/ /_/ /_/_/ /_/ /_/\__,_/_/ /_/_/\__/\__, /   /____/\___/_/  /_/ .___/\__/____/
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:26.9822862Z                                                  /____/                    /_/
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:26.9823495Z   Mealie-Manager
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:26.9865411Z   💡  ^[[m ^[[93mWarning: Storage is dangerously low (83%).^[[m
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:26.9868587Z   ✖️   ^[[93mNot continuing: only 17% of / is free and there is nobody to ask.^[[m
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:26.9880673Z   ^[[93mAn upgrade that runs out of disk mid-dpkg leaves the container broken.^[[m
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:27.0146451Z The update to 999.0.1 failed
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:27.0601932Z Dec 24 09:38:12 ddfa2cce5138 systemd[1]: Started mealie-manager.service - Mealie Manager.
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:27.0603333Z Dec 24 09:38:15 ddfa2cce5138 uvicorn[937]: INFO:     Started server process [937]
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:27.0604522Z Dec 24 09:38:15 ddfa2cce5138 uvicorn[937]: INFO:     Waiting for application startup.
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:27.0605613Z Dec 24 09:38:15 ddfa2cce5138 uvicorn[937]: INFO:     Application startup complete.
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:27.0606861Z Dec 24 09:38:15 ddfa2cce5138 uvicorn[937]: INFO:     Uvicorn running on http://0.0.0.0:6325 (Press CTRL+C to quit)
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:27.0608101Z Dec 24 09:38:16 ddfa2cce5138 uvicorn[937]: INFO:     127.0.0.1:53080 - "GET /healthz HTTP/1.1" 200 OK
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:27.0609203Z Dec 24 09:38:18 ddfa2cce5138 uvicorn[937]: INFO:     127.0.0.1:45348 - "GET /healthz HTTP/1.1" 200 OK
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:27.0610596Z Dec 24 09:38:19 ddfa2cce5138 systemd[1]: Stopping mealie-manager.service - Mealie Manager...
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:27.0611844Z Dec 24 09:38:19 ddfa2cce5138 uvicorn[937]: INFO:     Shutting down
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:27.0612775Z Dec 24 09:38:19 ddfa2cce5138 uvicorn[937]: INFO:     Waiting for application shutdown.
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:27.0613900Z Dec 24 09:38:19 ddfa2cce5138 uvicorn[937]: INFO:     Application shutdown complete.
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:27.0614927Z Dec 24 09:38:19 ddfa2cce5138 uvicorn[937]: INFO:     Finished server process [937]
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:27.0616121Z Dec 24 09:38:19 ddfa2cce5138 systemd[1]: mealie-manager.service: Deactivated successfully.
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:27.0617359Z Dec 24 09:38:19 ddfa2cce5138 systemd[1]: Stopped mealie-manager.service - Mealie Manager.
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:27.0618693Z Dec 24 09:38:19 ddfa2cce5138 systemd[1]: mealie-manager.service: Consumed 3.033s CPU time, 137.5M memory peak.
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:27.0620080Z Dec 24 09:38:20 ddfa2cce5138 systemd[1]: Started mealie-manager.service - Mealie Manager.
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:27.0621469Z Dec 24 09:38:23 ddfa2cce5138 uvicorn[68]: INFO:     Started server process [68]
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:27.0622401Z Dec 24 09:38:23 ddfa2cce5138 uvicorn[68]: INFO:     Waiting for application startup.
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:27.0633852Z Dec 24 09:38:23 ddfa2cce5138 uvicorn[68]: INFO:     Application startup complete.
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:27.0635416Z Dec 24 09:38:23 ddfa2cce5138 uvicorn[68]: INFO:     Uvicorn running on http://0.0.0.0:6325 (Press CTRL+C to quit)
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:27.0636656Z Dec 24 09:38:24 ddfa2cce5138 uvicorn[68]: INFO:     127.0.0.1:45372 - "GET /healthz HTTP/1.1" 200 OK
+proxmox-install	Run bash tests/ci/proxmox-install.sh	2026-12-24T09:38:29.4689207Z ##[error]Process completed with exit code 1.
