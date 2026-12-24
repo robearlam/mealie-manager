@@ -99,12 +99,14 @@ A change is tested when:
 - A browser test uses one browser context only (the `page` fixture's). No fixture wider than
   function scope depends on `browser`.
 
-## Deployment files (ADR-026)
+## Deployment files (ADR-026, ADR-028)
 
-- Acceptance tests for `deploy/` scripts, `image.yml` and the README run the script with
-  `subprocess` (`bash <script>`) or read the file; they need no HTTP route.
+- Acceptance tests for `deploy/`, `ct/` and `install/` scripts, the workflows and the README run the
+  script with `subprocess` (`bash <script>`) or read the file; they need no HTTP route.
 - No real Docker, Proxmox or network: a fake `docker` first on `PATH` with
-  `MM_DEPLOY_HEALTH_TIMEOUT=0`; the Proxmox script only with `--help`, a bad option or `--dry-run`.
+  `MM_DEPLOY_HEALTH_TIMEOUT=0`. `ct/mealie-manager.sh` runs only with
+  `COMMUNITY_SCRIPTS_CORE_DIR` pointing at a fake `core/build.func` under `tmp_path`. No test runs
+  the install script or `update_script`; the `proxmox-install` CI job (`tests/ci/`) does.
   Files go under `tmp_path`, and no test calls `sudo`.
 - A `shellcheck` test may call `pytest.skip()` only when the binary cannot start. This is the one
   runtime skip allowed, and it is never used for pending work.
