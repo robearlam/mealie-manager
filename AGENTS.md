@@ -7,7 +7,7 @@ imports them after user approval), and saves the plan and a shopping list back t
 optional AI provider also classifies recipes, ingredients and dish names (labels only). It never
 invents recipes.
 Single admin password, no user accounts, one Docker container (or a native Proxmox LXC install,
-ADR-026), one SQLite file.
+ADR-028), one SQLite file. The default port is 6325.
 
 Spec: `factory/prd.md`, `factory/intake.md`. Decisions: `factory/adr/` (binding).
 Standards: `factory/standards/` (coding, testing, design) — preloaded as skills.
@@ -33,7 +33,8 @@ tests/
   fakes/      FakeMealie (httpx.MockTransport), FakeUrlFinder, FakeClassifier
   unit/ integration/ acceptance/ browser/ contract/ smoke/
 Dockerfile  docker-compose.yml  pyproject.toml  uv.lock  alembic.ini
-deploy/       docker/deploy.sh, proxmox/create-lxc.sh (ADR-026), release/version.py (ADR-027)
+deploy/       docker/deploy.sh (ADR-026), release/version.py (ADR-027)
+ct/ install/  community-scripts style Proxmox installer (ADR-028); tests/ci/ exercises it in CI
 .github/workflows/   ci.yml, release.yml (manual; publishes to GHCR, ADR-027)
 ```
 
@@ -93,8 +94,8 @@ New migration: `uv run alembic revision --autogenerate -m "<what>"`.
 - A browser test uses one browser context only: with `FACTORY_SANDBOX=1` each gets its own
   single-process Chromium (ADR-024).
 - Add dependencies with `uv add`; commit `uv.lock`.
-- The `Dockerfile` is the source for the uv version and the start command; the LXC script reads or
-  matches it. Tests never reach Docker, Proxmox or GHCR (ADR-026).
+- The `Dockerfile` is the source for the uv version and the start command; the Proxmox install
+  script reads or matches it. Tests never reach Docker, Proxmox, GitHub or GHCR (ADR-026, ADR-028).
 - UI colours, sizes and radii come from `factory/design/tokens.css` (copied to
   `web/static/tokens.css`); never hard-code them. Fonts are vendored with `factory-fetch`, never
   loaded from a CDN. Plan figures (summary, chips, savings) come from `domain/insights.py`.

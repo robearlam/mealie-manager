@@ -7,6 +7,7 @@ Date: 2026-12-09
 Accepted (RUN-2026-12-09-PROJECT-ARCHREV). Amends ADR-001 (the version in `pyproject.toml`, the
 image build) and ADR-026 (the "Image workflow" part is replaced; the scripts gain a version). The
 rest of ADR-026 stands.
+Superseded by ADR-028 for the `create-lxc.sh` bullet under "Scripts" only.
 
 ## Context
 

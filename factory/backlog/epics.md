@@ -138,6 +138,12 @@ feature tasks must provide.
 | AT-067 | M15 | Versioning C3: `deploy.sh --build` passes `APP_VERSION` (supersedes AT-061's build test) | `test_f66_docker_build_version.py` | T076 |
 | AT-068 | M15 | Versioning C4: `create-lxc.sh` says the version and installs with it | `test_f67_proxmox_version.py` | T077 |
 | AT-069 | M15 | Versioning F4: README `## Releases` | `test_f68_readme_releases.py` | T078 |
+| AT-070 | M16 | Installer C3: default port 6325 | `test_f69_default_port.py` | T079 |
+| AT-071 | M16 | Installer F1, F2: ct and install scripts | `test_f70_proxmox_install.py` | T080 |
+| AT-072 | M16 | Installer F3: update and fallback | `test_f71_proxmox_update.py` | T081 |
+| AT-073 | M16 | Installer testing: `proxmox-install` CI job | `test_f72_proxmox_ci_job.py` | T080 |
+| AT-074 | M16 | Installer F4: README | `test_f73_readme_proxmox.py` | T082 |
+| AT-075 | M16 | Installer F5: MIT licence | `test_f74_licence.py` | T082 |
 
 ## E1 — Foundation and access
 
@@ -364,6 +370,25 @@ the version; the README says how to release (ADR-027).
 Tasks: T075 Publish a version with a manual Release workflow; T076 Docker builds pass the version
 (includes the compose follow-up from T072); T077 Proxmox install says and passes the version; T078
 Say how to release in the README.
+
+## E31 — Default port
+
+Goal: Mealie Manager listens on and is published on port 6325 everywhere Docker is used (ADR-028).
+
+Tasks: T079 Make 6325 the default port.
+
+## E32 — Community-style Proxmox installer
+
+Goal: one command on a Proxmox VE host creates a container with the latest release running in it, and
+the same script updates it, falling back if the update fails (ADR-028).
+
+Tasks: T080 Install on Proxmox with one command; T081 Update the container, falling back if it fails.
+
+## E33 — Installer docs and licence
+
+Goal: the README says how to use the installer and the repository carries an MIT licence.
+
+Tasks: T082 Document the installer and add the MIT licence.
 
 ## E7 — Web suggestions verification
 

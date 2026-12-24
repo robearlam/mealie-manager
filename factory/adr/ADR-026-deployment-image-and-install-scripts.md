@@ -7,6 +7,8 @@ Date: 2026-12-09
 Accepted (RUN-2026-12-09-PROJECT-ARCHREV). Amends ADR-001 (shipping, dev dependencies) and
 ADR-003 (how deployment files are tested). Amended by ADR-027: the "Image workflow" section
 (`image.yml`) is superseded by a manual `release.yml`, and both scripts pass a version.
+Superseded by ADR-028 for the Proxmox parts only (`create-lxc.sh`, its testing rule, and the
+unchanged `ci.yml` and port 8000 statements); the image and Docker script rules stand.
 
 ## Context
 

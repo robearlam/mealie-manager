@@ -86,6 +86,14 @@ Binding decisions: `factory/adr/ADR-001` to `ADR-008`. This file is how to apply
 - Dates are `datetime.date`; timestamps are timezone-aware UTC `datetime`. "Today" comes from
   the injected `Clock` and is the date in the process's local time zone, `TZ` (ADR-019).
 
+## Community-style scripts (`ct/`, `install/`, ADR-028)
+
+- Follow the community-scripts conventions: shared functions from `community-scripts/core`,
+  `catch_errors`, `msg_info`/`msg_ok`/`msg_error`, `$STD`, no `set -euo pipefail`. Never copy a
+  shared function into this repo.
+- Committed executable, clean under `bash -n` and `shellcheck`; each `disable` has a reason.
+- Never print the secret key, hold it in a variable or pass it as an argument.
+
 ## Shell scripts (`deploy/`, ADR-026)
 
 - `#!/usr/bin/env bash`, `set -euo pipefail`, committed executable, clean under `bash -n` and

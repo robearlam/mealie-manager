@@ -245,3 +245,20 @@ which makes `v0.1.0`) is a human step after this ships.
 
 Size: M (5 tasks, T074 to T078: a helper-hardening follow-up from M14, the Release workflow, the Docker
 and Proxmox scripts, then the README). Planned at the end of M14.
+
+## M16 — One-command Proxmox installer (increment 13)
+
+Goal: pasting one command into the Proxmox shell creates a container with Mealie Manager running in
+it and prints its URL; running the script in the container updates it, falling back if the update
+fails. The default port is 6325 everywhere, the README says how, and the repository has an MIT
+licence. The app's behaviour does not change. The change PRD has no Delivery Milestones section.
+
+PRD features (change PRD 013): 1 (one-command install), 2 (installed in the container), 3
+(updating), 4 (README Proxmox section), 5 (MIT licence), and changes 1 to 3 (old script removed,
+README, port 6325).
+
+Exit criteria: AT-070 to AT-075 enabled and passing, the unchanged tests of AT-001 to AT-069 still
+passing (AT-062, AT-063, AT-067, AT-068 and AT-069 superseded), and the `proxmox-install` CI job
+passing. A real install on Proxmox is the maintainer's step and is not waited for.
+
+Size: M (4 tasks, T079 to T082).
