@@ -6,8 +6,6 @@ script, and the ``proxmox-install`` CI job exercises the behaviour.
 
 import re
 
-import pytest
-
 from tests.acceptance.deploy_helpers import ROOT
 
 CT = ROOT / "ct" / "mealie-manager.sh"
@@ -25,7 +23,6 @@ def _update_script() -> str:
     return match.group(1)
 
 
-@pytest.mark.skip(reason="pending: F71 Proxmox update")
 def test_f71_checks_for_a_newer_release_first() -> None:
     """PRD 013 F3: "Already on the latest release → it says so and changes nothing"."""
     body = _update_script()
@@ -40,7 +37,6 @@ def test_f71_checks_for_a_newer_release_first() -> None:
     assert re.search(r'check_for_gh_release "mealie-manager" "robearlam/mealie-manager"', body)
 
 
-@pytest.mark.skip(reason="pending: F71 Proxmox update")
 def test_f71_backs_up_and_keeps_the_previous_version() -> None:
     """PRD 013 F3: "stop the service, copy the database to a backup beside it"; "the previous
     version is kept until the new one is confirmed working"."""
@@ -59,7 +55,6 @@ def test_f71_backs_up_and_keeps_the_previous_version() -> None:
         assert expected in text, expected
 
 
-@pytest.mark.skip(reason="pending: F71 Proxmox update")
 def test_f71_builds_the_new_release_as_the_install_does() -> None:
     """PRD 013 F2 and F3: the new release is built with its own Dockerfile's uv version and its
     release version."""
@@ -75,7 +70,6 @@ def test_f71_builds_the_new_release_as_the_install_does() -> None:
         assert expected in text, expected
 
 
-@pytest.mark.skip(reason="pending: F71 Proxmox update")
 def test_f71_falls_back_and_says_which_version_is_running() -> None:
     """PRD 013 F3: "its /healthz page doesn't answer within 60 seconds" → the previous version and
     database are restored, with an error such as "Update to v0.3.0 failed: v0.2.0 has been
@@ -88,7 +82,6 @@ def test_f71_falls_back_and_says_which_version_is_running() -> None:
     assert "trap - ERR" in text
 
 
-@pytest.mark.skip(reason="pending: F71 Proxmox update")
 def test_f71_an_update_never_touches_the_env_file_or_the_unit() -> None:
     """PRD 013 F3: "/etc/mealie-manager/env is never changed, so the stored Mealie and AI provider
     keys stay readable"."""

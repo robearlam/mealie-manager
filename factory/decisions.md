@@ -1133,3 +1133,32 @@
 ## T080 QA (RUN-2026-12-24-T080-QA)
 
 - T080 (RUN-2026-12-24-T080-QA): README keeps naming the deleted deploy/proxmox/create-lxc.sh until T082, not sent back to Build — the T080 task puts the README out of scope and T082 rewrites the Proxmox section; T082 must land before the next release or before the repository goes public
+
+## T081 Plan (RUN-2026-12-24-T081-PLAN)
+
+- T081 (RUN-2026-12-24-T081-PLAN): A successful update removes /root/.mealie-manager.pending itself — the shared cleanup cannot see a deploy made in the subshell, so the next update would redeploy and restart
+- T081 (RUN-2026-12-24-T081-PLAN): Success is committed by renaming the previous folder to .discard before deleting it — an interrupted delete is then never restored as a broken program
+- T081 (RUN-2026-12-24-T081-PLAN): A restore puts the database and version back first and moves the program folder back last — an interrupted restore is then repeated on the next run
+- T081 (RUN-2026-12-24-T081-PLAN): The old version is kept in /root/.mealie-manager.previous during an update — recovery after an interruption can then name and record it
+- T081 (RUN-2026-12-24-T081-PLAN): A failed database backup or folder move restarts the untouched service without restoring the partial backup — the PRD wants the app left running after a failed update
+- T081 (RUN-2026-12-24-T081-PLAN): A release check that fails exits with its status, while up to date exits 0 — a failed check must not look like success
+- T081 (RUN-2026-12-24-T081-PLAN): The restore runs systemctl reset-failed before starting the old version — a crash loop's start limit must not block it
+- T081 (RUN-2026-12-24-T081-PLAN): CI serves releases as 999.0.x — the job then fails if the release shim is not used (T080 follow-up); the install script's journal output stays out of scope
+
+## T081 Build (RUN-2026-12-24-T081-BUILD)
+
+- T081 (RUN-2026-12-24-T081-BUILD): Removed the now unused pytest import from test_f71_proxmox_update.py together with its five skip markers - ruff F401 fails the lint check otherwise; no assertion changed
+
+## T081 QA (RUN-2026-12-24-T081-QA)
+
+- T081 (RUN-2026-12-24-T081-QA): An interrupted update is restored from the backup on the next run even if the new release has since been running and taking data, not sent back to Build — criterion 5 and ADR-028 step 2 require the restore; the exposure is an interruption during the 60 second health wait, and T082 or a follow-up should say that such data is lost
+- T081 (RUN-2026-12-24-T081-QA): The container storage and resource checks may stop an unattended update before it restores an interrupted one, not sent back to Build — ADR-028 and the plan list the checks first; an interactive run can continue past them
+- T081 (RUN-2026-12-24-T081-QA): A failed backup copy leaves no earlier backup, not sent back to Build — ADR-028 step 4 says delete any older backup and then copy, and the live database is left untouched
+
+## T081 Build (RUN-2026-12-24-T081-BUILD-2)
+
+- T081 (RUN-2026-12-24-T081-BUILD-2): The proxmox-install job puts a df in the test container that answers only the shared storage check (df / -P) with 10 percent used, and runs the update with var_cpu=1 and var_ram=1, instead of freeing runner disk as the plan's Risks suggested, so neither shared check depends on the runner and the product script has no test hook.
+
+## T081 QA (RUN-2026-12-24-T081-QA-2)
+
+- T081 (RUN-2026-12-24-T081-QA-2): Second QA round confirms two earlier spec resolutions, neither sent back to Build: an interrupted update is restored even over newer data, and the shared storage and resource checks run before that restore — criterion 5 and ADR-028 steps 1 and 2 require this order; a follow-up should keep a copy of the live database before the restore and warn about newer data
