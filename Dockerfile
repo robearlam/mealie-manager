@@ -30,9 +30,9 @@ RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app \
 
 ENV MEALIE_MANAGER_DATA_DIR=/data
 VOLUME /data
-EXPOSE 8000
+EXPOSE 6325
 USER app
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD ["python", "-c", "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).status == 200 else 1)"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD ["python", "-c", "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:6325/healthz', timeout=3).status == 200 else 1)"]
 
-CMD ["/app/.venv/bin/uvicorn", "--factory", "mealie_manager.main:create_app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["/app/.venv/bin/uvicorn", "--factory", "mealie_manager.main:create_app", "--host", "0.0.0.0", "--port", "6325"]

@@ -1108,3 +1108,14 @@
 - Decomposition (RUN-2026-12-24-PROJECT-DECOMP): AT-061 is already superseded, so its two port-8000 tests are replaced by tests in AT-070 and removed by T079; AT-067 is superseded by AT-070 — the change intake lists both and a test cannot be superseded twice.
 - Decomposition (RUN-2026-12-24-PROJECT-DECOMP): AT-061 superseded_by moved from AT-067 to AT-070, with its reason extended — the backlog check requires the replacement to be an active test, and AT-070 covers both the versioned build test and the port assertions.
 - Decomposition (RUN-2026-12-24-PROJECT-DECOMP): Contract Impact in the increment 13 intake and architecture review reworded after increment-check refused the plan — the three Proxmox lines now name create-lxc.sh without its folder, which the check read as the test file; the AT-061 port line moved from the list to a note below it, because AT-061 was superseded in increment 12 and the check only counts supersessions made in this increment. The break is still authorised by PRD 013 and covered by AT-070.
+
+## T079 Plan (RUN-2026-12-24-T079-PLAN)
+
+- T079 (RUN-2026-12-24-T079-PLAN): README upgrade note is one physical line in the Docker host subsection, the only new line naming 8000 — PRD 013 asks for one line and the pending AT-074 test requires it on one line
+- T079 (RUN-2026-12-24-T079-PLAN): Besides the listed removals, drop the import of stat from test_f60_docker_deploy.py and leave its other helpers and constants — only the removed test used stat, so ruff would fail
+- T079 (RUN-2026-12-24-T079-PLAN): deploy.sh gets no check or fallback for older images that listen on 8000 — the PRD and ADR-028 allow the breaking change with no fallback; the gap until a new release is published is reported as a risk
+
+## T079 QA (RUN-2026-12-24-T079-QA)
+
+- T079 (RUN-2026-12-24-T079-QA): deploy.sh mapping to container port 6325 fails with images that listen on 8000 (v0.1.0, and latest until the next release): accepted, not sent back to Build — PRD 013 fixes the -p PORT:6325 line and allows no fallback, and the T079 plan decision names this exact case; publish a release before upgrading a host this way
+- T079 (RUN-2026-12-24-T079-QA): The README upgrade note stays a single line in Docker host, with no separate note for Compose or docker run users — PRD 013 Compatibility asks for exactly that line in that section, and the pending AT-074 test allows 8000 on one README line only

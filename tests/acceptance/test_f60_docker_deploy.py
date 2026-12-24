@@ -1,7 +1,6 @@
 """PRD 011 feature 2: deploy/docker/deploy.sh creates or upgrades a container (ADR-026)."""
 
 import re
-import stat
 import subprocess
 from pathlib import Path
 
@@ -52,13 +51,6 @@ def _commands(result: subprocess.CompletedProcess[str]) -> list[str]:
     return [line for line in result.stdout.splitlines() if line.startswith("+ ")]
 
 
-def _run_line(name: str, port: str, volume: str, env_file: Path, image: str) -> str:
-    return (
-        f"+ docker run -d --name {name} --restart unless-stopped -p {port}:8000 "
-        f"-v {volume}:/data --env-file {env_file} {image}"
-    )
-
-
 def test_f60_script_passes_bash_syntax_check() -> None:
     """PRD 011 F2: "bash -n passes"."""
     assert_bash_syntax(SCRIPT)
@@ -99,49 +91,6 @@ def test_f60_missing_docker_is_reported(host: FakeHost, work: Path) -> None:
     assert result.returncode == 1
     assert "Docker is not installed or not on the PATH." in result.stdout + result.stderr
     assert list(work.iterdir()) == []
-
-
-def test_f60_dry_run_prints_the_commands_and_creates_nothing(host: FakeHost, work: Path) -> None:
-    """PRD 011 F2: "With --dry-run --env-file <tmp>/x.env and no env file there, the output
-    contains" the pull and run lines, and "nothing is created at <tmp>/x.env"."""
-    env_file = work / "x.env"
-
-    result = _deploy(host, work, "--dry-run", "--env-file", str(env_file))
-
-    assert result.returncode == 0, result.stderr
-    commands = _commands(result)
-    pull = commands.index(f"+ docker pull {IMAGE}")
-    stop = commands.index("+ docker stop mealie-manager")
-    run = commands.index(
-        _run_line("mealie-manager", "8000", "mealie-manager-data", env_file, IMAGE)
-    )
-    assert pull < stop < run
-    assert any(line.startswith("+ docker rm ") for line in commands[stop:run])
-    assert not env_file.exists()
-    assert host.calls("docker") == []
-
-
-def test_f60_first_run_creates_a_private_env_file_and_starts_the_container(
-    host: FakeHost, work: Path
-) -> None:
-    """PRD 011 F2: "the env file is created with mode 0600, a MEALIE_MANAGER_SECRET_KEY of 64
-    characters, and the given TZ", and "the health check is skipped by a
-    MM_DEPLOY_HEALTH_TIMEOUT=0 override"."""
-    env_file = work / "mm.env"
-
-    result = _deploy(host, work, "--env-file", str(env_file), "--tz", "Europe/London")
-
-    assert result.returncode == 0, result.stderr
-    assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
-    text = env_file.read_text(encoding="utf-8")
-    assert re.search(r"^MEALIE_MANAGER_SECRET_KEY=\S{64}$", text, re.MULTILINE)
-    assert re.search(r"^TZ=Europe/London$", text, re.MULTILINE)
-    assert ["pull", IMAGE] in host.calls("docker")
-    runs = [call for call in host.calls("docker") if call[:1] == ["run"]]
-    assert runs == [
-        _run_line("mealie-manager", "8000", "mealie-manager-data", env_file, IMAGE).split()[2:]
-    ]
-    assert re.search(r"Mealie Manager is running at http://\S+:8000", result.stdout)
 
 
 def test_f60_second_run_upgrades_and_keeps_the_env_file(host: FakeHost, work: Path) -> None:

@@ -15,7 +15,7 @@ services:
       args:
         APP_VERSION: ${APP_VERSION:-0.0.0}
     ports:
-      - "8000:8000"
+      - "6325:6325"
     environment:
       MEALIE_MANAGER_SECRET_KEY: ${MEALIE_MANAGER_SECRET_KEY:?Set MEALIE_MANAGER_SECRET_KEY to a random string of 32+ characters}
       # Time zone for "today" (the default start date), e.g. Australia/Sydney.

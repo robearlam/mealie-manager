@@ -35,26 +35,6 @@ def _commands(result: subprocess.CompletedProcess[str]) -> list[str]:
     return [line for line in result.stdout.splitlines() if line.startswith("+ ")]
 
 
-def test_f66_dry_run_build_passes_the_tagged_version(tmp_path: Path) -> None:
-    """PRD 012 C3: "on a checkout of the commit tagged v0.2.0, --dry-run --build prints + docker
-    build --build-arg APP_VERSION=0.2.0 -t mealie-manager:local <repo root>"."""
-    repo = _tagged_checkout(tmp_path)
-
-    result = _deploy(tmp_path, repo.path, "--dry-run", "--build", "--port", "9000")
-
-    assert result.returncode == 0, result.stderr
-    commands = _commands(result)
-    root = repo.path.resolve()
-    assert (
-        f"+ docker build --build-arg APP_VERSION=0.2.0 -t mealie-manager:local {root}" in commands
-    )
-    assert not any(line.startswith("+ docker pull") for line in commands)
-    runs = [line for line in commands if line.startswith("+ docker run ")]
-    assert len(runs) == 1
-    assert " -p 9000:8000 " in runs[0]
-    assert runs[0].endswith(" mealie-manager:local")
-
-
 def test_f66_a_commit_after_the_tag_builds_a_dev_version(tmp_path: Path) -> None:
     """PRD 012 F2 and C3: the version is what ``version.py describe`` prints, so one commit
     after v0.2.0 is 0.2.1.dev1+g<sha>."""

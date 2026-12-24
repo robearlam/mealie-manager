@@ -31,7 +31,7 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-Mealie is at http://localhost:9925 and Mealie Manager at http://localhost:8000. Open Mealie Manager,
+Mealie is at http://localhost:9925 and Mealie Manager at http://localhost:6325. Open Mealie Manager,
 set the admin password, then enter `http://mealie:9000` as the Mealie URL (the address inside the
 compose network) and an API token created in Mealie.
 
@@ -39,10 +39,10 @@ Image only:
 
 ```
 docker build -t mealie-manager .
-docker run -d -p 8000:8000 -v manager-data:/data \
+docker run -d -p 6325:6325 -v manager-data:/data \
   -e MEALIE_MANAGER_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" \
   mealie-manager
-curl http://localhost:8000/healthz
+curl http://localhost:6325/healthz
 ```
 
 ### Bind mounts
@@ -53,7 +53,7 @@ user. A named volume needs nothing.
 ```
 mkdir -p ./manager-data
 sudo chown 10001:10001 ./manager-data
-docker run -d -p 8000:8000 -v "$PWD/manager-data:/data" \
+docker run -d -p 6325:6325 -v "$PWD/manager-data:/data" \
   -e MEALIE_MANAGER_SECRET_KEY="<your key>" \
   mealie-manager
 ```
@@ -92,11 +92,13 @@ deploy/docker/deploy.sh [--image IMAGE] [--build] [--name NAME] [--port PORT]
 ```
 
 The defaults are the image `ghcr.io/robearlam/mealie-manager:latest`, the container name
-`mealie-manager`, host port `8000` (mapped to the container's 8000), the named volume
+`mealie-manager`, host port `6325` (mapped to the container's 6325), the named volume
 `mealie-manager-data`, and the env file `./mealie-manager.env`. A `--volume` that is an absolute
 host path is made writable for uid 10001 (with `sudo` when you are not root). `--build` builds this
 checkout and tags it `mealie-manager:local` instead of pulling. `--dry-run` prints the commands and
 runs none.
+
+The default port was 8000 before this change; pass `--port 8000` to keep the old address.
 
 First run, on port 8080 with data in `/srv/mealie-manager`:
 
@@ -196,7 +198,7 @@ To see which version is running, read the page footer, which says "Mealie Manage
 or ask `/healthz`, which replies with `{"status": "ok", "version": "<version>"}`:
 
 ```
-curl http://localhost:8000/healthz
+curl http://localhost:6325/healthz
 ```
 
 ## Allow-listed sites

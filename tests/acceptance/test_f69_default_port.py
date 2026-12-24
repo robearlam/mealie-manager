@@ -44,7 +44,6 @@ def _run_line(port: str, env_file: Path) -> str:
     )
 
 
-@pytest.mark.skip(reason="pending: F69 default port 6325")
 def test_f69_image_listens_on_6325() -> None:
     """PRD 013 C3: "Dockerfile: EXPOSE, the health check and the start command"; "The image's
     health check passes with the app listening on 6325 inside the container"."""
@@ -60,7 +59,6 @@ def test_f69_image_listens_on_6325() -> None:
     assert words[words.index("--port") + 1] == "6325"
 
 
-@pytest.mark.skip(reason="pending: F69 default port 6325")
 def test_f69_compose_and_ci_use_6325() -> None:
     """PRD 013 C3: "docker-compose.yml: the mapping becomes 6325:6325"; ci.yml's "port mapping and
     health check URL in the docker job". Mealie stays at 9925."""
@@ -74,7 +72,6 @@ def test_f69_compose_and_ci_use_6325() -> None:
     assert "http://localhost:6325" in _read("README.md")
 
 
-@pytest.mark.skip(reason="pending: F69 default port 6325")
 def test_f69_no_use_of_port_8000_remains() -> None:
     """PRD 013 C3: "No use of port 8000 remains in the Dockerfile, docker-compose.yml, ci.yml,
     deploy/" (ct/ and install/ are checked with the installer)."""
@@ -86,7 +83,6 @@ def test_f69_no_use_of_port_8000_remains() -> None:
     assert offenders == []
 
 
-@pytest.mark.skip(reason="pending: F69 default port 6325")
 @pytest.mark.parametrize(("args", "port"), [((), "6325"), (("--port", "9000"), "9000")])
 def test_f69_dry_run_publishes_to_6325(tmp_path: Path, args: tuple[str, ...], port: str) -> None:
     """PRD 013 C3: "--dry-run → the docker run line contains -p 6325:6325"; with "--port 9000" it
@@ -107,7 +103,6 @@ def test_f69_dry_run_publishes_to_6325(tmp_path: Path, args: tuple[str, ...], po
     assert host.calls("docker") == []
 
 
-@pytest.mark.skip(reason="pending: F69 default port 6325")
 def test_f69_first_run_starts_the_container_and_prints_the_url_on_6325(tmp_path: Path) -> None:
     """PRD 013 C3 (AT-061): "the expected docker run lines and the printed URL"; the env file is
     still created with mode 0600, a 64-character key and the given TZ."""
@@ -127,7 +122,6 @@ def test_f69_first_run_starts_the_container_and_prints_the_url_on_6325(tmp_path:
     assert re.search(r"Mealie Manager is running at http://\S+:6325", result.stdout)
 
 
-@pytest.mark.skip(reason="pending: F69 default port 6325")
 def test_f69_build_from_a_tagged_checkout_publishes_to_6325(tmp_path: Path) -> None:
     """PRD 013 C3 (AT-067): "-p 9000:8000 becomes -p 9000:6325"; the build still passes the
     tagged version."""
