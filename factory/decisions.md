@@ -1162,3 +1162,14 @@
 ## T081 QA (RUN-2026-12-24-T081-QA-2)
 
 - T081 (RUN-2026-12-24-T081-QA-2): Second QA round confirms two earlier spec resolutions, neither sent back to Build: an interrupted update is restored even over newer data, and the shared storage and resource checks run before that restore — criterion 5 and ADR-028 steps 1 and 2 require this order; a follow-up should keep a copy of the live database before the restore and warn about newer data
+
+## T082 Plan (RUN-2026-12-24-T082-PLAN)
+
+- T082 (RUN-2026-12-24-T082-PLAN): README warns that an interrupted update is restored by the next update, losing data entered since — matches update_script and was a follow-up for T082
+- T082 (RUN-2026-12-24-T082-PLAN): README backup-by-copy says to stop the service first — copying a SQLite database in use can give an inconsistent file
+- T082 (RUN-2026-12-24-T082-PLAN): Remove the unused pytest import along with the skip markers in the F73 and F74 tests — ruff would otherwise fail
+- T082 (RUN-2026-12-24-T082-PLAN): README does not say the repository must be public with a release before the command works — one-time maintainer step that would go stale
+
+## T082 QA (RUN-2026-12-24-T082-QA)
+
+- T082 (RUN-2026-12-24-T082-QA): The stale README text in Backup (all state in /data), Releases (no tags yet) and Requirements (no Proxmox) is left as it is in T082 and listed as a follow-up, not sent back to Build — PRD 013 change 2 says everything else in the README stays, and plan criterion 10 allows no other section changes
