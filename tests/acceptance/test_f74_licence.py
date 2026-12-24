@@ -1,11 +1,8 @@
 """PRD 013 feature 5: the MIT licence."""
 
-import pytest
-
 from tests.acceptance.deploy_helpers import ROOT
 
 
-@pytest.mark.skip(reason="pending: F74 MIT licence")
 def test_f74_licence_is_mit_and_held_by_robearlam() -> None:
     """PRD 013 F5: "LICENSE starts with MIT License and contains Copyright (c) 2026
     robearlam"."""

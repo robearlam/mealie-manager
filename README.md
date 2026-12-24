@@ -61,8 +61,8 @@ docker run -d -p 6325:6325 -v "$PWD/manager-data:/data" \
 ## Deploying
 
 There are three ways to run Mealie Manager: pull the published image yourself, use the Docker host
-script, or install it in a Proxmox VE LXC with the Proxmox script. Run the scripts from a checkout
-of this repository.
+script, or install it in a Proxmox VE LXC with one command. Only the Docker host script needs a
+checkout of this repository.
 
 ### Published image
 
@@ -73,11 +73,7 @@ not by merges to `main`. The tags are:
 - `latest`: the newest release.
 - `sha-<commit>`: older images from before releases. Releases do not add new ones.
 
-While the package is private, pulling needs `docker login ghcr.io` with a GitHub token that has
-`read:packages`. Paste the token at the prompt instead of passing it as an argument.
-
 ```
-docker login ghcr.io -u <github-user>
 docker pull ghcr.io/robearlam/mealie-manager:latest
 ```
 
@@ -122,50 +118,49 @@ data.
 
 ### Proxmox VE LXC
 
-`deploy/proxmox/create-lxc.sh` creates an unprivileged Debian 12 container and installs the app in
-it natively, without Docker. Run it as root on the Proxmox host, from a checkout of this
-repository. It deploys the committed `HEAD`: uncommitted changes are not included.
+Paste this into the Proxmox VE host's shell, as root:
 
 ```
-deploy/proxmox/create-lxc.sh [--ctid ID] [--hostname NAME] [--storage STORAGE]
-                             [--template-storage STORAGE] [--bridge BRIDGE]
-                             [--ip dhcp|CIDR] [--gateway IP] [--cores N] [--memory MB]
-                             [--disk GB] [--port PORT] [--tz TZ] [--dry-run] [--help]
-deploy/proxmox/create-lxc.sh --update ID [--dry-run]
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/robearlam/mealie-manager/main/ct/mealie-manager.sh)"
 ```
 
-With no options it uses the next free container ID, hostname `mealie-manager`, storage `local-lvm`,
-template storage `local`, bridge `vmbr0`, DHCP, 2 cores, 1024 MB of memory, a 4 GB disk and port
-`8000`.
+It asks the Proxmox community scripts' usual questions (default or advanced settings), creates a
+container, installs the latest release in it without Docker, and ends by printing the app's URL,
+`http://<container-ip>:6325`.
 
-Create with the defaults:
+The default container is unprivileged Debian 13 (amd64) with 2 CPU cores, 2048 MB of memory and a
+6 GB disk, hostname `mealie-manager`, using DHCP. Advanced settings change these, including a static
+IP.
+
+Open the URL and set the admin password straight away: until it is set, whoever opens the app first
+chooses it. The app serves plain HTTP, so put an HTTPS reverse proxy in front of it for anything
+beyond your home network.
+
+For the Mealie URL, enter Mealie's own network address, for example `http://192.168.1.40:9000`.
+`http://mealie:9000` only works inside Docker Compose.
+
+The community scripts may offer to send install statistics to their own project. Mealie Manager
+itself sends none.
+
+The program is in `/opt/mealie-manager` and runs as the `mealie-manager` systemd service. The data
+is in `/var/lib/mealie-manager`, and the secret key and time zone are in `/etc/mealie-manager/env`.
+
+To update to the latest release, run this inside the container:
 
 ```
-deploy/proxmox/create-lxc.sh
+update
 ```
 
-Create with a static IP. `--ip` needs a prefix, and `--gateway` is required with it:
+The `update` command changes nothing if you already have the latest release. Otherwise it stops the
+service, copies the database to `/var/lib/mealie-manager/mealie-manager.db.backup` (only the latest
+copy is kept) and installs the new release. If that release does not build or start, the previous
+version and database are put back. The env file is never changed. If an update is interrupted, the
+next `update` first restores the previous version and database, so anything entered since the
+interruption is lost.
 
-```
-deploy/proxmox/create-lxc.sh --ip 192.168.1.50/24 --gateway 192.168.1.1
-```
-
-Update container 105 to the code in this checkout. The key and data stay, and `--update` cannot be
-combined with options that create a container (only `--dry-run`):
-
-```
-deploy/proxmox/create-lxc.sh --update 105
-```
-
-The app is in `/opt/mealie-manager`, run by the `mealie-manager` systemd service. The secret key is
-in `/etc/mealie-manager/env` and the data is in `/var/lib/mealie-manager`. To back up, take a
-backup of the container, or copy `/etc/mealie-manager/env` together with
-`/var/lib/mealie-manager`.
-
-Two limits:
-
-- `--update` does not upgrade uv inside the container.
-- A failed update can leave the service stopped until you run the update again.
+To back up, use Proxmox's own container backup, or copy `/etc/mealie-manager/env` together with
+`/var/lib/mealie-manager` (stop the service first with `systemctl stop mealie-manager`, then start
+it again). The key is needed to read the stored API keys.
 
 ## Releases
 
