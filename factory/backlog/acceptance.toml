@@ -679,7 +679,7 @@ task = "T082"
 path = "tests/acceptance/test_f73_readme_proxmox.py"
 milestone = "M16"
 increment = 13
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-075"
@@ -688,4 +688,4 @@ task = "T082"
 path = "tests/acceptance/test_f74_licence.py"
 milestone = "M16"
 increment = 13
-enabled = false
+enabled = true

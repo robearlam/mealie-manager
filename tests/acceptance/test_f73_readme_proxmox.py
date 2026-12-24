@@ -7,8 +7,6 @@ Replaces AT-063's ``test_f62_deploying_follows_docker_compose_and_names_the_thre
 
 import re
 
-import pytest
-
 from tests.acceptance.deploy_helpers import ROOT
 
 README = ROOT / "README.md"
@@ -31,7 +29,6 @@ def _deploying() -> tuple[str, dict[str, str]]:
     return parts[0], dict(zip(titles, parts[2::2], strict=True))
 
 
-@pytest.mark.skip(reason="pending: F73 README for the installer")
 def test_f73_deploying_names_the_three_ways() -> None:
     """PRD 013 C2: Deploying expects "ct/mealie-manager.sh instead of
     deploy/proxmox/create-lxc.sh" and keeps its place after Running with Docker Compose."""
@@ -47,7 +44,6 @@ def test_f73_deploying_names_the_three_ways() -> None:
         assert name in sections["Deploying"]
 
 
-@pytest.mark.skip(reason="pending: F73 README for the installer")
 def test_f73_only_the_docker_host_script_needs_a_checkout() -> None:
     """PRD 013 C2: "The introduction to ## Deploying says that only the Docker host script needs a
     checkout"."""
@@ -62,7 +58,6 @@ def test_f73_only_the_docker_host_script_needs_a_checkout() -> None:
         assert text in docker
 
 
-@pytest.mark.skip(reason="pending: F73 README for the installer")
 def test_f73_published_image_needs_no_login() -> None:
     """PRD 013 C2: "a reader following 'Published image' sees docker pull
     ghcr.io/robearlam/mealie-manager:latest with no login step"; releases still publish."""
@@ -75,7 +70,6 @@ def test_f73_published_image_needs_no_login() -> None:
         assert text not in README.read_text(encoding="utf-8"), text
 
 
-@pytest.mark.skip(reason="pending: F73 README for the installer")
 def test_f73_proxmox_section_covers_the_installer() -> None:
     """PRD 013 F4: the command, the default size, where things live, update, backup, admin
     password and HTTPS, install statistics and Mealie's network address."""
@@ -100,7 +94,6 @@ def test_f73_proxmox_section_covers_the_installer() -> None:
     assert "create-lxc.sh" not in README.read_text(encoding="utf-8")
 
 
-@pytest.mark.skip(reason="pending: F73 README for the installer")
 def test_f73_port_8000_appears_only_in_the_upgrade_note() -> None:
     """PRD 013 Compatibility: "one line that the default port was 8000 before this change, and
     that --port 8000 keeps the old address"."""

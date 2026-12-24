@@ -37,18 +37,6 @@ def test_f68_releases_names_the_tags_and_the_pin_command() -> None:
     assert "footer" in body
 
 
-def test_f68_published_image_says_only_releases_publish() -> None:
-    """PRD 012 F4: "'Published image' text changes to say images are published only by
-    releases"; AT-063's words stay."""
-    deploying = _sections()["Deploying"]
-    published = re.split(r"^### ", deploying, flags=re.MULTILINE)
-    image = next(part for part in published if part.startswith("Published image"))
-
-    assert "release" in image.lower()
-    for word in ("latest", "sha-", "docker login ghcr.io", "read:packages"):
-        assert word in image, word
-
-
 def test_f68_every_other_section_stays() -> None:
     """PRD 012 F4: "every other section stays as it is"."""
     titles = list(_sections())
