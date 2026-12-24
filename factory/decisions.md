@@ -1083,3 +1083,8 @@
 ## T078 QA (RUN-2026-12-10-T078-QA)
 
 - T078 (RUN-2026-12-10-T078-QA): README keeps the phrase 'stale increment 11 image' because the plan's acceptance criteria require it; its staleness after v0.1.0 and the factory jargon are recorded as a non-blocking follow-up, not a Build rework — the criterion is a deliberate decision
+
+## Change Intake (RUN-2026-12-24-PROJECT-CINTAKE)
+
+- Change Intake (RUN-2026-12-24-PROJECT-CINTAKE): List AT-069 test_f68_published_image_says_only_releases_publish as affected by increment 13 — the PRD explicitly removes docker login ghcr.io and read:packages, which that test requires, so its claim that AT-069 passes unedited cannot hold for it
+- Change Intake (RUN-2026-12-24-PROJECT-CINTAKE): Keep the four sandbox domains in stack.toml — AT-058 fixes the list and the PRD states no change to it; GitHub read access is granted outside the repository
