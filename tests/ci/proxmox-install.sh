@@ -92,6 +92,23 @@ EOF
   docker cp "$work/releases" "$ct:/opt/fake-release"
   docker cp "$repo_root/install/mealie-manager-install.sh" "$ct:/root/mealie-manager-install.sh"
   docker cp "$repo_root/ct/mealie-manager.sh" "$ct:/root/mealie-manager.sh"
+  shim_root_disk_usage
+}
+
+# The container's / is the CI runner's disk, so the update's shared storage check (over 80% full
+# stops it) would depend on the runner. Answer only that check's "df / -P"; pass the rest through.
+shim_root_disk_usage() {
+  cat >"$work/df" <<'EOF'
+#!/bin/sh
+if [ "$*" = "/ -P" ]; then
+  printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n'
+  printf 'overlay 100 10 90 10%% /\n'
+  exit 0
+fi
+exec /usr/bin/df "$@"
+EOF
+  chmod +x "$work/df"
+  docker cp "$work/df" "$ct:/usr/local/bin/df"
 }
 
 # The environment is what the shared scripts set for an install script on a Proxmox host.
@@ -204,10 +221,12 @@ def create_app() -> FastAPI:
 EOF
 }
 
-# The update as `update` runs it, unattended.
+# The update as `update` runs it, unattended. var_cpu and var_ram keep the shared resource check
+# (which stops an unattended update) from depending on the size of the CI runner.
 run_update() {
   docker exec \
     -e PHS_SILENT=1 -e DIAGNOSTICS=no -e TERM=dumb -e COMMUNITY_SCRIPTS_CORE_DIR=/opt/cs-core \
+    -e var_cpu=1 -e var_ram=1 \
     "$ct" bash /root/mealie-manager.sh 2>&1 | tee "$work/update.log"
 }
 

@@ -1154,3 +1154,7 @@
 - T081 (RUN-2026-12-24-T081-QA): An interrupted update is restored from the backup on the next run even if the new release has since been running and taking data, not sent back to Build — criterion 5 and ADR-028 step 2 require the restore; the exposure is an interruption during the 60 second health wait, and T082 or a follow-up should say that such data is lost
 - T081 (RUN-2026-12-24-T081-QA): The container storage and resource checks may stop an unattended update before it restores an interrupted one, not sent back to Build — ADR-028 and the plan list the checks first; an interactive run can continue past them
 - T081 (RUN-2026-12-24-T081-QA): A failed backup copy leaves no earlier backup, not sent back to Build — ADR-028 step 4 says delete any older backup and then copy, and the live database is left untouched
+
+## T081 Build (RUN-2026-12-24-T081-BUILD-2)
+
+- T081 (RUN-2026-12-24-T081-BUILD-2): The proxmox-install job puts a df in the test container that answers only the shared storage check (df / -P) with 10 percent used, and runs the update with var_cpu=1 and var_ram=1, instead of freeing runner disk as the plan's Risks suggested, so neither shared check depends on the runner and the product script has no test hook.
