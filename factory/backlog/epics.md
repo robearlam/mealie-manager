@@ -61,6 +61,10 @@ helper), independent. E29 is the M14 epic; see `factory/increments/12/plan.md`.
 Task order M17 (increment 14): T083, T084, then T085. E34 is the M17 epic; see
 `factory/increments/14/plan.md`.
 
+Task order M18 (increment 14): T086 and T087 (follow-ups from M17, E34), then T088, T089 (web
+search), T090, T091 (meals already in Mealie), then T092 (describe the plan). Priorities 10 to 70 are
+in run order. E35 to E37 are the M18 epics.
+
 Task order M15 (increment 12): T074 (harden the helper, a follow-up from M14, E29), T075 (Release
 workflow), T076 (Docker build version), T077 (Proxmox version), then T078 (README). Priorities 10 to
 50 are in run order, lowest first. E30 is the M15 epic.
@@ -147,6 +151,14 @@ feature tasks must provide.
 | AT-073 | M16 | Installer testing: `proxmox-install` CI job | `test_f72_proxmox_ci_job.py` | T080 |
 | AT-074 | M16 | Installer F4: README | `test_f73_readme_proxmox.py` | T082 |
 | AT-075 | M16 | Installer F5: MIT licence | `test_f74_licence.py` | T082 |
+| AT-076 | M17 | Preferences C1: checkboxes, stored, shown, kept by Regenerate | `test_f75_plan_preferences.py` | T083 |
+| AT-077 | M17 | Preferences C2: points before reuse, swap options by points | `test_f76_preference_planning.py` | T083 |
+| AT-078 | M17 | Preferences N1: levels from Mealie's figures | `test_f77_mealie_levels.py` | T084 |
+| AT-079 | M17 | Preferences N2: level chips and summary figures | `test_f78_level_chips.py` | T084 |
+| AT-080 | M17 | Preferences C3: levels from the AI, lower cost | `test_f79_ai_levels.py` | T085 |
+| AT-081 | M18 | Preferences C4: search, preview levels, drop rule, swaps, card chips | `test_f80_web_preferences.py` | T089 |
+| AT-082 | M18 | Preferences N3: describe the plan in words | `test_f81_describe_plan.py` | T092 |
+| AT-083 | M18 | Preferences N4: meals already in Mealie | `test_f82_reuse_mealie_meals.py` | T091 |
 
 ## E1 — Foundation and access
 
@@ -399,7 +411,32 @@ Goal: the user ticks Lower calorie, Higher protein or Lower cost, the planner fo
 reuse, and the plan shows how well it matched (ADR-029).
 
 Tasks: T083 Plan by Lower calorie and Higher protein using Mealie's figures; T084 Show level chips
-and preference figures; T085 Give recipes levels from the AI, including cost.
+and preference figures; T085 Give recipes levels from the AI, including cost. M18 follow-ups: T086
+Steady the browser plan waits and tighten the level tests; T087 Reach the most preference points on
+plans with leftovers.
+
+## E35 — Web search follows the preferences
+
+Goal: the web search is told the preferences and meals, previews get levels and bad matches are
+dropped, and suggestions show, place and keep those levels (ADR-030).
+
+Tasks: T088 Tell the web search the preferences and meals, and drop bad matches; T089 Show levels on
+suggestion cards, place by points and keep them on import.
+
+## E36 — Meals already in Mealie
+
+Goal: meals already in Mealie on the plan's dates count towards reuse and no-repeat, and are never
+bought, saved or changed (ADR-032).
+
+Tasks: T090 Plan around meals already in Mealie; T091 Show counted meals in chips, swaps and the web
+search.
+
+## E37 — Describe the plan in words
+
+Goal: the user describes a plan in words and the AI fills in the form; the words are never stored or
+logged (ADR-031).
+
+Tasks: T092 Fill in the plan form from a description.
 
 ## E7 — Web suggestions verification
 

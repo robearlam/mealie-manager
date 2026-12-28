@@ -291,8 +291,10 @@ chips from the first.
 PRD features (change PRD 014): C4 (web search), N1 (web preview levels), N2 (suggestion card
 chips), N3 (describe the plan), N4 (reuse meals already in Mealie).
 
-Exit criteria: AT-081 to AT-083 enabled and passing, AT-001 to AT-080 still passing as before, the
-migration test for the second new revision, and the test-scrape nutrition contract test in CI (with
-the outcome recorded as a decision).
+Exit criteria: AT-081 to AT-083 enabled and passing, AT-001 to AT-080 still passing as before, and
+the migration tests for the new revisions (`0014` and the one after it). There is no test-scrape
+nutrition contract test: Mealie v2.8.0 refuses to scrape local addresses (ADR-017), so the live smoke
+test reports whether real previews carry nutrition.
 
-Size: L (planned at the end of M17).
+Size: L (7 tasks, T086 to T092: two follow-ups from M17, two for the web search, two for meals
+already in Mealie, and one for the description box). Planned at the end of M17.
