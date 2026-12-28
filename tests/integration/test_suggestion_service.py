@@ -13,7 +13,14 @@ from sqlalchemy.orm import Session
 from mealie_manager.clients.llm.base import LlmUnavailableError
 from mealie_manager.clients.mealie import MealieAuthError, MealieClient
 from mealie_manager.clock import FixedClock
-from mealie_manager.db.models import AppSettings, Plan, PlanSlot, RecipeCache, Suggestion
+from mealie_manager.db.models import (
+    AppSettings,
+    Plan,
+    PlanSlot,
+    RecipeAiLevels,
+    RecipeCache,
+    Suggestion,
+)
 from mealie_manager.db.repositories import DeniedUrlRepository
 from mealie_manager.db.session import make_engine, make_session_factory, run_migrations
 from mealie_manager.domain.edits import SlotState
@@ -1591,6 +1598,73 @@ def test_nothing_is_dropped_without_a_preference_and_every_known_level_is_stored
         "cost": {"level": "high", "source": "ai"},
     }
     assert len(_suggestion_requests(cenv)) == 1  # the levels need no extra request
+
+
+# -- levels on placement and import (F76, F79) ---------------------------------------------------
+
+
+def test_a_library_recipes_ai_level_counts_when_placing(cenv: ClassifiedEnv) -> None:
+    cenv.mealie.add_recipe("Chicken", ["chicken", "rice"])
+    _web_page(cenv)
+    cenv.classifier.levels("Chicken", calorie="low")
+    cenv.classifier.levels("Web", calorie="medium")
+    cenv.finder.urls = [URL]
+    plan_id = _ticked(cenv, Preference.LOWER_CALORIE)
+    _name_library(cenv)
+    assert cenv.service().discover(plan_id).stored == 1
+    (row,) = cenv.rows()
+    assert row.placement == "none"
+
+
+def _level_rows(env: Env) -> list[tuple[str, str | None, str | None, str | None, str | None]]:
+    env.session.expire_all()
+    return [
+        (row.mealie_id, row.calorie, row.protein, row.cost, row.source_updated)
+        for row in env.session.scalars(select(RecipeAiLevels))
+    ]
+
+
+@pytest.mark.parametrize("auto", [False, True])
+def test_an_import_keeps_the_suggestions_ai_levels(cenv: ClassifiedEnv, auto: bool) -> None:
+    cenv.mealie.parse_as("rice", quantity=1, unit=None, food="rice", note="")
+    _web_page(cenv, "300 kcal")
+    cenv.classifier.levels("Web", protein="high", cost="low")
+    if auto:
+        cenv.sites.add("bbcgoodfood.com", "allow")
+    cenv.finder.urls = [URL]
+    plan_id = cenv.plan()
+    cenv.service().discover(plan_id)
+    before = len(_suggestion_requests(cenv))
+    if not auto:
+        cenv.service().approve(cenv.rows()[0].id)
+    recipe = _imported(cenv)
+    cached = cenv.session.get(RecipeCache, recipe.id)
+    assert cached is not None
+    assert cached.date_updated == recipe.date_updated
+    assert _level_rows(cenv) == [(recipe.id, None, "high", "low", recipe.date_updated)]
+    assert len(_suggestion_requests(cenv)) == before == 1
+
+
+@pytest.mark.parametrize("figure", [None, "300 kcal"])
+def test_an_import_without_ai_levels_stores_none(cenv: ClassifiedEnv, figure: str | None) -> None:
+    _web_page(cenv, figure)
+    cenv.finder.urls = [URL]
+    cenv.service().discover(cenv.plan())
+    cenv.service().approve(cenv.rows()[0].id)
+    assert cenv.rows()[0].status == "approved"
+    assert _level_rows(cenv) == []
+
+
+def test_a_failed_read_back_stores_no_levels(cenv: ClassifiedEnv) -> None:
+    _web_page(cenv)
+    cenv.classifier.levels("Web", calorie="low")
+    cenv.finder.urls = [URL]
+    cenv.service().discover(cenv.plan())
+    cenv.mealie.fail_detail_on("web")
+    result = cenv.service().approve(cenv.rows()[0].id)
+    assert result is not None
+    assert result.outcome.value == "readback_failed"
+    assert _level_rows(cenv) == []
 
 
 # -- parsed ingredients (F53, ADR-021) -----------------------------------------------------------

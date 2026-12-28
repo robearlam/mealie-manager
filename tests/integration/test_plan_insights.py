@@ -181,7 +181,10 @@ def test_approving_a_suggestion_adds_its_chip_and_counts_it(
 
     after = logged_in_client.post(f"/suggestions/{number}/approve", headers=headers)
 
-    assert [found for found in chips(after).values() if found] == [{"calorie": "Low calorie"}] * 2
+    shown = chips(after)
+    slots = [found for testid, found in shown.items() if testid.startswith("slot-") and found]
+    assert slots == [{"calorie": "Low calorie"}] * 2
+    assert shown[f"suggestion-{number}"] == {"calorie": "Low calorie"}
     assert page(after).text("summary-lower-calorie") == "2 of 2 meals low calorie"
 
 

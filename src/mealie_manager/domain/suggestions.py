@@ -73,6 +73,7 @@ class SuggestionFit:
 
     names: Mapping[str, int]  # resolved name -> weight, staples already dropped
     meals: frozenset[Meal]  # meals it suits; empty means not a meal
+    points: int = 0  # its preference points
 
 
 def place(
@@ -83,13 +84,15 @@ def place(
     no_repeat_days: int,
     *,
     locked: Collection[SlotKey] = (),
+    points: Mapping[str, int] | None = None,
 ) -> PlacementChoice:
-    """Fill the first allowed empty slot, else swap where reuse rises most (F06, C5b).
+    """Fill the first allowed empty slot, else swap for more points, then reuse (F06, F76, C5b).
 
     Only slots whose meal the suggestion fits are targets. ``resolved`` maps recipe ids to their
-    resolved names and weights. ``locked`` slots are never a target (an earlier suggestion took
-    them) but still count toward the plan's reuse. A swap needs a strictly higher score than the
-    plan has now; ties go to the earlier slot.
+    resolved names and weights, and ``points`` to their preference points (None: all 0).
+    ``locked`` slots are never a target (an earlier suggestion took them) but still count toward
+    the plan's points and reuse. A swap needs the plan's (points, reuse) to be strictly higher
+    than now, so preference points come before reuse; ties go to the earlier slot.
     """
     fits = {meal.value for meal in suggestion.meals}
     ordered = _ordered(slots)
@@ -114,12 +117,15 @@ def place(
         ]
         return reuse_score(names, weights)
 
-    current = score(None)
-    best: tuple[int, SlotKey] | None = None
+    worth = points or {}
+    total = sum(worth.get(slot.recipe_id or "", 0) for slot in cooked)
+    current = (total, score(None))
+    best: tuple[tuple[int, int], SlotKey] | None = None
     for slot in allowed:
         if slot.kind is not SlotKind.RECIPE:
             continue
-        candidate = score(slot.key)
+        swapped = total - worth.get(slot.recipe_id or "", 0) + suggestion.points
+        candidate = (swapped, score(slot.key))
         if best is None or candidate > best[0]:
             best = (candidate, slot.key)
     if best is not None and best[0] > current:
