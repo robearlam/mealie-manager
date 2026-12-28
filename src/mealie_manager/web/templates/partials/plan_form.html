@@ -36,6 +36,16 @@
       <small class="hint">"Next day's lunch" needs lunch to be one of the meals.</small>
       {% if errors.leftovers %}<span role="alert" data-testid="error-leftovers">{{ errors.leftovers }}</span>{% endif %}
     </fieldset>
+    <fieldset class="choice-group">
+      <legend>Preferences</legend>
+      <div class="options options-3">
+        {% for value, label in preference_labels.items() %}
+        {% set off = value == "lower_cost" and not cost_enabled %}
+        <label class="option" for="plan-preference-{{ value }}"><input id="plan-preference-{{ value }}" name="preferences" type="checkbox" value="{{ value }}"{% if off %} disabled{% elif value in form.preferences %} checked{% endif %}> {{ label }}</label>
+        {% endfor %}
+      </div>
+      {% if not cost_enabled %}<small class="hint" data-testid="cost-hint">{{ cost_hint }}</small>{% endif %}
+    </fieldset>
     <input name="seed" type="hidden" value="{{ form.seed }}">
     <div class="form-actions">
       <button type="submit" hx-post="/plans" hx-target="#run-overlay" hx-swap="innerHTML" hx-validate="true" hx-disabled-elt="this">Make plan</button>

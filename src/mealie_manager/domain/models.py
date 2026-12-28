@@ -1,9 +1,11 @@
 """Domain vocabulary. Values equal the strings stored in SQLite and used in form fields."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from enum import StrEnum
+
+from mealie_manager.domain.levels import Preference, RecipeLevels
 
 _MAJOR = re.compile(r"^v?(\d+)(?:\.|$)")
 
@@ -137,6 +139,14 @@ class ScrapePreview:
 
 
 @dataclass(frozen=True, slots=True)
+class Nutrition:
+    """Mealie's nutrition figures as text; they are turned into levels and never stored."""
+
+    calories: str | None = None
+    protein: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class RecipeDetail:
     id: str
     slug: str
@@ -146,6 +156,7 @@ class RecipeDetail:
     date_updated: str | None
     ingredients: tuple[IngredientLine, ...]
     tags: frozenset[str] = frozenset()  # lower-cased tag and category names
+    nutrition: Nutrition = Nutrition()
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,6 +170,7 @@ class Recipe:
     org_url: str | None
     ingredient_keys: frozenset[str]
     tags: frozenset[str] = frozenset()
+    levels: RecipeLevels = field(default_factory=RecipeLevels)
 
 
 @dataclass(frozen=True, slots=True)
@@ -211,3 +223,4 @@ class PlanRequest:
     meals: tuple[Meal, ...]
     leftovers: LeftoverMode
     seed: int | None
+    preferences: tuple[Preference, ...] = ()

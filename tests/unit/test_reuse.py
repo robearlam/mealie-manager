@@ -1,4 +1,4 @@
-from mealie_manager.domain.reuse import name_weights, reuse_score
+from mealie_manager.domain.reuse import name_weights, reuse_score, reuse_with_each
 
 A = {"chicken", "peppers", "rice", "soy sauce"}
 B = {"chicken", "peppers", "tortillas", "onion"}
@@ -29,6 +29,11 @@ def test_the_same_recipe_twice_counts_twice() -> None:
 def test_empty_and_single_score_zero() -> None:
     assert reuse_score([], {}) == 0
     assert reuse_score([A], PERISHABLE) == 0
+
+
+def test_reuse_with_each_adds_one_candidate_to_the_others() -> None:
+    assert reuse_with_each([A], {"b": B, "d": D}, PERISHABLE) == {"b": 4, "d": 4}
+    assert reuse_with_each([], {"b": B}, PERISHABLE) == {"b": 0}
 
 
 def test_large_overlap_beats_small_recipes() -> None:

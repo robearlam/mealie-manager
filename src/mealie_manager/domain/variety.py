@@ -52,10 +52,12 @@ def swap_options(
     *,
     meal: Meal | None = None,
     meal_fit: Mapping[str, frozenset[Meal]] | None = None,
+    rank: Mapping[str, tuple[int, int]] | None = None,
 ) -> tuple[Recipe, ...]:
     """Recipes the variety rule allows on ``day``, by name, without the current one (F10).
 
     With ``meal`` and ``meal_fit`` given, a recipe that does not suit ``meal`` is left out (C4).
+    With ``rank`` (recipe id -> preference points, reuse), the most of each comes first (F76).
     """
     allowed: list[Recipe] = []
     for recipe in recipes:
@@ -70,4 +72,10 @@ def swap_options(
             cooks.append(history[recipe.id])
         if swap_allowed(cooks, day, no_repeat_days):
             allowed.append(recipe)
-    return tuple(sorted(allowed, key=lambda recipe: (recipe.name, recipe.id)))
+    ranks = rank or {}
+
+    def order(recipe: Recipe) -> tuple[int, int, str, str]:
+        points, reuse = ranks.get(recipe.id, (0, 0))
+        return -points, -reuse, recipe.name, recipe.id
+
+    return tuple(sorted(allowed, key=order))

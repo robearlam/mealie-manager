@@ -26,7 +26,6 @@ SEEDS = [1, 2, 3, 4]
 OPTION = re.compile(r"^option-")
 
 
-@pytest.mark.skip(reason="pending: F76 preference planning")
 @pytest.mark.parametrize("seed", SEEDS)
 def test_f76_lower_calorie_beats_more_reuse(logged_in_client, fake_mealie, seed):
     """PRD C2: 2 lunches, "Lower calorie" → A + D (2 + 2 points), although A + B shares more."""
@@ -39,7 +38,6 @@ def test_f76_lower_calorie_beats_more_reuse(logged_in_client, fake_mealie, seed)
     assert planned(fake_mealie, response) == ["Chicken salad", "Lentil soup"]
 
 
-@pytest.mark.skip(reason="pending: F76 preference planning")
 @pytest.mark.parametrize("seed", SEEDS)
 def test_f76_reuse_decides_between_equal_points(logged_in_client, fake_mealie, seed):
     """PRD C2: 2 lunches, "Lower calorie" and "Higher protein" → A + B and A + D tie on 7
@@ -57,7 +55,6 @@ def test_f76_reuse_decides_between_equal_points(logged_in_client, fake_mealie, s
     assert planned(fake_mealie, response) == ["Chicken salad", "Chicken wrap"]
 
 
-@pytest.mark.skip(reason="pending: F76 preference planning")
 def test_f76_preferences_never_leave_a_slot_empty(logged_in_client, fake_mealie):
     """PRD C2: 4 lunches, "Lower calorie" → all four recipes are planned, C included."""
     preference_library(fake_mealie)
@@ -73,7 +70,6 @@ def test_f76_preferences_never_leave_a_slot_empty(logged_in_client, fake_mealie)
     ]
 
 
-@pytest.mark.skip(reason="pending: F76 preference planning")
 @pytest.mark.parametrize("seed", SEEDS)
 def test_f76_an_unknown_level_beats_the_unwanted_one(logged_in_client, fake_mealie, seed):
     """PRD C2: a recipe with no known calorie level earns 1 point, more than a high one."""
@@ -85,7 +81,6 @@ def test_f76_an_unknown_level_beats_the_unwanted_one(logged_in_client, fake_meal
     assert planned(fake_mealie, response) == ["Unmeasured pie"]
 
 
-@pytest.mark.skip(reason="pending: F76 preference planning")
 @pytest.mark.parametrize("sharer", ["Unmeasured pie", "Medium pie"])
 def test_f76_unknown_scores_the_same_as_medium(logged_in_client, fake_mealie, sharer):
     """PRD C2: no known calorie level earns 1 point, the same as a medium recipe, so reuse
@@ -102,7 +97,6 @@ def test_f76_unknown_scores_the_same_as_medium(logged_in_client, fake_mealie, sh
         assert planned(fake_mealie, response) == sorted(["Light salad", sharer])
 
 
-@pytest.mark.skip(reason="pending: F76 preference planning")
 @pytest.mark.parametrize("seed", SEEDS)
 def test_f76_higher_protein_picks_the_high_protein_recipe(logged_in_client, fake_mealie, seed):
     """PRD C2: 2 points at high protein, 1 at medium, 0 at low."""
@@ -115,7 +109,6 @@ def test_f76_higher_protein_picks_the_high_protein_recipe(logged_in_client, fake
     assert planned(fake_mealie, response) == ["Steak plate"]
 
 
-@pytest.mark.skip(reason="pending: F76 preference planning")
 def test_f76_swap_options_list_the_most_points_first(logged_in_client, fake_mealie):
     """PRD C2: the swap options list the recipes with the most preference points first. By name
     alone "Cheese toastie" would come before "Chicken wrap"."""

@@ -1,6 +1,7 @@
 <section id="plan-grid">
   <header class="plan-head">
     <h2 data-testid="plan-heading" class="data">{{ plan.start.isoformat() }} to {{ plan.end.isoformat() }}, {{ plan.people }} {{ "person" if plan.people == 1 else "people" }}</h2>
+    {% if plan.preferences %}<p class="plan-preferences" data-testid="plan-preferences">{% for value in plan.preferences %}{{ preference_labels[value] }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
   </header>
   {% if save_warning %}<p class="warning" data-testid="save-warning">{{ save_warning }}</p>{% endif %}
   {% if save_status %}<p role="status" data-testid="save-status">{{ save_status }}</p>{% endif %}

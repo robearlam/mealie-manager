@@ -13,7 +13,7 @@ from mealie_manager.clients.mealie import (
     MealieVersionError,
     check_version,
 )
-from mealie_manager.domain.models import MealieAbout, MealplanEntry, major_version
+from mealie_manager.domain.models import MealieAbout, MealplanEntry, Nutrition, major_version
 from tests.fakes.fake_mealie import FakeMealie
 
 
@@ -35,6 +35,27 @@ def _scripted(
         return outcome
 
     return MealieClient(base_url, "k", httpx.MockTransport(handle)), calls
+
+
+@pytest.mark.parametrize(
+    ("extra", "expected"),
+    [
+        (
+            {"nutrition": {"calories": "412 kcal", "proteinContent": "31.5 g"}},
+            Nutrition("412 kcal", "31.5 g"),
+        ),
+        ({"nutrition": {"calories": 412, "proteinContent": 31.5}}, Nutrition("412", "31.5")),
+        ({"nutrition": {"calories": "", "proteinContent": None}}, Nutrition()),
+        ({"nutrition": {"calories": True, "proteinContent": ["9"]}}, Nutrition()),
+        ({"nutrition": "412 kcal"}, Nutrition()),
+        ({"nutrition": None}, Nutrition()),
+        ({}, Nutrition()),
+    ],
+)
+def test_get_recipe_reads_nutrition(extra: dict[str, object], expected: Nutrition) -> None:
+    body = {"id": "r1", "slug": "soup", "name": "Soup", **extra}
+    client, _ = _scripted(httpx.Response(200, json=body))
+    assert client.get_recipe("soup").nutrition == expected
 
 
 def test_about_returns_version() -> None:

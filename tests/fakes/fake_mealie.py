@@ -56,6 +56,8 @@ class FakeRecipe:
             "disableAmount": True,
         }
     )
+    calories: str | None = None
+    protein: str | None = None
 
 
 @dataclass(frozen=True)
@@ -167,6 +169,8 @@ class FakeMealie:
         foods: dict[str, str] | None = None,
         tags: list[str] | None = None,
         categories: list[str] | None = None,
+        calories: str | None = None,
+        protein: str | None = None,
     ) -> FakeRecipe:
         recipe = FakeRecipe(
             id=self._next_id("rcp"),
@@ -178,6 +182,8 @@ class FakeMealie:
             foods=dict(foods or {}),
             tags=list(tags or []),
             categories=list(categories or []),
+            calories=calories,
+            protein=protein,
         )
         self.recipes.append(recipe)
         return recipe
@@ -671,5 +677,6 @@ class FakeMealie:
             "recipeCategory": self._named(recipe.categories),
             "recipeIngredient": self._entries(recipe),
             "settings": recipe.settings,
+            "nutrition": {"calories": recipe.calories, "proteinContent": recipe.protein},
         }
         return httpx.Response(200, content=json.dumps(body))

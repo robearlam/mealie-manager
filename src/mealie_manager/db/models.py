@@ -40,6 +40,9 @@ class AppSettings(Base):
         JSON, nullable=False, server_default=text(f"'{DEFAULT_STAPLES_JSON}'")
     )
     tags_reread_done: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
+    nutrition_reread_done: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=false()
+    )
 
 
 class Plan(Base):
@@ -69,6 +72,9 @@ class Plan(Base):
     discovery_status: Mapped[str | None] = mapped_column(String, nullable=True)
     # recipe ids that reached the plan's shopping list; never removed (ADR-018)
     listed_recipe_ids: Mapped[list[str]] = mapped_column(
+        JSON, nullable=False, server_default=text("'[]'")
+    )
+    preferences: Mapped[list[str]] = mapped_column(
         JSON, nullable=False, server_default=text("'[]'")
     )
 
@@ -150,6 +156,21 @@ class RecipeCache(Base):
     date_updated: Mapped[str | None] = mapped_column(String, nullable=True)
     ingredient_keys: Mapped[list[str]] = mapped_column(JSON, nullable=False)
     tags: Mapped[list[str]] = mapped_column(JSON, nullable=False, server_default=text("'[]'"))
+    calorie_level: Mapped[str | None] = mapped_column(String, nullable=True)
+    protein_level: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class RecipeAiLevels(Base):
+    """The AI's level words for one Mealie recipe (ADR-029)."""
+
+    __tablename__ = "recipe_ai_levels"
+
+    mealie_id: Mapped[str] = mapped_column(String, primary_key=True)
+    calorie: Mapped[str | None] = mapped_column(String, nullable=True)
+    protein: Mapped[str | None] = mapped_column(String, nullable=True)
+    cost: Mapped[str | None] = mapped_column(String, nullable=True)
+    source_updated: Mapped[str | None] = mapped_column(String, nullable=True)
+    classified_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class RecipeClassification(Base):

@@ -10,7 +10,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from mealie_manager.db.models import AppSettings, Plan, PlanSlot, RecipeCache
-from tests.acceptance.helpers import NO_RECIPE, Page, page, plan_id, post_plan, slots
+from tests.acceptance.helpers import (
+    NO_RECIPE,
+    Page,
+    link_provider,
+    link_with_model,
+    page,
+    plan_id,
+    post_plan,
+    slots,
+)
 from tests.fakes.fake_mealie import FakeMealie
 
 
@@ -601,6 +610,88 @@ def test_leftover_slot_says_where_it_comes_from(
     assert str(leftover.text) == "Leftovers: Monday stew"
     assert response.text.count(expected) == 1
     assert response.text.count("slot-from") == 1
+
+
+def test_ticks_survive_a_422_and_the_htmx_rerender(logged_in_client: TestClient) -> None:
+    ticked = ["lower_calorie", "higher_protein"]
+    refused = logged_in_client.post(
+        "/plans",
+        data={
+            "start": "2026-12-01",
+            "days": "99",
+            "people": "2",
+            "meals": ["dinner"],
+            "preferences": ticked,
+        },
+    )
+    partial = logged_in_client.get(
+        "/", params={"meals": "dinner", "preferences": ticked}, headers=_HX
+    )
+
+    assert refused.status_code == 422
+    assert _checked(page(refused), "preferences") == ticked
+    assert _checked(page(partial), "preferences") == ticked
+
+
+def test_ticks_survive_a_mealie_error(
+    logged_in_client: TestClient, fake_mealie: FakeMealie
+) -> None:
+    fake_mealie.api_key = "rotated"
+    response = logged_in_client.post(
+        "/plans",
+        data={
+            "start": "2026-12-01",
+            "days": "1",
+            "people": "2",
+            "meals": ["dinner"],
+            "preferences": ["higher_protein"],
+        },
+    )
+
+    assert _checked(page(response), "preferences") == ["higher_protein"]
+
+
+@pytest.mark.parametrize("linked", [False, True])
+def test_lower_cost_is_dropped_without_a_provider_with_a_model(
+    logged_in_client: TestClient, app: FastAPI, linked: bool
+) -> None:
+    if linked:
+        link_with_model(logged_in_client, "anthropic", None)
+
+    logged_in_client.post(
+        "/plans",
+        data={
+            "start": "2026-12-01",
+            "days": "1",
+            "people": "2",
+            "meals": ["dinner"],
+            "preferences": ["lower_cost", "unknown", "higher_protein", "higher_protein"],
+        },
+    )
+
+    assert [plan.preferences for plan in _rows(app, Plan)] == [["higher_protein"]]
+
+
+def test_a_stored_lower_cost_survives_regenerate_without_the_provider(
+    logged_in_client: TestClient, app: FastAPI
+) -> None:
+    link_provider(logged_in_client)
+    created = logged_in_client.post(
+        "/plans",
+        data={
+            "start": "2026-12-01",
+            "days": "1",
+            "people": "2",
+            "meals": ["dinner"],
+            "preferences": ["lower_cost"],
+        },
+    )
+    logged_in_client.post("/settings/providers/anthropic/delete")
+
+    again = logged_in_client.post(f"/plans/{plan_id(created)}/regenerate", headers={})
+
+    assert page(again).text("plan-preferences") == "Lower cost"
+    assert [plan.preferences for plan in _rows(app, Plan)] == [["lower_cost"]]
 
 
 def test_page_and_swapped_partial_keep_the_same_test_ids(

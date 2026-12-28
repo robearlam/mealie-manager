@@ -697,7 +697,7 @@ task = "T083"
 path = "tests/acceptance/test_f75_plan_preferences.py"
 milestone = "M17"
 increment = 14
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-077"
@@ -706,7 +706,7 @@ task = "T083"
 path = "tests/acceptance/test_f76_preference_planning.py"
 milestone = "M17"
 increment = 14
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-078"

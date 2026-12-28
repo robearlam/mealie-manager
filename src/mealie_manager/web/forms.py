@@ -5,6 +5,7 @@ import datetime as dt
 from pydantic import BaseModel, ValidationError, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
+from mealie_manager.domain.levels import Preference
 from mealie_manager.domain.models import MEAL_ORDER, LeftoverMode, Meal, PlanRequest
 from mealie_manager.messages import (
     CHOOSE_AT_LEAST_ONE_MEAL,
@@ -95,6 +96,13 @@ class PlanForm(BaseModel):
     meals: tuple[Meal, ...]
     leftovers: LeftoverMode
     seed: int | None = None
+    preferences: tuple[Preference, ...] = ()
+
+    @field_validator("preferences", mode="before")
+    @classmethod
+    def _check_preferences(cls, value: object) -> tuple[Preference, ...]:
+        raw = value if isinstance(value, (list, tuple)) else [value]
+        return tuple(preference for preference in Preference if preference in raw)
 
     @field_validator("start", mode="before")
     @classmethod
@@ -147,7 +155,13 @@ class PlanForm(BaseModel):
 
     def to_request(self) -> PlanRequest:
         return PlanRequest(
-            self.start, self.days, self.people, self.meals, self.leftovers, self.seed
+            self.start,
+            self.days,
+            self.people,
+            self.meals,
+            self.leftovers,
+            self.seed,
+            self.preferences,
         )
 
 
