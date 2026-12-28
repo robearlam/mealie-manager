@@ -18,6 +18,7 @@ from mealie_manager.clients.llm.base import (
 from mealie_manager.clients.llm.registry import PROVIDERS
 from mealie_manager.domain.dishes import normalise_dish
 from mealie_manager.domain.ingredients import IngredientLabel
+from mealie_manager.domain.levels import Preference
 from mealie_manager.domain.models import (
     MEAL_ORDER,
     Meal,
@@ -45,6 +46,8 @@ class FinderCall:
     count: int = 0
     excluded_urls: tuple[str, ...] = ()
     dish_names: tuple[str, ...] = ()
+    preferences: tuple[Preference, ...] = ()
+    meals: tuple[Meal, ...] = ()
 
 
 @dataclass
@@ -70,6 +73,15 @@ class FakeUrlFinder:
     def avoid_dishes(self, dish_names: Sequence[str]) -> None:
         """Keep the names later searches are asked to avoid (ADR-023); records no call."""
         self.avoided_dishes = tuple(dish_names)
+
+    # The values last given to ``prefer``; copied onto each search's ``FinderCall``.
+    preferences: tuple[Preference, ...] = ()
+    meals: tuple[Meal, ...] = ()
+
+    def prefer(self, preferences: Sequence[Preference], meals: Sequence[Meal]) -> None:
+        """Keep what later searches are asked to match (ADR-030); records no call."""
+        self.preferences = tuple(preferences)
+        self.meals = tuple(meals)
 
     def _display_name(self) -> str:
         spec = PROVIDERS.get(self.provider)
@@ -119,6 +131,8 @@ class FakeUrlFinder:
                 count=count,
                 excluded_urls=tuple(exclude_urls),
                 dish_names=self.avoided_dishes,
+                preferences=self.preferences,
+                meals=self.meals,
             )
         )
         if not self.replies:

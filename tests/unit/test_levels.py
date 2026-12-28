@@ -9,8 +9,10 @@ from mealie_manager.domain.levels import (
     ai_levels,
     calorie_level,
     first_number,
+    level_record,
     mealie_levels,
     merge_levels,
+    poorly_matches,
     preference_points,
     protein_level,
     stored_levels,
@@ -118,3 +120,38 @@ def test_points_are_summed_and_none_without_preferences() -> None:
     levels = mealie_levels("350 kcal", "15 g")
     assert preference_points(levels, list(Preference)) == 2 + 1 + 1
     assert preference_points(levels, []) == 0
+
+
+@pytest.mark.parametrize(
+    ("preference", "levels", "poor"),
+    [
+        (Preference.LOWER_CALORIE, ai_levels("high", None, None), True),
+        (Preference.LOWER_CALORIE, ai_levels("medium", None, None), False),
+        (Preference.LOWER_CALORIE, ai_levels("low", "low", "high"), False),
+        (Preference.HIGHER_PROTEIN, ai_levels(None, "low", None), True),
+        (Preference.HIGHER_PROTEIN, ai_levels(None, "medium", None), False),
+        (Preference.LOWER_COST, ai_levels(None, None, "high"), True),
+        (Preference.LOWER_COST, ai_levels(None, None, "medium"), False),
+        (Preference.LOWER_COST, RecipeLevels(), False),
+    ],
+)
+def test_poorly_matches_only_at_the_wrong_end(
+    preference: Preference, levels: RecipeLevels, poor: bool
+) -> None:
+    assert poorly_matches(levels, (preference,)) is poor
+
+
+def test_one_wrong_end_among_several_preferences_is_a_poor_match() -> None:
+    levels = ai_levels("low", "high", "high")
+    assert poorly_matches(levels, tuple(Preference))
+    assert not poorly_matches(levels, (Preference.LOWER_CALORIE, Preference.HIGHER_PROTEIN))
+    assert not poorly_matches(levels, ())
+
+
+def test_level_record_holds_known_measures_only() -> None:
+    levels = merge_levels(mealie_levels("350 kcal", None), ai_levels("high", None, "low"))
+    assert level_record(levels) == {
+        "calorie": {"level": "low", "source": "mealie"},
+        "cost": {"level": "low", "source": "ai"},
+    }
+    assert level_record(RecipeLevels()) == {}

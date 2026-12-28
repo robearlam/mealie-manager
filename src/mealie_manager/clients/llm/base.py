@@ -14,6 +14,7 @@ from mealie_manager.domain.levels import (
     LOW_CALORIE_MAX,
     MEDIUM_CALORIE_MAX,
     MEDIUM_PROTEIN_MIN,
+    Preference,
     ai_levels,
 )
 from mealie_manager.domain.models import (
@@ -29,6 +30,11 @@ MAX_CANONICAL_NAME = 80
 _URL_PATTERN = re.compile(r"""https?://[^\s<>"'\]\[(){}]+""")
 _FENCE_PATTERN = re.compile(r"```(?:[a-zA-Z0-9_-]*)\s*\n?(.*?)```", re.DOTALL)
 _TRAILING_PUNCTUATION = ".,;:!?)"
+_PREFERENCE_WORDS = {
+    Preference.LOWER_CALORIE: "low in calories",
+    Preference.HIGHER_PROTEIN: "high in protein",
+    Preference.LOWER_COST: "cheap to make",
+}
 
 
 class LlmError(Exception):
@@ -114,6 +120,11 @@ class RecipeUrlFinder(Protocol):
         """Replace the dish names later searches avoid; empty clears; makes no request (ADR-023)."""
         ...
 
+    def prefer(self, preferences: Sequence[Preference], meals: Sequence[Meal]) -> None:
+        """Replace the preferences and meals later searches state; empty clears; makes no request
+        (ADR-030)."""
+        ...
+
 
 def _collapse(text: str) -> str:
     return " ".join(text.split())
@@ -125,12 +136,19 @@ def build_prompt(
     exclude_domains: Sequence[str],
     exclude_urls: Sequence[str] = (),
     dish_names: Sequence[str] = (),
+    preferences: Sequence[Preference] = (),
+    meals: Sequence[Meal] = (),
 ) -> str:
     """Prompt that asks only for URLs of existing recipe pages (F06)."""
     lines = [
         f"Use web search to find {count} existing recipe web pages that use these ingredients:",
         *(f"- {cleaned}" for item in ingredients if (cleaned := _collapse(item))),
     ]
+    if meals:
+        lines.append(f"The recipes are for these meals: {', '.join(m.value for m in meals)}.")
+    if preferences:
+        words = ", ".join(_PREFERENCE_WORDS[preference] for preference in preferences)
+        lines.append(f"Prefer recipes that are: {words}.")
     domains = [cleaned for domain in exclude_domains if (cleaned := _collapse(domain))]
     if domains:
         lines.append("Do not use pages from these domains:")
@@ -414,9 +432,17 @@ def parse_dish_names(
 
 
 class FinderMixin:
-    """Holds the dish names the next searches avoid (ADR-023); empty by default."""
+    """Holds what the next searches say: dish names to avoid (ADR-023), and the preferences and
+    meals (ADR-030). All empty by default."""
 
     _avoided_dishes: tuple[str, ...] = ()
+    _preferences: tuple[Preference, ...] = ()
+    _meals: tuple[Meal, ...] = ()
+
+    def prefer(self, preferences: Sequence[Preference], meals: Sequence[Meal]) -> None:
+        """Replace the preferences and meals later searches state; empty clears; no request."""
+        self._preferences = tuple(preferences)
+        self._meals = tuple(meals)
 
     def avoid_dishes(self, dish_names: Sequence[str]) -> None:
         """Replace the names later searches avoid; empty clears; makes no request (ADR-023)."""

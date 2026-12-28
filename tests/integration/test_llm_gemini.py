@@ -18,7 +18,7 @@ from mealie_manager.clients.llm.base import (
 )
 from mealie_manager.clients.llm.gemini import GeminiUrlFinder
 from mealie_manager.domain.ingredients import IngredientLabel
-from mealie_manager.domain.levels import ai_levels
+from mealie_manager.domain.levels import Preference, ai_levels
 from mealie_manager.domain.models import Meal, ModelInfo, RecipeLabels, RecipeToClassify
 
 KEY = "AIza-secret-key-1234"
@@ -272,6 +272,29 @@ def test_request_prompt_has_no_dish_section_by_default(api: FakeGeminiApi) -> No
     api.reply(text('{"urls": []}'))
     api.finder().find_recipe_urls(["leek"], 3, [])
     assert "other dishes" not in api.body()["contents"][0]["parts"][0]["text"]
+
+
+def test_request_prompt_states_the_preferences_and_meals(api: FakeGeminiApi) -> None:
+    api.reply(text('{"urls": []}'))
+    finder = api.finder()
+    finder.prefer(tuple(Preference), (Meal.LUNCH, Meal.DINNER))
+    assert api.requests == []
+    finder.find_recipe_urls(["leek"], 3, [])
+    prompt = api.body()["contents"][0]["parts"][0]["text"]
+    for words in ("low in calories", "high in protein", "cheap to make", "lunch, dinner"):
+        assert words in prompt
+
+
+def test_prefer_without_preferences_adds_the_meals_line_only(api: FakeGeminiApi) -> None:
+    api.reply(text('{"urls": []}'))
+    finder = api.finder()
+    finder.find_recipe_urls(["leek"], 3, [])
+    plain = api.body()["contents"][0]["parts"][0]["text"]
+    finder.prefer((), (Meal.LUNCH, Meal.DINNER))
+    finder.find_recipe_urls(["leek"], 3, [])
+    lines = api.body()["contents"][0]["parts"][0]["text"].split("\n")
+    lines.remove("The recipes are for these meals: lunch, dinner.")
+    assert "\n".join(lines) == plain
 
 
 def test_request_uses_the_configured_timeout(api: FakeGeminiApi) -> None:

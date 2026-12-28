@@ -381,9 +381,11 @@ class SuggestionRepository:
         target_slot_id: int | None = None,
         status: str = "pending",
         mealie_recipe_id: str | None = None,
+        levels: Mapping[str, Mapping[str, str]] | None = None,
     ) -> int:
         """Store a suggestion as given; return its id."""
         row = Suggestion(
+            levels={name: dict(value) for name, value in (levels or {}).items()},
             plan_id=plan_id,
             url=url,
             domain=domain,
