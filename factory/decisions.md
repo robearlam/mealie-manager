@@ -1205,3 +1205,9 @@
 ## T083 Build (RUN-2026-12-28-T083-BUILD)
 
 - T083 (RUN-2026-12-28-T083-BUILD): The new-plan phone layout browser test now expects 13 tap targets, not 10 — the three Preferences checkboxes add three, and each is still checked for the 44 px minimum
+
+## T083 QA (RUN-2026-12-28-T083-QA)
+
+- T083 (RUN-2026-12-28-T083-QA): Web suggestion placement staying reuse-only on a preference plan is accepted for T083 although ADR-029 has place take library points — the task plan and decision log defer it to M18 (PRD 014 C4), where suggestions get levels; the M18 task plan must include it
+- T083 (RUN-2026-12-28-T083-QA): kJ figures and space or dot thousands separators giving wrong levels is left as is — ADR-029 fixes the first-number rule with the comma as the only thousands separator; changing it is a spec change, not a Build defect
+- T083 (RUN-2026-12-28-T083-QA): Lower cost alone favouring cooked slots over leftovers before cost levels exist is accepted — the task notes say every recipe scores 1 until T085 and ADR-029 says a ticked preference favours cooked slots
