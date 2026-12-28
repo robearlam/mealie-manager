@@ -1,14 +1,25 @@
 """Preference points rank above reuse, and a complete search matches brute force (ADR-029)."""
 
 import random
+from collections.abc import Sequence
+from dataclasses import replace
 from datetime import timedelta
 
 from mealie_manager.domain.ingredients import resolve
-from mealie_manager.domain.models import Meal, SlotKind
+from mealie_manager.domain.models import LeftoverMode, Meal, Recipe, SlotKind
 from mealie_manager.domain.planner import PlanOutcome, plan_meals
 from mealie_manager.domain.pointsbound import PointsBound
 from mealie_manager.domain.reuse import name_weights, reuse_score
-from tests.unit.test_planner_bound import PEOPLE, START, Assignment, Case, _brute_force, _case
+from mealie_manager.domain.slots import build_slots
+from tests.unit.test_planner_bound import (
+    BASES,
+    PEOPLE,
+    START,
+    Assignment,
+    Case,
+    _brute_force,
+    _case,
+)
 
 PointsKey = tuple[int, int, int, int]  # (empties, avoided, -points, -reuse): smaller is better
 
@@ -94,6 +105,129 @@ def test_no_points_leave_the_plan_and_the_search_unchanged() -> None:
             assert outcome.points == 0
 
 
+LONGER_SHAPES: tuple[tuple[int, tuple[Meal, ...], LeftoverMode], ...] = (
+    (5, (Meal.DINNER,), LeftoverMode.SAME_MEAL),
+    (6, (Meal.DINNER,), LeftoverMode.SAME_MEAL),
+    (3, (Meal.LUNCH, Meal.DINNER), LeftoverMode.NEXT_DAY_LUNCH),
+    (2, (Meal.BREAKFAST, Meal.LUNCH, Meal.DINNER), LeftoverMode.NEXT_DAY_LUNCH),
+)
+
+
+def _longer_case(number: int) -> Case:
+    """A case with leftovers over more slots than ``_case`` makes, and fewer recipes."""
+    rng = random.Random(f"longer {number}")  # noqa: S311 - seeded test data, not security
+    days, meals, leftovers = LONGER_SHAPES[number % len(LONGER_SHAPES)]
+    raw = [key for base in BASES for key in (base, f"fresh {base}")]
+    recipes = [
+        Recipe(
+            id=f"r{i}",
+            slug=f"r{i}",
+            name=f"r{i}",
+            servings=rng.choice((None, 2, 4, 4)),
+            org_url=None,
+            ingredient_keys=frozenset(rng.sample(raw, rng.randint(1, 4))),
+        )
+        for i in range(rng.randint(3, 4))
+    ]
+    ids = [recipe.id for recipe in recipes]
+    return replace(
+        _case(number),
+        recipes=recipes,
+        slots=build_slots(START, days, meals),
+        leftovers=leftovers,
+        avoid=frozenset(i for i in ids if rng.random() < 0.2),
+        no_repeat_days=rng.choice((0, 1, 2)),
+        last_cooked={
+            i: START - timedelta(days=rng.randint(1, 2)) for i in ids if rng.random() < 0.2
+        },
+        meal_fit={
+            i: frozenset(meal for meal in meals if rng.random() < 0.6)
+            for i in ids
+            if rng.random() < 0.3
+        },
+    )
+
+
+def test_longer_leftover_plans_with_points_match_a_brute_force_best() -> None:
+    for number in range(600):
+        case = _longer_case(number)
+        points = _points(case, number)
+        resolved = _resolved(case)
+        leaves = {
+            assignment: _key(case, assignment, points, resolved)
+            for assignment in _brute_force(case, resolved)
+        }
+        best = min(leaves.values())
+
+        outcome = _plan(case, number, points)
+
+        assert outcome.exhaustive, f"case {number}"
+        found = (outcome.empties, outcome.avoided, -outcome.points, -outcome.reuse)
+        assert found == best, f"case {number}"
+        assignment = tuple(
+            (planned.kind, None if planned.recipe is None else planned.recipe.id)
+            for planned in outcome.slots
+        )
+        assert leaves.get(assignment) == best, f"case {number}"
+
+
+def _dinner_bound(
+    slots: int, points: Sequence[int], claimers: Sequence[bool] | None = None
+) -> PointsBound:
+    """Consecutive dinners with same-meal leftover targets."""
+    return PointsBound(
+        points,
+        [frozenset(Meal)] * len(points),
+        [None] * len(points),
+        [START + timedelta(days=offset) for offset in range(slots)],
+        [Meal.DINNER] * slots,
+        0,
+        targets=[*range(1, slots), -1],
+        claimers=claimers,
+    )
+
+
+def test_bound_counts_claiming_cooks_as_two_slots_except_where_no_target_is_open() -> None:
+    four = _dinner_bound(4, [2] * 4, [True] * 4)
+    five = _dinner_bound(5, [2] * 5, [True] * 5)
+
+    # One cook for the last slot, then half the points per slot, rounded down.
+    assert (four.upper(0), five.upper(0)) == (5, 6)
+
+
+def test_bound_uses_plain_cooks_at_full_points() -> None:
+    mixed = _dinner_bound(4, [2] * 8, [True] * 4 + [False] * 4)
+    no_claimer = _dinner_bound(4, [2] * 4)
+
+    assert (mixed.upper(0), no_claimer.upper(0)) == (8, 8)
+
+
+def test_bound_counts_other_meals_claimers_as_one_slot_in_their_meal() -> None:
+    breakfast = frozenset({Meal.BREAKFAST})
+    dinner = frozenset({Meal.DINNER})
+    bound = PointsBound(
+        [2, 2, 2],
+        [breakfast, breakfast, dinner],
+        [None] * 3,
+        [START, START, START + timedelta(days=1)],
+        [Meal.BREAKFAST, Meal.DINNER, Meal.LUNCH],
+        0,
+        targets=[2, 2, -1],
+        claimers=[True] * 3,
+    )
+
+    assert bound.upper(0) == 4
+
+
+def test_bound_restores_its_value_after_unclaim() -> None:
+    bound = _dinner_bound(4, [2] * 4, [True] * 4)
+
+    bound.claim(3)
+    assert bound.upper(0) == 4
+    bound.unclaim(3)
+    assert bound.upper(0) == 5
+
+
 def test_bound_caps_cooks_by_the_no_repeat_window_and_history() -> None:
     dates = [START + timedelta(days=offset) for offset in range(3)]
     meals = [Meal.DINNER] * 3
@@ -114,8 +248,8 @@ def test_bound_tracks_uses_and_claimed_slots_and_undoes_them() -> None:
     assert bound.upper(0) == 4
     bound.use(0)
     assert bound.upper(1) == 1
-    bound.claim(Meal.DINNER)
+    bound.claim(1)
     assert bound.upper(1) == 0
-    bound.unclaim(Meal.DINNER)
+    bound.unclaim(1)
     bound.release(0)
     assert bound.upper(0) == 4

@@ -65,6 +65,46 @@ def test_500_recipes_with_preference_points_under_ten_seconds(
     assert outcome.empties == 0
 
 
+@pytest.mark.parametrize(
+    ("large_points", "small_points", "expected"),
+    # 14 cooks or leftovers at 2 points each; then 13 cooks of 3 and a last one of 4.
+    [(2, 2, 28), (4, 3, 43)],
+)
+def test_14_dinners_with_leftovers_reach_the_most_preference_points(
+    large_points: int, small_points: int, expected: int
+) -> None:
+    rng = random.Random(0)  # noqa: S311 - fixed seed for a synthetic library
+    pool = [f"ingredient {n}" for n in range(150)]
+    recipes = [
+        Recipe(
+            f"r{n}",
+            f"r{n}",
+            f"Recipe {n}",
+            4 if n % 2 == 0 else 2,
+            None,
+            frozenset(rng.sample(pool, rng.randint(5, 10))),
+        )
+        for n in range(200)
+    ]
+    points = {r.id: large_points if r.servings == 4 else small_points for r in recipes}
+    slots = build_slots(dt.date(2026, 12, 1), 14, [Meal.DINNER])
+
+    outcome = plan_meals(
+        recipes,
+        slots,
+        {"salt"},
+        1,
+        people=2,
+        leftovers=LeftoverMode.SAME_MEAL,
+        points=points,
+        monotonic=lambda: 0.0,
+        max_nodes=20_000,
+    )
+
+    assert outcome.points == expected
+    assert outcome.empties == 0
+
+
 def test_500_recipes_with_same_meal_leftovers_under_ten_seconds() -> None:
     rng = random.Random(0)  # noqa: S311 - fixed seed for a synthetic library
     pool = [f"ingredient {n}" for n in range(150)]

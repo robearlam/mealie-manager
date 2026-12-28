@@ -36,11 +36,28 @@ def _top(available: Sequence[int], wanted: int) -> int:
     return total
 
 
-class PointsBound:
-    """Cooks still available by points value, and slots still open per meal.
+def _best_slots(plain: Sequence[int], claiming: Sequence[int], slots: int, free: int) -> int:
+    """The points of the best use of ``slots``, where a claiming cook also fills a leftover slot.
 
-    The bound is the lower of a per-meal total and a whole-plan total, so it is never below what
-    the remaining slots can earn. Every change the search makes must be undone.
+    The ``free`` best claiming cooks, and every plain cook, fill one slot; every other claiming
+    cook fills two. Slots are filled fractionally, counted in half points and rounded down.
+    """
+    units = [0] * (2 * len(plain) - 1)
+    for points in range(len(plain) - 1, -1, -1):
+        alone = min(free, claiming[points])
+        free -= alone
+        units[2 * points] += plain[points] + alone
+        units[points] += 2 * (claiming[points] - alone)
+    return _top(units, slots) // 2
+
+
+class PointsBound:
+    """Cooks still available by points value, and which slots ahead are claimed by leftovers.
+
+    Cooks that can make leftovers (``claimers``) are kept apart: unless there is no open target
+    (``targets``, a slot index or -1 per slot) they use two slots. The bound is the lower of a
+    per-meal total and a whole-plan total, so it is never below what the remaining slots can
+    earn. Every change the search makes must be undone.
     """
 
     def __init__(
@@ -51,27 +68,31 @@ class PointsBound:
         slot_dates: Sequence[date],
         slot_meals: Sequence[Meal],
         no_repeat_days: int,
+        *,
+        targets: Sequence[int] | None = None,
+        claimers: Sequence[bool] | None = None,
     ) -> None:
         self._points = points
         self._fits = fits
+        self._slot_meals = tuple(slot_meals)
         self._meals = tuple(dict.fromkeys(slot_meals))
+        self._targets = tuple(targets) if targets is not None else (-1,) * len(slot_meals)
+        self._claimers = claimers if claimers is not None else (False,) * len(points)
         size = max(points) + 1
-        self._pool = [0] * size
-        self._by_meal = {meal: [0] * size for meal in self._meals}
+        # Indexed by whether the cook claims: (plain, claiming).
+        self._pool = ([0] * size, [0] * size)
+        self._by_meal = {meal: ([0] * size, [0] * size) for meal in self._meals}
         for i, value in enumerate(points):
             cap = _cap(fits[i], last_cook[i], slot_dates, slot_meals, no_repeat_days)
             self._add(i, value, cap)
-        self._slots_from = {meal: [0] * (len(slot_meals) + 1) for meal in self._meals}
-        for meal, counts in self._slots_from.items():
-            for depth in range(len(slot_meals) - 1, -1, -1):
-                counts[depth] = counts[depth + 1] + (slot_meals[depth] == meal)
-        self._claimed = dict.fromkeys(self._meals, 0)
+        self._claimed = [False] * len(slot_meals)
 
     def _add(self, index: int, points: int, cooks: int) -> None:
-        self._pool[points] += cooks
+        claims = self._claimers[index]
+        self._pool[claims][points] += cooks
         for meal in self._meals:
             if meal in self._fits[index]:
-                self._by_meal[meal][points] += cooks
+                self._by_meal[meal][claims][points] += cooks
 
     def use(self, index: int) -> None:
         self._add(index, self._points[index], -1)
@@ -79,19 +100,31 @@ class PointsBound:
     def release(self, index: int) -> None:
         self._add(index, self._points[index], 1)
 
-    def claim(self, meal: Meal) -> None:
-        """A leftover will take one slot of ``meal`` ahead."""
-        self._claimed[meal] += 1
+    def claim(self, slot: int) -> None:
+        """A leftover will take the slot at index ``slot``."""
+        self._claimed[slot] = True
 
-    def unclaim(self, meal: Meal) -> None:
-        self._claimed[meal] -= 1
+    def unclaim(self, slot: int) -> None:
+        self._claimed[slot] = False
 
     def upper(self, depth: int) -> int:
         """Most points the cooked slots from ``depth`` on can still add."""
-        per_meal = 0
-        wanted = 0
-        for meal in self._meals:
-            slots = self._slots_from[meal][depth] - self._claimed[meal]
-            per_meal += _top(self._by_meal[meal], slots)
-            wanted += slots
-        return min(per_meal, _top(self._pool, wanted))
+        slots = dict.fromkeys(self._meals, 0)
+        targets: set[int] = set()
+        same_meal: dict[Meal, set[int]] = {meal: set() for meal in self._meals}
+        for index in range(depth, len(self._slot_meals)):
+            if self._claimed[index]:
+                continue
+            meal = self._slot_meals[index]
+            slots[meal] += 1
+            target = self._targets[index]
+            if target >= 0 and not self._claimed[target]:
+                targets.add(target)
+                if self._slot_meals[target] == meal:
+                    same_meal[meal].add(target)
+        per_meal = sum(
+            _best_slots(*self._by_meal[meal], slots[meal], slots[meal] - len(same_meal[meal]))
+            for meal in self._meals
+        )
+        wanted = sum(slots.values())
+        return min(per_meal, _best_slots(*self._pool, wanted, wanted - len(targets)))
