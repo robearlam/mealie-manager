@@ -742,7 +742,7 @@ task = "T089"
 path = "tests/acceptance/test_f80_web_preferences.py"
 milestone = "M18"
 increment = 14
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-082"

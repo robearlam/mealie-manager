@@ -1262,3 +1262,18 @@
 ## T088 QA (RUN-2026-12-29-T088-QA)
 
 - T088 (RUN-2026-12-29-T088-QA): A preview that gives energy in kilojoules is read as kcal and can be dropped by Lower calorie; left as is for T088 (spec question, non-blocking) — PRD 014 N1 and ADR-029 fix the first-number rule and ADR-030 drops on the resulting level; handling kJ is a spec change, worth a follow-up because the effect is now exclusion and not only ranking
+
+## T089 Plan (RUN-2026-12-29-T089-PLAN)
+
+- T089 (RUN-2026-12-29-T089-PLAN): Suggestion cards show level chips whatever their status (pending, approved, auto-imported or denied) — PRD 014 N2 says each suggestion card shows them and names no exception
+- T089 (RUN-2026-12-29-T089-PLAN): In placement, a planned recipe missing from the library cache scores as levels not known, not 0 points — it matches how unknown levels score elsewhere and avoids offering a swap only because the recipe was deleted in Mealie
+- T089 (RUN-2026-12-29-T089-PLAN): On import only the suggestion's AI-sourced levels are written, and no row when it has none; source_updated is the date_updated of the detail put in the cache after ingredient parsing — ADR-029 names AI levels only, and the row counts as current only if the dates match
+
+## T089 Build (RUN-2026-12-29-T089-BUILD)
+
+- T089 (RUN-2026-12-29-T089-BUILD): The T084 approve test in test_plan_insights counts slot chips only and asserts the card chip separately — suggestion cards now show chips too (plan criterion 2)
+- T089 (RUN-2026-12-29-T089-BUILD): AT-081 set enabled = true in acceptance.toml although the plan leaves it to the factory — the Build stage rules require it and Build cannot advance without it
+
+## T089 QA (RUN-2026-12-29-T089-QA)
+
+- T089 (RUN-2026-12-29-T089-QA): Approving a card again after a failed read-back may replace levels that a later classification stored for that recipe; left as is for T089 (non-blocking) — ADR-029 and plan criterion 5 say the suggestion's AI levels are written on import, and it needs a failed read-back, a classification from another plan run and an unchanged date_updated; keeping a current row instead is a candidate follow-up

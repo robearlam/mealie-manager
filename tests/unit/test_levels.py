@@ -7,6 +7,7 @@ from mealie_manager.domain.levels import (
     Preference,
     RecipeLevels,
     ai_levels,
+    ai_only,
     calorie_level,
     first_number,
     level_record,
@@ -15,6 +16,7 @@ from mealie_manager.domain.levels import (
     poorly_matches,
     preference_points,
     protein_level,
+    recorded_levels,
     stored_levels,
 )
 
@@ -146,6 +148,18 @@ def test_one_wrong_end_among_several_preferences_is_a_poor_match() -> None:
     assert poorly_matches(levels, tuple(Preference))
     assert not poorly_matches(levels, (Preference.LOWER_CALORIE, Preference.HIGHER_PROTEIN))
     assert not poorly_matches(levels, ())
+
+
+def test_recorded_levels_reads_back_a_level_record() -> None:
+    levels = merge_levels(mealie_levels("350 kcal", None), ai_levels("high", None, "low"))
+    assert recorded_levels(level_record(levels)) == levels
+    assert recorded_levels({}) == RecipeLevels()
+
+
+def test_ai_only_drops_mealies_measures() -> None:
+    levels = merge_levels(mealie_levels("350 kcal", None), ai_levels(None, "high", "low"))
+    assert ai_only(levels) == ai_levels(None, "high", "low")
+    assert ai_only(mealie_levels("350 kcal", "32 g")) == RecipeLevels()
 
 
 def test_level_record_holds_known_measures_only() -> None:
