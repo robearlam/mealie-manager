@@ -184,7 +184,7 @@ class _Search:
         return plain, claimed
 
     def _outlook(self, depth: int, target: int) -> tuple[bool, int]:
-        """Whether ``target`` would be wasted without leftovers, and the points it could earn."""
+        """Whether to claim ``target`` before it is wasted, and the points it could earn."""
         if self.bound is None or target < 0:
             return False, 0
         return self.bound.target_outlook(depth, target)
@@ -192,15 +192,15 @@ class _Search:
     def _order(
         self, index: int, claims: bool, outlook: tuple[bool, int], gain: int
     ) -> tuple[bool, bool, int, bool, int]:
-        """Sort key: fills a wasted slot, avoidance, points (doubled), non-claiming, reuse gain.
+        """Sort key: claims a slot at risk, avoidance, points (doubled), non-claiming, reuse gain.
 
         A cook that claims a leftover is charged the points the claimed slot could otherwise earn,
         at most its own.
         """
-        short, earnable = outlook
+        claim_now, earnable = outlook
         points = self.lib.points[index]
         value = 2 * points - (min(points, earnable) if claims else 0)
-        return not (claims and short), self.lib.avoided[index], -value, claims, -gain
+        return not (claims and claim_now), self.lib.avoided[index], -value, claims, -gain
 
     def _gain(self, index: int) -> int:
         counts = self.counts

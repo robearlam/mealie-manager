@@ -74,6 +74,9 @@ class PointsBound:
     ) -> None:
         self._points = points
         self._fits = fits
+        self._last_cook = last_cook  # read live: the search updates it as it cooks
+        self._slot_dates = tuple(slot_dates)
+        self._no_repeat_days = no_repeat_days
         self._slot_meals = tuple(slot_meals)
         self._meals = tuple(dict.fromkeys(slot_meals))
         self._targets = tuple(targets) if targets is not None else (-1,) * len(slot_meals)
@@ -110,15 +113,44 @@ class PointsBound:
     def target_outlook(self, depth: int, target: int) -> tuple[bool, int]:
         """What the open slot ``target`` would get without the leftovers of the cook at ``depth``.
 
-        Whether cooks are too few for the open slots after ``depth`` (in the target's meal or the
-        whole plan), and the most points one cook could earn there.
+        Whether the cook at ``depth`` should make them because the slot may otherwise be wasted,
+        and the most points one cook could earn there. It should when too few cooks are possible
+        for the open slots after ``depth`` (in the target's meal or the whole plan), unless a later
+        slot can make the same leftovers at a lower cost in points.
         """
         meal = self._slot_meals[target]
         cooks = [sum(counts) for counts in zip(*self._by_meal[meal], strict=True)]
-        ahead = range(depth + 1, len(self._slot_meals))
-        open_meals = [self._slot_meals[i] for i in ahead if not self._claimed[i]]
-        short = open_meals.count(meal) > sum(cooks) or len(open_meals) > sum(map(sum, self._pool))
-        return short, max((points for points, count in enumerate(cooks) if count > 0), default=0)
+        earnable = max((points for points, count in enumerate(cooks) if count > 0), default=0)
+        ahead = [i for i in range(depth + 1, len(self._slot_meals)) if not self._claimed[i]]
+        short = self._too_few_cooks([i for i in ahead if self._slot_meals[i] == meal])
+        if not (short or self._too_few_cooks(ahead)):
+            return False, earnable
+        cost = self._claim_cost(depth)
+        later = (self._claim_cost(i) for i in ahead if self._targets[i] == target)
+        cheaper = cost is not None and any(c is not None and c < cost for c in later)
+        return not cheaper, earnable
+
+    def _too_few_cooks(self, slots: Sequence[int]) -> bool:
+        """Whether the no-repeat window allows fewer cooks than there are ``slots``."""
+        dates = [self._slot_dates[i] for i in slots]
+        meals = [self._slot_meals[i] for i in slots]
+        cooks = 0
+        for fits, last in zip(self._fits, self._last_cook, strict=True):
+            if cooks >= len(slots):
+                break
+            cooks += _cap(fits, last, dates, meals, self._no_repeat_days)
+        return cooks < len(slots)
+
+    def _claim_cost(self, slot: int) -> int | None:
+        """Points given up by making leftovers in ``slot``; None when no recipe can."""
+        day, meal = self._slot_dates[slot], self._slot_meals[slot]
+        best = claiming = -1
+        for i, points in enumerate(self._points):
+            if meal in self._fits[i] and is_allowed(self._last_cook[i], day, self._no_repeat_days):
+                best = max(best, points)
+                if self._claimers[i]:
+                    claiming = max(claiming, points)
+        return None if claiming < 0 else best - claiming
 
     def upper(self, depth: int) -> int:
         """Most points the cooked slots from ``depth`` on can still add."""
