@@ -25,6 +25,7 @@ from mealie_manager.domain.models import (
     NamedRef,
     ParsedIngredient,
     PlanRequest,
+    RecipeLabels,
     RecipeToClassify,
     ScrapePreview,
     SlotKind,
@@ -1312,9 +1313,7 @@ def test_no_write_transaction_is_open_during_network_calls(cenv: ClassifiedEnv) 
             return super().find_recipe_urls(ingredients, count, exclude_domains, exclude_urls)
 
     class Classifier(FakeClassifier):
-        def classify_recipes(
-            self, recipes: Sequence[RecipeToClassify]
-        ) -> dict[str, frozenset[Meal]]:
+        def classify_recipes(self, recipes: Sequence[RecipeToClassify]) -> dict[str, RecipeLabels]:
             unlocked("classify")
             return super().classify_recipes(recipes)
 

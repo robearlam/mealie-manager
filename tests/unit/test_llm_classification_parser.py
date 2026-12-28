@@ -14,7 +14,8 @@ from mealie_manager.clients.llm.base import (
     parse_recipe_labels,
 )
 from mealie_manager.domain.ingredients import IngredientLabel
-from mealie_manager.domain.models import Meal, RecipeToClassify
+from mealie_manager.domain.levels import ai_levels
+from mealie_manager.domain.models import Meal, RecipeLabels, RecipeToClassify
 
 NAME = "Anthropic"
 SECRET_TEXT = "reply-text-that-must-not-leak"
@@ -37,21 +38,47 @@ def ingredient(
 def test_valid_recipe_reply() -> None:
     reply = recipes_reply({"id": "a", "meals": ["dinner", "lunch"]}, {"id": "b", "meals": []})
     found = parse_recipe_labels(reply, ["a", "b"], NAME)
-    assert found == {"a": frozenset({Meal.DINNER, Meal.LUNCH}), "b": frozenset()}
+    assert found == {
+        "a": RecipeLabels(frozenset({Meal.DINNER, Meal.LUNCH})),
+        "b": RecipeLabels(frozenset()),
+    }
 
 
 def test_fenced_json_and_prose_around_json() -> None:
     body = recipes_reply({"id": "a", "meals": ["dinner"]})
     fenced = f"Here you go:\n```json\n{body}\n```\nEnjoy"
     prose = f"Sure! {body} Hope that helps."
-    assert parse_recipe_labels(fenced, ["a"], NAME) == {"a": frozenset({Meal.DINNER})}
-    assert parse_recipe_labels(prose, ["a"], NAME) == {"a": frozenset({Meal.DINNER})}
+    assert parse_recipe_labels(fenced, ["a"], NAME) == {"a": RecipeLabels(frozenset({Meal.DINNER}))}
+    assert parse_recipe_labels(prose, ["a"], NAME) == {"a": RecipeLabels(frozenset({Meal.DINNER}))}
 
 
 @pytest.mark.parametrize("bad", ["brunch", "Dinner", 1, None, ["dinner"]])
 def test_a_bad_meal_drops_the_entry(bad: object) -> None:
     reply = recipes_reply({"id": "a", "meals": ["dinner", bad]}, {"id": "b", "meals": ["lunch"]})
-    assert parse_recipe_labels(reply, ["a", "b"], NAME) == {"b": frozenset({Meal.LUNCH})}
+    assert parse_recipe_labels(reply, ["a", "b"], NAME) == {
+        "b": RecipeLabels(frozenset({Meal.LUNCH}))
+    }
+
+
+def test_levels_are_parsed_and_a_missing_one_is_not_known() -> None:
+    reply = recipes_reply({"id": "a", "meals": ["dinner"], "calorie": "low", "cost": "high"})
+    found = parse_recipe_labels(reply, ["a"], NAME)
+    assert found["a"].levels == ai_levels("low", None, "high")
+    assert found["a"].levels.protein is None
+
+
+@pytest.mark.parametrize("bad", ["very low", "Low", 1, None, ["low"]])
+def test_a_bad_level_is_not_known_and_the_rest_is_kept(bad: object) -> None:
+    entry = {"id": "a", "meals": ["dinner"], "calorie": bad, "protein": "medium", "cost": "low"}
+    found = parse_recipe_labels(recipes_reply(entry), ["a"], NAME)
+    assert found["a"].meals == frozenset({Meal.DINNER})
+    assert found["a"].levels == ai_levels(None, "medium", "low")
+    assert found["a"].levels.calorie is None
+
+
+def test_bad_meals_drop_the_entry_even_with_good_levels() -> None:
+    entry = {"id": "a", "meals": "dinner", "calorie": "low", "protein": "high", "cost": "low"}
+    assert parse_recipe_labels(recipes_reply(entry), ["a"], NAME) == {}
 
 
 def test_meals_must_be_a_list() -> None:
@@ -67,7 +94,9 @@ def test_unknown_non_string_and_duplicate_ids() -> None:
         {"id": "a", "meals": ["dinner"]},
         "not an object",
     )
-    assert parse_recipe_labels(reply, ["a", "7"], NAME) == {"a": frozenset({Meal.BREAKFAST})}
+    assert parse_recipe_labels(reply, ["a", "7"], NAME) == {
+        "a": RecipeLabels(frozenset({Meal.BREAKFAST}))
+    }
 
 
 def test_extra_fields_are_never_returned() -> None:
@@ -78,7 +107,7 @@ def test_extra_fields_are_never_returned() -> None:
         }
     )
     found = parse_recipe_labels(reply, ["a"], NAME)
-    assert found == {"a": frozenset({Meal.DINNER})}
+    assert found == {"a": RecipeLabels(frozenset({Meal.DINNER}))}
     assert SECRET_TEXT not in repr(found)
 
 

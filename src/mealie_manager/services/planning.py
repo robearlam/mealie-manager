@@ -47,6 +47,7 @@ from mealie_manager.services.classification import (
     ClassificationResult,
     ClassificationService,
     failure_message,
+    with_ai_levels,
 )
 from mealie_manager.services.library import LibraryService
 from mealie_manager.services.progress import NO_PROGRESS, ProgressReporter, RunStep
@@ -212,12 +213,14 @@ class PlanService:
     ) -> PlanOutcome:
         """Run the planner with the stored settings and Mealie's history (F04, F12).
 
-        ``classification`` gives the AI meal fit (C4); its ingredient labels are for reuse (T036).
+        ``classification`` gives the AI meal fit (C4), its levels fill Mealie's gaps (F79), and
+        its ingredient labels are for reuse (T036).
         ``avoid`` holds recipe ids to use only where nothing else fills a slot (F25).
         ``preferences`` rank recipes by their levels, ahead of reuse (F76).
         """
         settings = self._settings.get()
         no_repeat_days = settings.no_repeat_days
+        recipes = with_ai_levels(recipes, classification)
         return plan_meals(
             recipes,
             slots,
@@ -393,7 +396,10 @@ class PlanService:
         servings = {recipe.id: recipe.servings for recipe in cached}
         staples = self._settings.get().staples
         ignore = staple_set(staples)
-        labels = self._classification.labels().ingredients if self._classification else {}
+        classified = (
+            self._classification.labels() if self._classification else ClassificationResult()
+        )
+        labels = classified.ingredients
         # Resolved names (canonical when classified, staples dropped), the planner's own view (C5).
         recipe_keys = {
             recipe.id: frozenset(resolve(recipe.ingredient_keys, labels, ignore))
@@ -407,7 +413,7 @@ class PlanService:
         insights = plan_insights(states, recipe_keys, staples)
         counts = dict(insights.shared_counts)
         targets = {row.id: (row.date, row.meal) for row in rows}
-        levels = {recipe.id: recipe.levels for recipe in cached}
+        levels = {recipe.id: recipe.levels for recipe in with_ai_levels(cached, classified)}
         preferences = tuple(Preference(value) for value in plan.preferences)
         slots = tuple(
             SlotView(

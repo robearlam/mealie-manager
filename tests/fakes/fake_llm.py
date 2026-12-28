@@ -18,7 +18,13 @@ from mealie_manager.clients.llm.base import (
 from mealie_manager.clients.llm.registry import PROVIDERS
 from mealie_manager.domain.dishes import normalise_dish
 from mealie_manager.domain.ingredients import IngredientLabel
-from mealie_manager.domain.models import MEAL_ORDER, Meal, ModelInfo, RecipeToClassify
+from mealie_manager.domain.models import (
+    MEAL_ORDER,
+    Meal,
+    ModelInfo,
+    RecipeLabels,
+    RecipeToClassify,
+)
 
 HOSTILE_TEXT = "HOSTILE-reply-text-9d2f61c4-must-never-be-stored"
 
@@ -152,6 +158,18 @@ class FakeClassifier:
     fail_dishes: bool = False
     dishes_cut_off_above: int | None = None
     _dish_names: dict[str, str] = field(default_factory=dict)
+    _levels: dict[str, dict[str, str]] = field(default_factory=dict)
+
+    def levels(
+        self,
+        name: str,
+        calorie: str | None = None,
+        protein: str | None = None,
+        cost: str | None = None,
+    ) -> None:
+        """Script a recipe's raw level words; an unscripted one is left out of the reply."""
+        words = {"calorie": calorie, "protein": protein, "cost": cost}
+        self._levels[name] = {key: word for key, word in words.items() if word is not None}
 
     def dish_name(self, title: str, name: str) -> None:
         """Script the dish name of a recipe or page title (ADR-023)."""
@@ -200,12 +218,16 @@ class FakeClassifier:
     def _hostile_entry(self, extra: Mapping[str, object]) -> dict[str, object]:
         return {**extra, "notes": self.hostile_text}
 
-    def classify_recipes(self, recipes: Sequence[RecipeToClassify]) -> dict[str, frozenset[Meal]]:
+    def classify_recipes(self, recipes: Sequence[RecipeToClassify]) -> dict[str, RecipeLabels]:
         if not recipes:
             return {}
         self._attempt("recipes", [recipe.name for recipe in recipes])
         entries = [
-            {"id": recipe.id, "meals": [m.value for m in self._meals_for(recipe.name)]}
+            {
+                "id": recipe.id,
+                "meals": [m.value for m in self._meals_for(recipe.name)],
+                **self._levels.get(recipe.name, {}),
+            }
             for recipe in recipes
         ]
         reply: dict[str, object] = {"recipes": entries}

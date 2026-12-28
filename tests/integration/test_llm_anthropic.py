@@ -19,7 +19,8 @@ from mealie_manager.clients.llm.base import (
     LlmUnavailableError,
 )
 from mealie_manager.domain.ingredients import IngredientLabel
-from mealie_manager.domain.models import Meal, ModelInfo, RecipeToClassify
+from mealie_manager.domain.levels import ai_levels
+from mealie_manager.domain.models import Meal, ModelInfo, RecipeLabels, RecipeToClassify
 
 KEY = "sk-ant-secret-key-1234"
 BODY_MARKER = "provider-body-secret"
@@ -302,6 +303,11 @@ INGREDIENTS_REPLY = (
 DISHES_REPLY = '{"dishes": [{"id": "r1", "dish_name": "Leek Soup"}]}'
 TO_CLASSIFY = [RecipeToClassify("r1", "Leek soup", ("leek",))]
 DISH_ITEMS = [("r1", "Easy Leek soup")]
+LEVELS_REPLY = (
+    '{"recipes": [{"id": "r1", "meals": ["dinner"], '
+    '"calorie": "low", "protein": "high", "cost": "medium"}]}'
+)
+LEVEL_PROMPT_TEXT = ("400", "650", "10 g", "25 g", "cost per serving", "buying the ingredients")
 
 
 def test_classify_recipes_sends_one_request_with_the_model_and_no_tools(
@@ -309,12 +315,21 @@ def test_classify_recipes_sends_one_request_with_the_model_and_no_tools(
 ) -> None:
     api.respond("POST", "/v1/messages", 200, message(text(RECIPES_REPLY)))
     found = api.finder().classify_recipes(TO_CLASSIFY)
-    assert found == {"r1": frozenset({Meal.DINNER})}
+    assert found == {"r1": RecipeLabels(frozenset({Meal.DINNER}))}
     assert len(api.requests) == 1
     body = api.body()
     assert body["model"] == "model-x"
     assert "tools" not in body
     assert "Leek soup" in body["messages"][0]["content"]
+
+
+def test_classify_recipes_asks_for_and_parses_the_three_levels(api: FakeAnthropicApi) -> None:
+    api.respond("POST", "/v1/messages", 200, message(text(LEVELS_REPLY)))
+    found = api.finder().classify_recipes(TO_CLASSIFY)
+    assert found["r1"].levels == ai_levels("low", "high", "medium")
+    prompt = api.body()["messages"][0]["content"]
+    for wanted in LEVEL_PROMPT_TEXT:
+        assert wanted in prompt
 
 
 def test_classify_ingredients_sends_one_request_and_parses_labels(api: FakeAnthropicApi) -> None:
@@ -417,5 +432,5 @@ def test_hostile_classification_reply_keeps_labels_only(api: FakeAnthropicApi) -
     )
     api.respond("POST", "/v1/messages", 200, message(text(hostile)))
     found = api.finder().classify_recipes(TO_CLASSIFY)
-    assert found == {"r1": frozenset({Meal.DINNER})}
+    assert found == {"r1": RecipeLabels(frozenset({Meal.DINNER}))}
     assert "HOSTILE" not in repr(found)

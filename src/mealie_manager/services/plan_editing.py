@@ -21,7 +21,11 @@ from mealie_manager.domain.mealfit import meal_fits
 from mealie_manager.domain.models import LeftoverMode, Meal, Recipe, SlotKind
 from mealie_manager.domain.reuse import name_weights, reuse_with_each
 from mealie_manager.domain.variety import swap_options
-from mealie_manager.services.classification import ClassificationResult, ClassificationService
+from mealie_manager.services.classification import (
+    ClassificationResult,
+    ClassificationService,
+    with_ai_levels,
+)
 from mealie_manager.services.library import LibraryService
 from mealie_manager.services.planning import history_for
 
@@ -82,12 +86,12 @@ class PlanEditService:
         for row in self._plans.slots(plan.id):
             if row.id != slot.id and row.kind == SlotKind.RECIPE.value and row.mealie_recipe_id:
                 plan_cooks.setdefault(row.mealie_recipe_id, []).append(row.date)
-        cached = self._library.cached()
         labels = (
             self._classification.labels()
             if self._classification is not None
             else ClassificationResult()
         )
+        cached = with_ai_levels(self._library.cached(), labels)
         return swap_options(
             cached,
             slot.date,

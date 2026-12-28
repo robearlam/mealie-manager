@@ -6,9 +6,11 @@ from mealie_manager.domain.levels import (
     MeasureLevel,
     Preference,
     RecipeLevels,
+    ai_levels,
     calorie_level,
     first_number,
     mealie_levels,
+    merge_levels,
     preference_points,
     protein_level,
     stored_levels,
@@ -70,6 +72,26 @@ def test_mealie_and_stored_levels_carry_their_source() -> None:
     assert stored_levels("low", "high") == expected
     assert mealie_levels(None, "n/a") == RecipeLevels()
     assert stored_levels(None, None) == RecipeLevels()
+
+
+def test_ai_levels_count_exact_level_words_only() -> None:
+    assert ai_levels("low", "medium", "high") == RecipeLevels(
+        calorie=MeasureLevel(Level.LOW, LevelSource.AI),
+        protein=MeasureLevel(Level.MEDIUM, LevelSource.AI),
+        cost=MeasureLevel(Level.HIGH, LevelSource.AI),
+    )
+    assert ai_levels("Low", "very low", " high") == RecipeLevels()
+    assert ai_levels(1, None, ["low"]) == RecipeLevels()
+
+
+def test_merged_levels_keep_mealies_figure_and_fill_the_gaps_from_the_ai() -> None:
+    merged = merge_levels(mealie_levels("700", None), ai_levels("low", "high", "low"))
+    assert merged == RecipeLevels(
+        calorie=MeasureLevel(Level.HIGH, LevelSource.MEALIE),
+        protein=MeasureLevel(Level.HIGH, LevelSource.AI),
+        cost=MeasureLevel(Level.LOW, LevelSource.AI),
+    )
+    assert merge_levels(RecipeLevels(), RecipeLevels()) == RecipeLevels()
 
 
 @pytest.mark.parametrize("source", list(LevelSource))
