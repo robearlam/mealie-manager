@@ -47,6 +47,19 @@ def tid(name: str) -> str:
     return f'[data-testid="{name}"]'
 
 
+PLAN_TIMEOUT_MS = 30_000
+
+
+def wait_for_plan(page: Page) -> None:
+    """Wait for a run to end on the plan: no overlay, and the plan grid showing.
+
+    Call it when the page has no plan grid yet (Make plan) or after the overlay has been seen
+    (Regenerate); otherwise it can return before the run has started.
+    """
+    expect(page.locator(tid("run-overlay"))).to_have_count(0, timeout=PLAN_TIMEOUT_MS)
+    expect(page.locator(tid("plan-grid"))).to_be_visible(timeout=PLAN_TIMEOUT_MS)
+
+
 def commit_plan_field(page: Page, selector: str, value: str) -> None:
     """Fill a plan-form field and wait until the HTMX re-render of the form has landed."""
     # The outerHTML swap replaces the form node, so the marker vanishing proves the swap is done.

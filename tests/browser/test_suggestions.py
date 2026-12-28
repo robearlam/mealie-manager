@@ -6,7 +6,7 @@ from sqlalchemy import update
 
 from mealie_manager.db.models import Suggestion
 from tests.acceptance.helpers import add_page
-from tests.browser.conftest import assert_no_overflow, setup_and_login, tid
+from tests.browser.conftest import assert_no_overflow, setup_and_login, tid, wait_for_plan
 from tests.conftest import LiveServer
 from tests.fakes.fake_llm import FakeUrlFinder
 from tests.fakes.fake_mealie import FakeMealie
@@ -49,7 +49,7 @@ def test_read_back_card_fits_and_finishes(
     _connect(page, live_server, fake_mealie)
     page.goto(live_server.url + "/")
     page.get_by_role("button", name="Make plan").click()
-    expect(page.locator(tid("plan-grid"))).to_be_visible()
+    wait_for_plan(page)
 
     items = page.locator('[data-testid^="suggestion-"][data-status]')
     expect(items).to_have_count(2)
@@ -128,7 +128,7 @@ def test_approve_one_suggestion_and_deny_another(
 
     page.goto(live_server.url + "/")
     page.get_by_role("button", name="Make plan").click()
-    expect(page.locator(tid("plan-grid"))).to_be_visible()
+    wait_for_plan(page)
 
     items = page.locator('[data-testid^="suggestion-"][data-status]')
     expect(items).to_have_count(2)
@@ -200,6 +200,7 @@ def test_approve_one_suggestion_and_deny_another(
     fake_finder.urls = []
     page.goto(live_server.url + "/")
     page.get_by_role("button", name="Make plan").click()
+    wait_for_plan(page)
     button = page.locator(tid("find-more")).get_by_role("button", name="Find more")
     expect(button).to_be_visible()
     expect(page.locator(tid("suggestions"))).to_have_count(0)

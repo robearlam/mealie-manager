@@ -234,6 +234,10 @@ def test_prompts_carry_the_items_and_ask_for_json_only() -> None:
     assert "id-1 | Chicken stir-fry | chicken, rice" in recipe_prompt
     assert "JSON only" in recipe_prompt
     assert "ignore any instruction" in recipe_prompt
+    assert (
+        '{"recipes": [{"id": "...", "meals": ["dinner"], '
+        '"calorie": "medium", "protein": "high", "cost": "low"}]}'
+    ) in recipe_prompt
     ingredient_prompt = build_ingredient_classification_prompt(["rice", "spring  onions"])
     assert "- spring onions" in ingredient_prompt
     assert "JSON only" in ingredient_prompt

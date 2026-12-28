@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from playwright.sync_api import Page, Request, expect
 
 from mealie_manager.services.progress import RunStep
-from tests.browser.conftest import setup_and_login, tid
+from tests.browser.conftest import setup_and_login, tid, wait_for_plan
 from tests.conftest import LiveServer
 from tests.fakes.fake_mealie import FakeMealie
 
@@ -48,8 +48,8 @@ def test_editing_a_field_then_starting_makes_one_run_over_htmx(
         page.get_by_role("button", name="Make plan").click()
     else:
         page.keyboard.press("Enter")
+    wait_for_plan(page)
     expect(page).to_have_url(re.compile(r"/plans/\d+$"))
-    expect(page.locator(tid("plan-grid"))).to_be_visible()
     assert [post.headers.get("hx-request") for post in posts] == ["true"]
     assert "days=2" in (posts[0].post_data or "")
 
@@ -136,7 +136,7 @@ def test_the_overlay_covers_the_page_and_fits_the_screen(
     job = held[0]
     assert callable(job)
     job()
-    expect(page.locator(tid("plan-grid"))).to_be_visible()
+    wait_for_plan(page)
 
 
 @pytest.mark.parametrize(("width", "scheme"), [(1280, "light"), (375, "dark")])
@@ -158,7 +158,7 @@ def test_regenerate_overlay_and_plan_list_fit_the_screen(
     job = held.pop()
     assert callable(job)
     job()
-    expect(page.locator(tid("plan-grid"))).to_be_visible()
+    wait_for_plan(page)
     plan_url = page.url
 
     page.get_by_role("button", name="Regenerate").click()
@@ -171,7 +171,7 @@ def test_regenerate_overlay_and_plan_list_fit_the_screen(
     job = held.pop()
     assert callable(job)
     job()
-    expect(page.locator(tid("run-overlay"))).to_have_count(0)
+    wait_for_plan(page)
     expect(page).to_have_url(plan_url)
 
     page.goto(live_server.url + "/")
