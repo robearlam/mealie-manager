@@ -6,10 +6,34 @@ from dataclasses import dataclass
 
 from mealie_manager.domain.edits import SlotKey, SlotState
 from mealie_manager.domain.ingredients import staple_set
+from mealie_manager.domain.levels import LevelSource, Preference, RecipeLevels, wanted_level
 from mealie_manager.domain.models import Placement, SlotKind
 from mealie_manager.domain.suggestions import union_keys
 
 _MINUS = chr(0x2212)
+_MEASURES = {
+    Preference.LOWER_CALORIE: "calorie",
+    Preference.HIGHER_PROTEIN: "protein",
+    Preference.LOWER_COST: "cost",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class LevelChip:
+    """One level of a planned recipe, in words."""
+
+    measure: str
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class PreferenceFigure:
+    """``matching`` of ``cooked`` meals are at the level a preference wants."""
+
+    preference: Preference
+    matching: int
+    cooked: int
+    words: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +72,45 @@ def plan_insights(
             counts.update(set(recipe_keys.get(slot.recipe_id, ())) - ignore)
     shared = tuple(sorted((key, n) for key, n in counts.items() if n >= 2))
     return PlanInsights(len(counts), shared, leftovers)
+
+
+def level_chips(levels: RecipeLevels, preferences: Collection[Preference]) -> tuple[LevelChip, ...]:
+    """A chip for each chosen preference whose level is known, in fixed order (F78)."""
+    chips: list[LevelChip] = []
+    for preference in Preference:
+        if preference not in preferences:
+            continue
+        measure, _ = wanted_level(levels, preference)
+        if measure is None:
+            continue
+        name = _MEASURES[preference]
+        estimate = " (est.)" if measure.source is LevelSource.AI else ""
+        text = f"{measure.level.value.capitalize()} {name}{estimate}"
+        chips.append(LevelChip(name, text))
+    return tuple(chips)
+
+
+def preference_figures(
+    slots: Sequence[SlotState],
+    recipe_levels: Mapping[str, RecipeLevels],
+    preferences: Collection[Preference],
+) -> tuple[PreferenceFigure, ...]:
+    """For each chosen preference, how many cooked meals are at the wanted level (F78)."""
+    cooked = [
+        recipe_levels.get(slot.recipe_id, RecipeLevels())
+        for slot in slots
+        if slot.kind is SlotKind.RECIPE and slot.recipe_id is not None
+    ]
+    figures: list[PreferenceFigure] = []
+    for preference in Preference:
+        if preference not in preferences:
+            continue
+        _, best = wanted_level(RecipeLevels(), preference)
+        measures = (wanted_level(levels, preference)[0] for levels in cooked)
+        matching = sum(measure is not None and measure.level is best for measure in measures)
+        words = f"{best.value} {_MEASURES[preference]}"
+        figures.append(PreferenceFigure(preference, matching, len(cooked), words))
+    return tuple(figures)
 
 
 def suggestion_saving(

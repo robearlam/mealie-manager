@@ -18,12 +18,16 @@ from mealie_manager.domain.domains import list_site
 from mealie_manager.domain.edits import SlotState
 from mealie_manager.domain.ingredients import IngredientLabel, resolve, staple_set
 from mealie_manager.domain.insights import (
+    LevelChip,
     PlanInsights,
+    PreferenceFigure,
     format_saving,
+    level_chips,
     plan_insights,
+    preference_figures,
     suggestion_saving,
 )
-from mealie_manager.domain.levels import Preference, preference_points
+from mealie_manager.domain.levels import Preference, RecipeLevels, preference_points
 from mealie_manager.domain.mealfit import meal_fits
 from mealie_manager.domain.models import (
     MEAL_ORDER,
@@ -72,6 +76,7 @@ class SlotView:
     servings: int | None = None
     shared: tuple[tuple[str, int], ...] = ()
     leftover_from: tuple[dt.date, str] | None = None
+    chips: tuple[LevelChip, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +123,7 @@ class PlanView:
     classification_failed: bool = False
     ingredients_failed: bool = False
     preferences: tuple[Preference, ...] = ()
+    figures: tuple[PreferenceFigure, ...] = ()
 
     @property
     def end(self) -> dt.date:
@@ -401,6 +407,8 @@ class PlanService:
         insights = plan_insights(states, recipe_keys, staples)
         counts = dict(insights.shared_counts)
         targets = {row.id: (row.date, row.meal) for row in rows}
+        levels = {recipe.id: recipe.levels for recipe in cached}
+        preferences = tuple(Preference(value) for value in plan.preferences)
         slots = tuple(
             SlotView(
                 row.date,
@@ -417,6 +425,9 @@ class PlanService:
                 targets.get(row.leftover_of_slot_id)
                 if row.kind == SlotKind.LEFTOVER.value and row.leftover_of_slot_id is not None
                 else None,
+                chips=level_chips(levels.get(row.mealie_recipe_id, RecipeLevels()), preferences)
+                if row.kind == SlotKind.RECIPE.value and row.mealie_recipe_id
+                else (),
             )
             for row in rows
         )
@@ -432,7 +443,8 @@ class PlanService:
             exhaustive=plan.exhaustive,
             classification_failed=plan.classification_failed,
             ingredients_failed=plan.ingredients_failed,
-            preferences=tuple(Preference(value) for value in plan.preferences),
+            preferences=preferences,
+            figures=preference_figures(states, levels, preferences),
             insights=insights,
             suggestions=self._suggestion_views(
                 plan_id, states, recipe_keys, staples, targets, labels

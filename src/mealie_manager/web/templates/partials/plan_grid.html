@@ -10,6 +10,7 @@
     <p class="stat"><span class="stat-num" data-testid="summary-to-buy">{{ plan.insights.to_buy }}</span> <span class="stat-label">{{ "ingredient" if plan.insights.to_buy == 1 else "ingredients" }} to buy</span></p>
     <p class="stat"><span class="stat-num" data-testid="summary-shared">{{ plan.insights.shared | length }}</span> <span class="stat-label">shared across meals</span></p>
     <p class="stat stat-leftovers"><span class="stat-num" data-testid="summary-leftovers">{{ plan.insights.leftovers }}</span> <span class="stat-label">{{ "meal" if plan.insights.leftovers == 1 else "meals" }} from leftovers</span></p>
+    {% for figure in plan.figures %}<p class="stat" data-testid="summary-{{ figure.preference.replace('_', '-') }}"><span class="stat-num">{{ figure.matching }} of {{ figure.cooked }}</span> <span class="stat-label">meals {{ figure.words }}</span></p>{% endfor %}
     {% if plan.suggestions %}<div class="summary-callout"><span>{{ plan.suggestions | length }} web {{ "suggestion" if plan.suggestions | length == 1 else "suggestions" }}</span> <a href="#suggestions" data-testid="summary-review">Review</a></div>{% endif %}
   </div>
   <table class="plan-grid" data-testid="plan-grid">
@@ -34,6 +35,7 @@
           {% elif slot.recipe_name %}<span class="name">{{ slot.recipe_name }}</span>{% if slot.note %} <small class="slot-note" data-testid="slot-note">{{ slot.note }}</small>{% endif %}
           {% if slot.kind == "recipe" %}
           <small class="slot-servings data">{% if slot.servings %}serves {{ slot.servings }} · {% endif %}cooking for {{ plan.people }}</small>
+          {% if slot.chips %}<ul class="level-chips">{% for chip in slot.chips %}<li class="level-chip" data-testid="level-{{ chip.measure }}">{{ chip.text }}</li>{% endfor %}</ul>{% endif %}
           {% if slot.shared %}<ul class="chips">{% for key, count in slot.shared %}<li class="chip" data-testid="shared-{{ key }}">{{ key }} ×{{ count }}</li>{% endfor %}</ul>{% endif %}
           {% endif %}
           {% else %}<span class="slot-empty-text">{{ no_recipe_text }}</span>{% endif %}

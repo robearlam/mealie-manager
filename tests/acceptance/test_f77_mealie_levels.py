@@ -32,7 +32,6 @@ def _detail_reads(fake_mealie: Any) -> int:
     )
 
 
-@pytest.mark.skip(reason="pending: F77 levels from Mealie")
 def test_f77_figures_give_levels_that_are_not_estimates(logged_in_client, fake_mealie):
     """PRD N1: calories `350 kcal` and protein `32 g` → calorie low, protein high, neither marked
     as an estimate. Nothing is written back to Mealie."""
@@ -42,7 +41,6 @@ def test_f77_figures_give_levels_that_are_not_estimates(logged_in_client, fake_m
     assert fake_mealie.writes == []
 
 
-@pytest.mark.skip(reason="pending: F77 levels from Mealie")
 @pytest.mark.parametrize(
     ("value", "expected"),
     [
@@ -63,7 +61,6 @@ def test_f77_calorie_thresholds(logged_in_client, fake_mealie, value, expected):
     assert found == {"calorie": expected}
 
 
-@pytest.mark.skip(reason="pending: F77 levels from Mealie")
 @pytest.mark.parametrize(
     ("value", "expected"),
     [
@@ -81,7 +78,6 @@ def test_f77_protein_thresholds(logged_in_client, fake_mealie, value, expected):
     assert found == {"protein": expected}
 
 
-@pytest.mark.skip(reason="pending: F77 levels from Mealie")
 def test_f77_no_number_and_no_provider_means_not_known(logged_in_client, fake_mealie):
     """PRD N1: calories `n/a` and no protein value, no provider linked → calorie and protein not
     known."""
@@ -90,7 +86,6 @@ def test_f77_no_number_and_no_provider_means_not_known(logged_in_client, fake_me
     assert found == {}
 
 
-@pytest.mark.skip(reason="pending: F77 levels from Mealie")
 def test_f77_the_first_plan_after_the_upgrade_reads_every_recipe_once(
     logged_in_client, fake_mealie, reset_nutrition_reread
 ):

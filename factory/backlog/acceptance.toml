@@ -715,7 +715,7 @@ task = "T084"
 path = "tests/acceptance/test_f77_mealie_levels.py"
 milestone = "M17"
 increment = 14
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-079"
@@ -724,7 +724,7 @@ task = "T084"
 path = "tests/acceptance/test_f78_level_chips.py"
 milestone = "M17"
 increment = 14
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-080"
