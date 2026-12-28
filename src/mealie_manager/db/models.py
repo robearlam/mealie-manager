@@ -117,6 +117,10 @@ class Suggestion(Base):
     # set once Mealie returns the slug; the import is then done (ADR-018)
     imported_slug: Mapped[str | None] = mapped_column(String, nullable=True)
     readback_error: Mapped[str | None] = mapped_column(String, nullable=True)
+    # known levels only: {"calorie": {"level": "low", "source": "mealie"}} (ADR-030)
+    levels: Mapped[dict[str, dict[str, str]]] = mapped_column(
+        JSON, nullable=False, server_default=text("'{}'")
+    )
 
 
 class DeniedUrl(Base):

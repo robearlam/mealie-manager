@@ -240,6 +240,7 @@ def _scrape_preview(body: dict[str, Any], url: str) -> ScrapePreview:
         ingredients=ingredients,
         servings=_servings(body.get("recipeServings")) or _yield_servings(body.get("recipeYield")),
         url=url,
+        nutrition=_nutrition(body.get("nutrition")),
     )
 
 

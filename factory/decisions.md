@@ -1251,3 +1251,14 @@
 ## T086 QA (RUN-2026-12-29-T086-QA)
 
 - T086 (RUN-2026-12-29-T086-QA): The 5 s run-step waits and the 10 s search release in test_run_flows stay unchanged; correctness-pass findings on them are non-blocking follow-ups — criterion 1 covers waits for the finished plan, and the plan already recorded that held-run waits are out of scope
+
+## T088 Plan (RUN-2026-12-29-T088-PLAN)
+
+- T088 (RUN-2026-12-29-T088-PLAN): The search prompt adds two lines after the ingredient list, only when there is something to say: 'The recipes are for these meals: lunch, dinner.' and 'Prefer recipes that are: high in protein, cheap to make.' - ADR-030 fixes the words but not the sentences, and empty values must leave the prompt unchanged for the earlier tests
+- T088 (RUN-2026-12-29-T088-PLAN): Each stored suggestion keeps every known level (calorie, protein, cost) whatever is ticked; unknown measures are left out of the JSON - the PRD gives every preview levels, and T089 decides which chips show
+- T088 (RUN-2026-12-29-T088-PLAN): The meals and preferences given to the finder come from the stored plan row, not from its slots - it is what the user ticked, and is the same for Make plan, Regenerate and Find more
+- T088 (RUN-2026-12-29-T088-PLAN): The live Make plan smoke test reports preview nutrition by spying on MealieClient.test_scrape and raising a warning with the counts before it asserts, without failing when none carried it - a warning shows in the pytest summary without -s, and Mealie returning no nutrition is allowed by ADR-030
+
+## T088 QA (RUN-2026-12-29-T088-QA)
+
+- T088 (RUN-2026-12-29-T088-QA): A preview that gives energy in kilojoules is read as kcal and can be dropped by Lower calorie; left as is for T088 (spec question, non-blocking) — PRD 014 N1 and ADR-029 fix the first-number rule and ADR-030 drops on the resulting level; handling kJ is a spec change, worth a follow-up because the effect is now exclusion and not only ranking

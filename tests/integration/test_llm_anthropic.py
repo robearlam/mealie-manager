@@ -19,7 +19,7 @@ from mealie_manager.clients.llm.base import (
     LlmUnavailableError,
 )
 from mealie_manager.domain.ingredients import IngredientLabel
-from mealie_manager.domain.levels import ai_levels
+from mealie_manager.domain.levels import Preference, ai_levels
 from mealie_manager.domain.models import Meal, ModelInfo, RecipeLabels, RecipeToClassify
 
 KEY = "sk-ant-secret-key-1234"
@@ -236,6 +236,29 @@ def test_request_prompt_has_no_dish_section_by_default(api: FakeAnthropicApi) ->
     api.respond("POST", "/v1/messages", 200, message(text('{"urls": []}')))
     api.finder().find_recipe_urls(["leek"], 3, [])
     assert "other dishes" not in api.body()["messages"][0]["content"]
+
+
+def test_request_prompt_states_the_preferences_and_meals(api: FakeAnthropicApi) -> None:
+    api.respond("POST", "/v1/messages", 200, message(text('{"urls": []}')))
+    finder = api.finder()
+    finder.prefer(tuple(Preference), (Meal.LUNCH, Meal.DINNER))
+    assert api.requests == []
+    finder.find_recipe_urls(["leek"], 3, [])
+    prompt = api.body()["messages"][0]["content"]
+    for words in ("low in calories", "high in protein", "cheap to make", "lunch, dinner"):
+        assert words in prompt
+
+
+def test_prefer_without_preferences_adds_the_meals_line_only(api: FakeAnthropicApi) -> None:
+    api.respond("POST", "/v1/messages", 200, message(text('{"urls": []}')))
+    finder = api.finder()
+    finder.find_recipe_urls(["leek"], 3, [])
+    plain = api.body()["messages"][0]["content"]
+    finder.prefer((), (Meal.LUNCH, Meal.DINNER))
+    finder.find_recipe_urls(["leek"], 3, [])
+    lines = api.body()["messages"][0]["content"].split("\n")
+    lines.remove("The recipes are for these meals: lunch, dinner.")
+    assert "\n".join(lines) == plain
 
 
 def test_no_blocked_domains_without_exclusions(api: FakeAnthropicApi) -> None:

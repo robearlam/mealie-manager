@@ -11,7 +11,7 @@ from mealie_manager.clients.mealie import (
     MealieError,
     MealieUnreachableError,
 )
-from mealie_manager.domain.models import IngredientLine
+from mealie_manager.domain.models import IngredientLine, Nutrition
 from tests.fakes.fake_mealie import FakeMealie, ScrapeResult
 
 URL = "https://recipes.example.org/lentil-soup"
@@ -68,6 +68,28 @@ def test_scrape_posts_url_with_30s_timeout_and_returns_preview() -> None:
         IngredientLine("onion", "2 onions"),
         IngredientLine(None, "salt"),
     )
+
+
+@pytest.mark.parametrize(
+    ("extra", "expected"),
+    [
+        (
+            {
+                "nutrition": {
+                    "@type": "NutritionInformation",
+                    "calories": "270 calories",
+                    "proteinContent": "12 g",
+                }
+            },
+            Nutrition("270 calories", "12 g"),
+        ),
+        ({}, Nutrition()),
+    ],
+)
+def test_scrape_reads_nutrition(extra: dict[str, object], expected: Nutrition) -> None:
+    body = {"name": "Soup", "recipeIngredient": ["salt"], **extra}
+    client, _ = _scripted(httpx.Response(200, json=body))
+    assert client.test_scrape(URL).nutrition == expected
 
 
 def test_scrape_servings_of_zero_is_none() -> None:

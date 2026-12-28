@@ -80,7 +80,13 @@ class AnthropicUrlFinder(ClassifierMixin, FinderMixin):
         if exclude_domains:
             tool["blocked_domains"] = list(exclude_domains)
         prompt = build_prompt(
-            ingredients, count, exclude_domains, exclude_urls, self._avoided_dishes
+            ingredients,
+            count,
+            exclude_domains,
+            exclude_urls,
+            self._avoided_dishes,
+            self._preferences,
+            self._meals,
         )
         model = require_model(PROVIDER_NAME, self.model)
         try:

@@ -27,6 +27,14 @@ from mealie_manager.db.repositories import (
 from mealie_manager.domain.domains import domain_matches, list_site, normalise_url, url_host
 from mealie_manager.domain.edits import SlotKey, SlotState
 from mealie_manager.domain.ingredients import IngredientLabel, ingredient_keys, resolve, staple_set
+from mealie_manager.domain.levels import (
+    Preference,
+    RecipeLevels,
+    level_record,
+    mealie_levels,
+    merge_levels,
+    poorly_matches,
+)
 from mealie_manager.domain.models import (
     Meal,
     Placement,
@@ -122,6 +130,8 @@ class _Run:
     no_repeat_days: int
     library_urls: frozenset[str]
     seen: set[str]
+    preferences: tuple[Preference, ...] = ()  # the plan's ticked preferences and meals
+    meals: tuple[Meal, ...] = ()
     claimed: set[SlotKey] = field(default_factory=set)
     dish_names: set[str] = field(default_factory=set)  # library names, and this run's imports
     stored: int = 0
@@ -407,6 +417,7 @@ class SuggestionService:
     def _ask(self, finder: RecipeUrlFinder, run: _Run, count: int) -> list[str]:
         exclude = sorted(e.domain for e in self._sites.list() if e.rule is SiteRuleKind.DENY)
         finder.avoid_dishes(sorted(run.dish_names))
+        finder.prefer(run.preferences, run.meals)
         return finder.find_recipe_urls(sorted(run.plan_keys), count, exclude, sorted(run.seen))
 
     def _start(self, plan_id: int) -> _Run | None:
@@ -448,6 +459,8 @@ class SuggestionService:
             no_repeat_days=settings.no_repeat_days,
             library_urls=frozenset(url for url in known if url),
             seen={url for url in stored if url},
+            preferences=tuple(Preference(value) for value in plan.preferences),
+            meals=tuple(Meal(value) for value in plan.meals),
             claimed=pending,
             dish_names=dish_names,
         )
@@ -485,9 +498,13 @@ class SuggestionService:
         dish = self._dish(run, title)
         if dish is not None and dish in run.dish_names:
             return  # the library has this dish; its URL stays in ``run.seen`` (ADR-020)
-        fit = self._fit(run, title, keys)
-        if fit is None:
+        fitted = self._fit(run, title, keys)
+        if fitted is None:
             return
+        fit, ai = fitted
+        levels = _preview_levels(preview, ai)
+        if poorly_matches(levels, run.preferences):
+            return  # not stored or imported; its URL stays in ``run.seen`` (ADR-030)
         choice = place(
             fit,
             list(run.states.values()),
@@ -508,6 +525,7 @@ class SuggestionService:
             ingredients=sorted(keys),
             placement=choice.kind.value,
             target_slot_id=target,
+            levels=level_record(levels),
         )
         self._session.commit()  # before any further call to Mealie or the classifier (ADR-015)
         if self._sites.rule_for(host) is SiteRuleKind.ALLOW:
@@ -560,8 +578,11 @@ class SuggestionService:
         if recipe_id is not None and key is not None:
             run.reload(self._states(run.plan_id), key, recipe_id, names)
 
-    def _fit(self, run: _Run, title: str, keys: frozenset[str]) -> SuggestionFit | None:
-        """The suggestion's names and meals, or None when it is dropped (N2, C8).
+    def _fit(
+        self, run: _Run, title: str, keys: frozenset[str]
+    ) -> tuple[SuggestionFit, RecipeLevels] | None:
+        """The suggestion's names and meals with the AI's levels, or None when it is dropped
+        (N2, C8).
 
         It is dropped when it is not a meal, fits none of the plan's meals, or has no
         non-staple ingredient. Without a provider, or when classification fails, it fits every
@@ -569,19 +590,20 @@ class SuggestionService:
         """
         meals: frozenset[Meal] | None = None
         labels = run.labels
+        levels = RecipeLevels()
         if self._classification is not None:
             result = self._classification.classify_suggestion(title, sorted(keys))
-            meals = result.meals
+            meals, levels = result.meals, result.levels
             labels = {**run.labels, **result.ingredients}
         names = resolve(keys, labels, run.staple_keys)
         if not names:
             return None
         if meals is None:
-            return SuggestionFit(names, frozenset(Meal))
+            return SuggestionFit(names, frozenset(Meal)), levels
         planned = {Meal(state.meal) for state in run.states.values()}
         if not meals & planned:
             return None
-        return SuggestionFit(names, meals)
+        return SuggestionFit(names, meals), levels
 
     def _acceptable(self, run: _Run, url: str) -> bool:
         """Whether no drop rule applies to the normalised URL before fetching."""
@@ -596,6 +618,12 @@ class SuggestionService:
             return self._client.test_scrape(url)
         except MealieApiError:
             return None
+
+
+def _preview_levels(preview: ScrapePreview, ai: RecipeLevels) -> RecipeLevels:
+    """The preview's levels: Mealie's figures first, the AI's for the rest (ADR-030)."""
+    figures = preview.nutrition
+    return merge_levels(mealie_levels(figures.calories, figures.protein), ai)
 
 
 def _state(row: PlanSlot) -> SlotState:

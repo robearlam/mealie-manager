@@ -134,3 +134,18 @@ def preference_points(levels: RecipeLevels, preferences: Collection[Preference])
         elif measure.level is best:
             total += 2
     return total
+
+
+def poorly_matches(levels: RecipeLevels, preferences: Collection[Preference]) -> bool:
+    """Whether a recipe is at the wrong end of any ticked preference (PRD 014 C4)."""
+    return any(preference_points(levels, (preference,)) == 0 for preference in preferences)
+
+
+def level_record(levels: RecipeLevels) -> dict[str, dict[str, str]]:
+    """The known levels as plain strings, for storing; unknown measures are left out."""
+    measures = (("calorie", levels.calorie), ("protein", levels.protein), ("cost", levels.cost))
+    return {
+        name: {"level": measure.level.value, "source": measure.source.value}
+        for name, measure in measures
+        if measure is not None
+    }

@@ -17,6 +17,7 @@ from mealie_manager.db.models import AppSettings, Plan, PlanSlot, RecipeCache, S
 from mealie_manager.db.repositories import DeniedUrlRepository
 from mealie_manager.db.session import make_engine, make_session_factory, run_migrations
 from mealie_manager.domain.edits import SlotState
+from mealie_manager.domain.levels import Preference
 from mealie_manager.domain.models import (
     IngredientUpdate,
     LeftoverMode,
@@ -40,7 +41,7 @@ from mealie_manager.services.suggestion import SuggestionService, _Run
 from tests.acceptance.helpers import add_page
 from tests.conftest import TEST_SECRET_KEY
 from tests.fakes.fake_llm import FakeClassifier, FakeUrlFinder
-from tests.fakes.fake_mealie import FakeMealie, FakeRecipe
+from tests.fakes.fake_mealie import FakeMealie, FakeRecipe, ScrapeResult
 
 URL = "https://www.bbcgoodfood.com/recipes/chicken-rice-bowl"
 URL2 = "https://www.seriouseats.com/chicken-pepper-skillet"
@@ -1478,6 +1479,118 @@ def test_reply_text_is_never_stored_or_sent_to_mealie(env: Env) -> None:
         values = [stored.url, stored.domain, stored.title, stored.status, *stored.ingredients]
         assert not any("FULLRECIPE" in str(value) for value in values)
     assert not any(b"FULLRECIPE" in request.content for request in env.mealie.requests)
+
+
+# -- preferences and preview levels (PRD 014, ADR-030) -------------------------------------------
+
+
+def _ticked(env: Env, *preferences: Preference, days: int = 1) -> int:
+    """A plan with these preferences ticked."""
+    plan_id = env.plan(days)
+    env.session.execute(update(Plan).values(preferences=[p.value for p in preferences]))
+    env.session.commit()
+    return plan_id
+
+
+def _web_page(env: Env, calories: str | None = None, url: str = URL, name: str = "Web") -> None:
+    env.mealie.pages[url] = ScrapeResult(name, ["chicken", "rice"], 4, url, calories=calories)
+
+
+def test_every_search_carries_the_plans_preferences_and_meals(env: Env) -> None:
+    _pages(env)
+    env.finder.replies = [[URL], [URL2], [], [URL3]]
+    plan_id = _ticked(env, Preference.LOWER_CALORIE, Preference.LOWER_COST)
+    env.service().discover(plan_id, max_requests=3)
+    env.service().discover(plan_id)  # Find more
+    assert len(env.finder.calls) == 4
+    for call in env.finder.calls:
+        assert call.preferences == (Preference.LOWER_CALORIE, Preference.LOWER_COST)
+        assert call.meals == (Meal.DINNER,)
+
+
+def test_a_poor_match_is_not_stored_and_the_next_search_asks_for_the_shortfall(env: Env) -> None:
+    _pages(env)
+    _web_page(env, "800")
+    env.finder.replies = [[URL, URL2], [URL3]]
+    plan_id = _ticked(env, Preference.LOWER_CALORIE)
+    env.service().discover(plan_id, max_requests=2)
+    assert [row.url for row in env.rows()] == [URL2, URL3]
+    first, second = env.finder.calls
+    assert URL in second.excluded_urls
+    assert second.count == first.count - 1
+
+
+def test_a_poor_match_on_an_allowed_site_is_not_imported(env: Env) -> None:
+    _chicken(env)
+    _web_page(env, "800")
+    env.sites.add("bbcgoodfood.com", "allow")
+    env.finder.urls = [URL]
+    assert env.service().discover(_ticked(env, Preference.LOWER_CALORIE)).stored == 0
+    assert env.rows() == []
+    assert _creates(env) == []
+
+
+@pytest.mark.parametrize(
+    ("figure", "ai", "stored"),
+    [
+        (None, None, {}),
+        (None, "medium", {"level": "medium", "source": "ai"}),
+        ("500 kcal", None, {"level": "medium", "source": "mealie"}),
+        ("300 kcal", "high", {"level": "low", "source": "mealie"}),
+    ],
+)
+def test_unknown_medium_and_mealie_low_previews_are_kept(
+    cenv: ClassifiedEnv, figure: str | None, ai: str | None, stored: dict[str, str]
+) -> None:
+    _chicken(cenv)
+    _web_page(cenv, figure)
+    cenv.classifier.levels("Web", calorie=ai)
+    cenv.finder.urls = [URL]
+    plan_id = _ticked(cenv, Preference.LOWER_CALORIE)
+    assert cenv.service().discover(plan_id).stored == 1
+    (row,) = cenv.rows()
+    assert row.levels == ({"calorie": stored} if stored else {})
+
+
+@pytest.mark.parametrize(("figure", "ai"), [("800 kcal", "low"), (None, "high")])
+def test_a_high_figure_or_high_ai_level_alone_drops_the_preview(
+    cenv: ClassifiedEnv, figure: str | None, ai: str
+) -> None:
+    _chicken(cenv)
+    _web_page(cenv, figure)
+    cenv.classifier.levels("Web", calorie=ai)
+    cenv.finder.urls = [URL]
+    plan_id = _ticked(cenv, Preference.LOWER_CALORIE)
+    assert cenv.service().discover(plan_id).stored == 0
+    assert cenv.rows() == []
+
+
+def test_a_failed_classification_leaves_only_the_mealie_figures(cenv: ClassifiedEnv) -> None:
+    _chicken(cenv)
+    _web_page(cenv)
+    _web_page(cenv, "800 kcal", URL2, "Rich")
+    cenv.classifier.levels("Web", calorie="high")
+    cenv.classifier.fail = True
+    cenv.finder.urls = [URL, URL2]
+    cenv.service().discover(_ticked(cenv, Preference.LOWER_CALORIE))
+    assert [(row.url, row.levels) for row in cenv.rows()] == [(URL, {})]
+
+
+def test_nothing_is_dropped_without_a_preference_and_every_known_level_is_stored(
+    cenv: ClassifiedEnv,
+) -> None:
+    _chicken(cenv)
+    _web_page(cenv, "800 kcal")
+    cenv.classifier.levels("Web", protein="low", cost="high")
+    cenv.finder.urls = [URL]
+    assert cenv.service().discover(cenv.plan()).stored == 1
+    (row,) = cenv.rows()
+    assert row.levels == {
+        "calorie": {"level": "high", "source": "mealie"},
+        "protein": {"level": "low", "source": "ai"},
+        "cost": {"level": "high", "source": "ai"},
+    }
+    assert len(_suggestion_requests(cenv)) == 1  # the levels need no extra request
 
 
 # -- parsed ingredients (F53, ADR-021) -----------------------------------------------------------
