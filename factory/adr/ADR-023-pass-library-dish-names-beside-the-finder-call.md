@@ -9,6 +9,8 @@ Accepted (RUN-2026-12-04-PROJECT-ARCHREV)
 Amends ADR-020 (its **Search** paragraph; clarifications to the classification step, web titles and
 test fakes) and ADR-007 (finder protocol). The rest of ADR-020 stands and is built in increment 8.
 
+Amended by ADR-030: preferences and meals also reach the search beside the call, through `prefer`.
+
 ## Context
 
 PRD 008 delivers PRD 007 C1, which ADR-020 designed and nothing built. ADR-020 gave

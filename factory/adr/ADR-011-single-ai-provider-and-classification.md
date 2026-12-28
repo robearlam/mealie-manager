@@ -7,6 +7,7 @@ Accepted (RUN-2026-12-01-PROJECT-ARCHREV); the "Chosen model" rules (`PREFERRED_
 superseded by ADR-014. A `NULL` model now means AI features are off until the user chooses one.
 The ingredient batch size, cut-off handling and failure flag are amended by ADR-016.
 ADR-020 adds the dish-name label, its classifier method and table.
+ADR-029 adds recipe levels to the recipe request and its result; ADR-031 adds a third port.
 
 Amends ADR-004 (tables `app_settings`, `llm_providers`, `recipe_cache`; "Nothing else secret is
 stored"), ADR-007 (adapter protocol, default models, "active" LLM, "No LLM text ever reaches ... the

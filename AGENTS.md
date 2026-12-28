@@ -4,8 +4,8 @@ Self-hosted companion web app for a Mealie v2 instance. It builds meal plans fro
 library (meal fit, maximum ingredient reuse weighted to perishables, leftovers, hard no-repeat
 window), optionally finds real web recipes through an LLM's web-search tool (Mealie validates and
 imports them after user approval), and saves the plan and a shopping list back to Mealie. One
-optional AI provider also classifies recipes, ingredients and dish names (labels only). It never
-invents recipes.
+optional AI provider also classifies recipes, ingredients and dish names (labels only) and reads a
+plan description into form settings. It never invents recipes.
 Single admin password, no user accounts, one Docker container (or a native Proxmox LXC install,
 ADR-028), one SQLite file. The default port is 6325.
 
@@ -24,13 +24,13 @@ httpx · `anthropic` / `openai` / `google-genai` · pytest + Playwright · ruff 
 src/mealie_manager/
   main.py config.py clock.py security.py
   domain/     pure logic: models, planner, variety, ingredients, domains, suggestions, insights,
-              mealfit, reuse
+              mealfit, reuse, levels
   clients/    mealie.py, llm/{base,anthropic,openai,gemini}.py
   db/         models, session, repositories, migrations/ (Alembic)
-  services/   settings, auth, library, planning, suggestion, save, classification
+  services/   settings, auth, library, planning, suggestion, save, classification, describe
   web/        deps.py, forms.py, routes/, templates/{pages,partials}/, static/
 tests/
-  fakes/      FakeMealie (httpx.MockTransport), FakeUrlFinder, FakeClassifier
+  fakes/      FakeMealie (httpx.MockTransport), FakeUrlFinder, FakeClassifier, FakeDescriber
   unit/ integration/ acceptance/ browser/ contract/ smoke/
 Dockerfile  docker-compose.yml  pyproject.toml  uv.lock  alembic.ini
 deploy/       docker/deploy.sh (ADR-026), release/version.py (ADR-027)
@@ -60,17 +60,22 @@ New migration: `uv run alembic revision --autogenerate -m "<what>"`.
   ones carry `@pytest.mark.skip(reason="pending: FNN ...")`; the delivering task removes the
   marker and nothing else. Never use xfail for pending work.
 - No real network, clock or randomness in tests: use `FakeMealie`, `FakeUrlFinder`,
-  `FakeClassifier`, `FixedClock`, explicit `seed`.
+  `FakeClassifier`, `FakeDescriber`, `FixedClock`, explicit `seed`.
 - User-facing messages use the PRD's exact wording; tests assert them.
-- Mealie is reached only via `clients/mealie.py`; LLMs only via `RecipeUrlFinder` and
-  `RecipeClassifier`. The app never fetches web pages itself and never stores LLM text other than
-  URLs, classification labels (meal fit, canonical name, perishable, dish name) and the chosen
-  model. The
+- Mealie is reached only via `clients/mealie.py`; LLMs only via `RecipeUrlFinder`,
+  `RecipeClassifier` and `PlanDescriber`. The app never fetches web pages itself and never stores
+  LLM text other than URLs, classification labels (meal fit, canonical name, perishable, dish
+  name, and the calorie, protein and cost levels `low`/`medium`/`high`) and the chosen model. The
   model is chosen by the user from the key's own model list (ADR-014); the app only recommends
   one by family in `domain/modelchoice.py`, and there are no model names in code. A provider with
   no model chosen has AI features off. One AI provider
   at a time. Meal fit and reuse use the shared resolver in `domain/ingredients.py` and
   `domain/reuse.py`; the planner, insights and suggestions must not re-implement them.
+- Recipe levels and preference points live in `domain/levels.py`; Mealie's figure wins over the
+  AI's, and only levels are stored (ADR-029). A search gets preferences and meals through the
+  finder's `prefer` (ADR-030). A plan description is only ever POSTed, never stored or logged
+  (ADR-031). Meals already in Mealie count for reuse and no-repeat, not for buying or saving
+  (ADR-032).
 - Secrets: encrypted with keys derived from `MEALIE_MANAGER_SECRET_KEY`; never log or render
   them (show `••••` + last 4).
 - Make plan and Regenerate run in a background thread behind HTMX, and synchronously without it;

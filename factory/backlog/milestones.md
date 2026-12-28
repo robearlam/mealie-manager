@@ -262,3 +262,37 @@ passing (AT-062, AT-063, AT-067, AT-068 and AT-069 superseded), and the `proxmox
 passing. A real install on Proxmox is the maintainer's step and is not waited for.
 
 Size: M (4 tasks, T079 to T082).
+
+## M17 — Preferences from the library (increment 14)
+
+Goal: the user ticks Lower calorie, Higher protein or Lower cost and gets a plan chosen from the
+library to match, still reusing ingredients, with each meal's levels shown. Levels come from
+Mealie's nutrition figures, otherwise from the AI. Usable on its own, with or without a provider.
+Follows the change PRD's first delivery milestone, except that N2's chips on suggestion cards move
+to M18 with the preview levels they need.
+
+PRD features (change PRD 014): C1 (preferences on the form), C2 (planner follows them), C3 (levels
+from classification), C5 (nutrition wording), N1 (levels for library recipes), N2 (chips and
+figures on slots).
+
+Exit criteria: AT-076 to AT-080 enabled and passing, AT-001 to AT-075 still passing as before, the
+migration test for revision `0013`, the 500-recipe planner performance test with and without
+preferences, and the nutrition contract test passing against Mealie v2.8.0 in CI.
+
+Size: M (3 tasks, T083 to T085).
+
+## M18 — Web, words and existing meals (increment 14)
+
+Goal: the web search asks for recipes that match the preferences and meals and drops bad matches,
+the user can describe a plan in words to fill the form, and meals already in Mealie count towards
+ingredient reuse. Follows the change PRD's second delivery milestone, plus the suggestion-card
+chips from the first.
+
+PRD features (change PRD 014): C4 (web search), N1 (web preview levels), N2 (suggestion card
+chips), N3 (describe the plan), N4 (reuse meals already in Mealie).
+
+Exit criteria: AT-081 to AT-083 enabled and passing, AT-001 to AT-080 still passing as before, the
+migration test for the second new revision, and the test-scrape nutrition contract test in CI (with
+the outcome recorded as a decision).
+
+Size: L (planned at the end of M17).

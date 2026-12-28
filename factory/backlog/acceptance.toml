@@ -689,3 +689,72 @@ path = "tests/acceptance/test_f74_licence.py"
 milestone = "M16"
 increment = 13
 enabled = true
+
+[[test]]
+id = "AT-076"
+title = "Preferences C1: three checkboxes, lower cost needs a provider, stored, shown and kept by Regenerate"
+task = "T083"
+path = "tests/acceptance/test_f75_plan_preferences.py"
+milestone = "M17"
+increment = 14
+enabled = false
+
+[[test]]
+id = "AT-077"
+title = "Preferences C2: preference points before reuse, never an empty slot, swap options by points"
+task = "T083"
+path = "tests/acceptance/test_f76_preference_planning.py"
+milestone = "M17"
+increment = 14
+enabled = false
+
+[[test]]
+id = "AT-078"
+title = "Preferences N1: calorie and protein levels from Mealie's figures, one re-read of every recipe"
+task = "T084"
+path = "tests/acceptance/test_f77_mealie_levels.py"
+milestone = "M17"
+increment = 14
+enabled = false
+
+[[test]]
+id = "AT-079"
+title = "Preferences N2: level chips on recipe slots and N of M summary figures"
+task = "T084"
+path = "tests/acceptance/test_f78_level_chips.py"
+milestone = "M17"
+increment = 14
+enabled = false
+
+[[test]]
+id = "AT-080"
+title = "Preferences C3 and N1: levels from the AI marked as estimates, cached, Mealie wins, lower cost"
+task = "T085"
+path = "tests/acceptance/test_f79_ai_levels.py"
+milestone = "M17"
+increment = 14
+enabled = false
+
+[[test]]
+id = "AT-081"
+title = "Preferences C4: search told preferences and meals, preview levels, drop rule, swaps and card chips"
+path = "tests/acceptance/test_f80_web_preferences.py"
+milestone = "M18"
+increment = 14
+enabled = false
+
+[[test]]
+id = "AT-082"
+title = "Preferences N3: describe the plan in words fills the form, limits, messages, nothing stored"
+path = "tests/acceptance/test_f81_describe_plan.py"
+milestone = "M18"
+increment = 14
+enabled = false
+
+[[test]]
+id = "AT-083"
+title = "Preferences N4: meals already in Mealie count for reuse and no-repeat, not for buying or saving"
+path = "tests/acceptance/test_f82_reuse_mealie_meals.py"
+milestone = "M18"
+increment = 14
+enabled = false

@@ -126,6 +126,19 @@ def reset_tags_reread(app: FastAPI) -> Callable[[], None]:
 
 
 @pytest.fixture
+def reset_nutrition_reread(app: FastAPI) -> Callable[[], None]:
+    """Put the app as the previous release left it: flag false, saved copies without levels."""
+
+    def reset() -> None:
+        with app.state.session_factory() as session:
+            session.execute(update(AppSettings).values(nutrition_reread_done=False))
+            session.execute(update(RecipeCache).values(calorie_level=None, protein_level=None))
+            session.commit()
+
+    return reset
+
+
+@pytest.fixture
 def authed_client(app: FastAPI) -> TestClient:
     """A client with the admin password set and logged in; Mealie not connected."""
     test_client = TestClient(app)
