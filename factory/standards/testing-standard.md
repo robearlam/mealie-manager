@@ -92,6 +92,21 @@ A change is tested when:
   fail on their own (`fail_dishes`).
 - `FakeUrlFinder` records the names given to `avoid_dishes` on each `FinderCall`.
 
+## Levels and descriptions (ADR-029 to ADR-031)
+
+The delivering task adds these to the fakes under exactly these names, all optional with today's
+behaviour as the default:
+
+- `FakeMealie.add_recipe(..., calories: str | None = None, protein: str | None = None)`, and the
+  same two fields on `ScrapeResult`; detail and test-scrape send them as `nutrition.calories` and
+  `nutrition.proteinContent`.
+- `FakeClassifier.levels(name, calorie=None, protein=None, cost=None)` scripts the raw words; an
+  unscripted level is left out of the reply.
+- `FakeUrlFinder.prefer`; `FinderCall.preferences` and `FinderCall.meals`.
+- Fixture `fake_describer` (`FakeDescriber`), wired through `Overrides.describer_factory`:
+  `answer(settings: dict, unsupported: bool = False)`, `fail = True`, `calls` (each with
+  `.description` and `.today`).
+
 ## Sandboxed browser (ADR-024)
 
 - With `FACTORY_SANDBOX=1`, `tests/browser/conftest.py` launches a `--single-process` Chromium per

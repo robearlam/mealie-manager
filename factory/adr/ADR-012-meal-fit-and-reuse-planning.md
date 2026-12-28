@@ -11,6 +11,9 @@ they conflict, this ADR wins. The rest of those ADRs stands.
 Amended by ADR-019 (RUN-2026-12-03-PROJECT-ARCHREV): the upper bound uses the library-wide name
 weights.
 
+Amended by ADR-029 (preference points rank above reuse; swap order and placement) and ADR-032
+(meals already in Mealie count towards reuse) (RUN-2026-12-28-PROJECT-ARCHREV).
+
 ## Context
 
 PRD 003 C4, C5, C5b and C6: a cooked slot only takes a recipe that suits its meal; the plan maximises

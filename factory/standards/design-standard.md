@@ -74,6 +74,15 @@ Review fixes (increment 6, ADR-018): `suggestion-readback` (inside a suggestion 
 Web recipe feedback (increment 7, ADR-022): `block-site-<id>`, `allow-site-<id>` (the checkboxes in
 the Deny and Approve forms).
 
+Preferences and descriptions (increment 14, ADR-029 to ADR-032): `plan-preferences` (beside the
+plan heading), `level-calorie`, `level-protein`, `level-cost` (chips inside a slot element or a
+suggestion card), `summary-lower-calorie`, `summary-higher-protein`, `summary-lower-cost` (each
+element's text is the whole sentence, "N of M meals low calorie"), `cost-hint`,
+`plan-description`, `describe-fill`, `describe-hint`, `describe-status`, `counted-meals`. Plan form
+fields: `preferences` (repeated: `lower_calorie`, `higher_protein`, `lower_cost`),
+`reuse_existing` (`on`), `description`. Level chips are neutral (neither saffron nor beet) and say
+the level in words.
+
 - **Progress overlay (ADR-015):** a fixed full-page layer with `role="dialog"` and
   `aria-modal="true"`; no close control while running. Each step shows its state in text as well as
   colour and icon. Spinner and ticks are CSS only, using tokens.
@@ -92,6 +101,7 @@ Validation failure → 422 re-render. Guarded by `require_login` unless marked p
 | `GET /healthz` (public) | `{"status":"ok"}` for Docker healthcheck |
 | `GET /` | plan form |
 | `POST /plans` | create + generate (fields: `start`, `days`, `people`, `meals`, `leftovers`, optional `seed`); with `HX-Request`, start a run and return the overlay (also for regenerate) |
+| `POST /plans/describe` | fill the plan form from `description`; plans and stores nothing (ADR-031) |
 | `GET /plans` | plan list |
 | `GET /runs/{run_id}`, `/runs/{run_id}/dismiss` | run progress (polled) / clear a failed overlay; `run_id` is an opaque token |
 | `GET /plans/{plan_id}` | plan review page |
@@ -136,16 +146,18 @@ only on success (feature 1).
   (`suggestion_service`), including that import's ingredient parsing: new foods and units, and the
   recipe's ingredients and settings (`ingredient_parsing`, ADR-021). Anything else writing to Mealie
   is a design change needing an ADR.
-- **LLM:** only through `RecipeUrlFinder` (URLs) and `RecipeClassifier` (labels), ADR-007 and
-  ADR-011. The library's dish names reach a search through `avoid_dishes`, never through a new
+- **LLM:** only through `RecipeUrlFinder` (URLs), `RecipeClassifier` (labels) and
+  `PlanDescriber` (form settings, never stored), ADR-007, ADR-011 and ADR-031. The library's dish names reach a search through `avoid_dishes`, never through a new
   `find_recipe_urls` argument (ADR-023). Outputs are parsed strictly; only URLs, meal fits, canonical names, perishable flags,
-  dish names and the chosen model are ever stored. The model is chosen by the user from the key's own list; the
+  dish names, recipe levels and the chosen model are ever stored. The model is chosen by the user from the key's own list; the
   recommendation per family lives in `domain/modelchoice.py` (ADR-014). Adding a provider = adapter
-  file (both ports and `list_models`) + registry entry + family rules in `modelchoice` + respx test
+  file (all three ports and `list_models`) + registry entry + family rules in `modelchoice` + respx test
   + smoke test. Classification failure never blocks planning.
 - **Data additions** (ADR-011): `recipe_classifications`, `ingredient_classifications`,
   `recipe_cache.tags`, `plans.classification_failed`, `llm_providers.chosen_model`; ADR-014 adds
   `app_settings.tags_reread_done`; ADR-018 adds `suggestions.imported_slug`,
   `suggestions.readback_error` and `plans.listed_recipe_ids`; ADR-020 adds the `recipe_dish_names`
-  table.
+  table; ADR-029, ADR-030 and ADR-032 add `recipe_cache.calorie_level`/`protein_level`,
+  `recipe_ai_levels`, `app_settings.nutrition_reread_done`, `plans.preferences`,
+  `plans.reuse_existing`, `plans.counted_meals` and `suggestions.levels`.
 - Timeouts: Mealie 10 s (scrape, parser and ingredient writes 30 s), LLM 60 s. One retry for idempotent Mealie GETs only.

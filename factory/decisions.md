@@ -1181,3 +1181,10 @@
 - Change Intake (RUN-2026-12-28-PROJECT-CINTAKE): Swap options stay in name order with no preference ticked; with preferences they order by points, then reuse, then name — the PRD says by reuse as today, but today they are listed by name
 - Change Intake (RUN-2026-12-28-PROJECT-CINTAKE): Meals counted from Mealie do not block a recipe when no_repeat_days is 0, and an absent reuse checkbox in a post means unticked — keeps the existing history-off setting and today's behaviour for posts without the field
 - Change Intake (RUN-2026-12-28-PROJECT-CINTAKE): The plan description is sent only by POST and is never part of the GET form re-render — otherwise it would reach the server access log, which the PRD forbids
+
+## Architecture Review (RUN-2026-12-28-PROJECT-ARCHREV)
+
+- Architecture Review (RUN-2026-12-28-PROJECT-ARCHREV): ADR-029 recipe levels and preferences: preference points are a planner key above reuse; AI levels in a new recipe_ai_levels table from the same classification request; classify_recipes keeps its name and arguments and returns meals plus levels — the PRD ranks points strictly and existing request counts and stand-ins stay valid
+- Architecture Review (RUN-2026-12-28-PROJECT-ARCHREV): ADR-030: preferences and meals reach the web search through a new finder method prefer, not new find_recipe_urls arguments — an active acceptance stand-in takes exactly the four parameters
+- Architecture Review (RUN-2026-12-28-PROJECT-ARCHREV): ADR-031: third AI port PlanDescriber; the description box sits inside the plan form with hx-params excluding it, plus a hidden default submit button — a no-JavaScript post keeps edited values, the text never reaches a URL, and Enter still makes the plan
+- Architecture Review (RUN-2026-12-28-PROJECT-ARCHREV): ADR-032: meals already in Mealie are extra planner input for reuse and no-repeat, stored with the plan; they are never slots, bought or scored — matches N4 and leaves plans unchanged when the box is unticked. No stack change
