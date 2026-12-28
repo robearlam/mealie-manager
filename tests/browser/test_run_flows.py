@@ -12,6 +12,7 @@ from tests.browser.conftest import (
     assert_same_origin,
     commit_plan_field,
     tid,
+    wait_for_plan,
 )
 from tests.browser.test_run_overlay import _connect_and_open_form
 from tests.conftest import LiveServer
@@ -62,9 +63,8 @@ def _expect_states(page: Page, states: dict[str, str]) -> None:
 
 
 def _expect_finished_plan(page: Page) -> None:
+    wait_for_plan(page)
     expect(page).to_have_url(re.compile(r"/plans/\d+$"))
-    expect(page.locator(tid("plan-grid"))).to_be_visible()
-    expect(page.locator(tid("run-overlay"))).to_have_count(0)
 
 
 def _make_plan_held(page: Page, release: threading.Event, width: int) -> None:
@@ -99,8 +99,7 @@ def _regenerate_held(page: Page, release: threading.Event, width: int) -> None:
         page.screenshot(path=f"test-results/flow-regenerate-{width}.png")
     finally:
         release.set()
-    expect(page.locator(tid("run-overlay"))).to_have_count(0)
-    expect(page.locator(tid("plan-grid"))).to_be_visible()
+    wait_for_plan(page)
     expect(page).to_have_url(plan_url)
     assert_no_overflow(page)
 

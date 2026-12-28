@@ -1241,3 +1241,13 @@
 
 - Milestone Review (RUN-2026-12-29-PROJECT-REVIEWM17): No contract test for nutrition in a test-scrape preview — Mealie v2.8.0 refuses to scrape local addresses (ADR-017), so CI cannot produce a preview; T088 proves the client with a unit test, keeps the AI fallback of ADR-030 and has the live smoke test report whether real previews carry nutrition. This replaces the ADR-030 line saying the contract test settles it
 - Milestone Review (RUN-2026-12-29-PROJECT-REVIEWM17): M18 is seven tasks, T086 to T092, with two M17 follow-ups first — the steady browser waits go first because a passing commit was recorded as red after T085 and stalled the run for eight hours; web search and counted meals are each split in two to keep tasks near half a day; counted meals may take their own revision after 0014
+
+## T086 Plan (RUN-2026-12-29-T086-PLAN)
+
+- T086 (RUN-2026-12-29-T086-PLAN): One helper wait_for_plan(page) waits for the run overlay to be gone and then the plan grid to show, each with a 30 s timeout, and runs before any URL or find-more assertion that follows a run — a longer grid wait is no use if a 5 s wait in front of it fails first
+- T086 (RUN-2026-12-29-T086-PLAN): The regenerate level test posts seed 7 and expects two High calorie chips and 0 of 2 meals low calorie — the planner ranks avoiding the old recipes above preference points, so the two high recipes must replace the two low ones and an unchanged plan fails
+- T086 (RUN-2026-12-29-T086-PLAN): Browser waits for held-run step states and the 10 s release wait in test_run_flows stay as they are — the task scopes the longer timeout to the plan appearing after a run
+
+## T086 QA (RUN-2026-12-29-T086-QA)
+
+- T086 (RUN-2026-12-29-T086-QA): The 5 s run-step waits and the 10 s search release in test_run_flows stay unchanged; correctness-pass findings on them are non-blocking follow-ups — criterion 1 covers waits for the finished plan, and the plan already recorded that held-run waits are out of scope

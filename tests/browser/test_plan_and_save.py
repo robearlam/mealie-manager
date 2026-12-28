@@ -1,6 +1,6 @@
 from playwright.sync_api import Page, expect
 
-from tests.browser.conftest import commit_plan_field, setup_and_login, tid
+from tests.browser.conftest import commit_plan_field, setup_and_login, tid, wait_for_plan
 from tests.conftest import LiveServer
 from tests.fakes.fake_mealie import FakeMealie
 
@@ -26,7 +26,7 @@ def test_connect_mealie_generate_edit_and_save_a_plan(
     for field, value in (("#plan-start", "2026-12-01"), ("#plan-days", "2")):
         commit_plan_field(page, field, value)
     page.get_by_role("button", name="Make plan").click()
-    expect(page.locator(tid("plan-grid"))).to_be_visible()
+    wait_for_plan(page)
 
     page.locator(tid("clear-2026-12-02-dinner")).get_by_role("button", name="Clear").click()
     expect(page.locator(tid("slot-2026-12-02-dinner"))).to_have_attribute("data-kind", "empty")

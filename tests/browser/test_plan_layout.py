@@ -1,6 +1,12 @@
 from playwright.sync_api import Page, expect
 
-from tests.browser.conftest import assert_no_overflow, commit_plan_field, setup_and_login, tid
+from tests.browser.conftest import (
+    assert_no_overflow,
+    commit_plan_field,
+    setup_and_login,
+    tid,
+    wait_for_plan,
+)
 from tests.conftest import LiveServer
 from tests.fakes.fake_mealie import FakeMealie
 
@@ -33,7 +39,7 @@ def test_level_chips_and_figures_fit_a_phone_in_light_and_dark(
         expect(page.locator("#plan-form[data-stale]")).to_have_count(0)
         expect(page.locator(f"#plan-preference-{preference}")).to_be_checked()
     page.get_by_role("button", name="Make plan").click()
-    expect(page.locator(tid("plan-grid"))).to_be_visible()
+    wait_for_plan(page)
 
     for measure in ("calorie", "protein"):
         expect(page.locator(tid(f"level-{measure}")).first).to_be_visible()
@@ -62,7 +68,7 @@ def test_plan_page_has_no_horizontal_scroll_on_a_phone(
     for field, value in (("#plan-start", "2026-12-01"), ("#plan-days", "3")):
         commit_plan_field(page, field, value)
     page.get_by_role("button", name="Make plan").click()
-    expect(page.locator(tid("plan-grid"))).to_be_visible()
+    wait_for_plan(page)
 
     widths = page.evaluate(
         "[document.documentElement.scrollWidth, document.documentElement.clientWidth]"
