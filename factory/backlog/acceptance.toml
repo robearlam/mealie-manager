@@ -738,6 +738,7 @@ enabled = true
 [[test]]
 id = "AT-081"
 title = "Preferences C4: search told preferences and meals, preview levels, drop rule, swaps and card chips"
+task = "T089"
 path = "tests/acceptance/test_f80_web_preferences.py"
 milestone = "M18"
 increment = 14
@@ -746,6 +747,7 @@ enabled = false
 [[test]]
 id = "AT-082"
 title = "Preferences N3: describe the plan in words fills the form, limits, messages, nothing stored"
+task = "T092"
 path = "tests/acceptance/test_f81_describe_plan.py"
 milestone = "M18"
 increment = 14
@@ -754,6 +756,7 @@ enabled = false
 [[test]]
 id = "AT-083"
 title = "Preferences N4: meals already in Mealie count for reuse and no-repeat, not for buying or saving"
+task = "T091"
 path = "tests/acceptance/test_f82_reuse_mealie_meals.py"
 milestone = "M18"
 increment = 14

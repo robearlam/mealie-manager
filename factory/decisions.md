@@ -1236,3 +1236,8 @@
 
 - T085 (RUN-2026-12-28-T085-QA): Correctness finding that AI level words such as Low or high with a leading space are stored as not known and not asked again is left as is — plan criteria 3 and 4 and the T085 Plan decision require exact lower-case words and count an all-null row as done; accepting other casing is a spec change
 - T085 (RUN-2026-12-28-T085-QA): Correctness finding that a failed levels backfill shows the notice saying recipes can fill any meal for now, while stored meal fit stays in force, is left as is — the PRD fixes that wording and ADR-029 keeps the stored meal fit; a different message is a spec change
+
+## Milestone Review (RUN-2026-12-29-PROJECT-REVIEWM17)
+
+- Milestone Review (RUN-2026-12-29-PROJECT-REVIEWM17): No contract test for nutrition in a test-scrape preview — Mealie v2.8.0 refuses to scrape local addresses (ADR-017), so CI cannot produce a preview; T088 proves the client with a unit test, keeps the AI fallback of ADR-030 and has the live smoke test report whether real previews carry nutrition. This replaces the ADR-030 line saying the contract test settles it
+- Milestone Review (RUN-2026-12-29-PROJECT-REVIEWM17): M18 is seven tasks, T086 to T092, with two M17 follow-ups first — the steady browser waits go first because a passing commit was recorded as red after T085 and stalled the run for eight hours; web search and counted meals are each split in two to keep tasks near half a day; counted meals may take their own revision after 0014
