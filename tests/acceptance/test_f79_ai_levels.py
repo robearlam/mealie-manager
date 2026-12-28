@@ -43,7 +43,6 @@ def _classified(fake_classifier: Any, since: int = 0) -> list[str]:
     ]
 
 
-@pytest.mark.skip(reason="pending: F79 AI levels")
 def test_f79_levels_from_the_ai_are_marked_as_estimates(
     logged_in_client, fake_mealie, fake_classifier
 ):
@@ -57,7 +56,6 @@ def test_f79_levels_from_the_ai_are_marked_as_estimates(
     assert slot_chips(response) == ALL_LOW
 
 
-@pytest.mark.skip(reason="pending: F79 AI levels")
 def test_f79_a_figure_from_mealie_wins_over_the_ai(logged_in_client, fake_mealie, fake_classifier):
     """PRD N1: Mealie says calories `700` and the AI says low → the level is high."""
     _salad(fake_mealie, fake_classifier, calories="700")
@@ -68,7 +66,6 @@ def test_f79_a_figure_from_mealie_wins_over_the_ai(logged_in_client, fake_mealie
     assert slot_chips(response) == {**ALL_LOW, "calorie": "High calorie"}
 
 
-@pytest.mark.skip(reason="pending: F79 AI levels")
 def test_f79_a_value_with_no_number_falls_back_to_the_ai(
     logged_in_client, fake_mealie, fake_classifier
 ):
@@ -86,7 +83,6 @@ def test_f79_a_value_with_no_number_falls_back_to_the_ai(
     }
 
 
-@pytest.mark.skip(reason="pending: F79 AI levels")
 def test_f79_a_wrong_word_is_not_known_and_the_rest_is_kept(
     logged_in_client, fake_mealie, fake_classifier
 ):
@@ -110,7 +106,6 @@ def test_f79_a_wrong_word_is_not_known_and_the_rest_is_kept(
     }
 
 
-@pytest.mark.skip(reason="pending: F79 AI levels")
 def test_f79_a_library_classified_before_is_classified_once_for_levels(
     app, logged_in_client, fake_mealie, fake_classifier
 ):
@@ -134,7 +129,6 @@ def test_f79_a_library_classified_before_is_classified_once_for_levels(
     assert _classified(fake_classifier, after) == []
 
 
-@pytest.mark.skip(reason="pending: F79 AI levels")
 def test_f79_a_changed_recipe_is_given_new_levels(logged_in_client, fake_mealie, fake_classifier):
     """PRD C3: levels are cached, and done again only when the recipe changes in Mealie."""
     salad = _salad(fake_mealie, fake_classifier)
@@ -152,7 +146,6 @@ def test_f79_a_changed_recipe_is_given_new_levels(logged_in_client, fake_mealie,
     assert _classified(fake_classifier, before) == ["Chicken salad"]
 
 
-@pytest.mark.skip(reason="pending: F79 AI levels")
 @pytest.mark.parametrize("seed", [1, 2, 3, 4])
 def test_f79_lower_cost_plans_the_cheap_recipe(
     logged_in_client, fake_mealie, fake_classifier, seed
@@ -170,7 +163,6 @@ def test_f79_lower_cost_plans_the_cheap_recipe(
     assert page(response).text("summary-lower-cost") == "1 of 1 meals low cost"
 
 
-@pytest.mark.skip(reason="pending: F79 AI levels")
 def test_f79_a_failed_classification_leaves_levels_not_known(
     logged_in_client, fake_mealie, fake_classifier
 ):
@@ -188,7 +180,6 @@ def test_f79_a_failed_classification_leaves_levels_not_known(
     assert slot_chips(response) == {}
 
 
-@pytest.mark.skip(reason="pending: F79 AI levels")
 def test_f79_without_a_provider_ai_levels_are_not_used(
     logged_in_client, fake_mealie, fake_classifier
 ):

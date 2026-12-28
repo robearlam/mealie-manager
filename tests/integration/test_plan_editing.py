@@ -13,6 +13,7 @@ from mealie_manager.db.models import AppSettings, Plan, PlanSlot
 from tests.acceptance.helpers import (
     NO_RECIPE,
     kind,
+    link_provider,
     page,
     plan_id,
     post_plan,
@@ -20,6 +21,7 @@ from tests.acceptance.helpers import (
     set_planning,
     slot,
 )
+from tests.fakes.fake_llm import FakeClassifier
 from tests.fakes.fake_mealie import FakeMealie
 
 NOT_ALLOWED = "That recipe can't be used in this slot"
@@ -147,6 +149,34 @@ def test_equal_points_are_ordered_by_the_reuse_a_swap_would_give(
 
     offered = [e.testid.removeprefix("option-") for e in page(response).matching(OPTION)]
     assert offered == [sharer.id, alone.id]  # by name alone "Alone" would come first
+
+
+def test_options_are_ordered_by_the_ai_cost_levels(
+    logged_in_client: TestClient, fake_mealie: FakeMealie, fake_classifier: FakeClassifier
+) -> None:
+    pricey = fake_mealie.add_recipe("Apple", ["apple"])
+    cheap = [fake_mealie.add_recipe(name, [name.lower()]) for name in ("Beans", "Corn")]
+    fake_classifier.levels("Apple", cost="high")
+    for recipe in cheap:
+        fake_classifier.levels(recipe.name, cost="low")
+    link_provider(logged_in_client)
+    created = logged_in_client.post(
+        "/plans",
+        data={
+            "start": "2026-12-01",
+            "days": "1",
+            "people": "2",
+            "meals": ["dinner"],
+            "preferences": ["lower_cost"],
+        },
+    )
+    current = recipe_id(slot(page(created), "2026-12-01"))
+
+    response = logged_in_client.get(f"{_base(page(created), '2026-12-01')}/options")
+
+    offered = [e.testid.removeprefix("option-") for e in page(response).matching(OPTION)]
+    (other_cheap,) = [recipe.id for recipe in cheap if recipe.id != current]
+    assert offered == [other_cheap, pricey.id]  # by name alone "Apple" would come first
 
 
 def test_swap_renders_partial_for_htmx_and_full_page_otherwise(

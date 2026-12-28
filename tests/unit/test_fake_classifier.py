@@ -10,7 +10,8 @@ from mealie_manager.clients.llm.base import (
     LlmUnavailableError,
 )
 from mealie_manager.domain.ingredients import IngredientLabel
-from mealie_manager.domain.models import MEAL_ORDER, Meal, RecipeToClassify
+from mealie_manager.domain.levels import RecipeLevels, ai_levels
+from mealie_manager.domain.models import MEAL_ORDER, Meal, RecipeLabels, RecipeToClassify
 from tests.fakes.fake_llm import FakeClassifier, FakeUrlFinder
 
 
@@ -21,7 +22,7 @@ def _fake() -> FakeClassifier:
 def test_unscripted_recipes_fit_every_meal_and_unscripted_keys_map_to_themselves() -> None:
     fake = _fake()
     assert fake.classify_recipes([RecipeToClassify("a", "Soup", ())]) == {
-        "a": frozenset(MEAL_ORDER)
+        "a": RecipeLabels(frozenset(MEAL_ORDER))
     }
     assert fake.classify_ingredients(["leek"]) == {"leek": IngredientLabel("leek", False)}
 
@@ -34,8 +35,22 @@ def test_scripted_meals_and_labels() -> None:
     found = fake.classify_recipes(
         [RecipeToClassify("a", "Brownies", ()), RecipeToClassify("b", "Pancakes", ())]
     )
-    assert found == {"a": frozenset(), "b": frozenset({Meal.BREAKFAST})}
+    assert found == {
+        "a": RecipeLabels(frozenset()),
+        "b": RecipeLabels(frozenset({Meal.BREAKFAST})),
+    }
     assert fake.classify_ingredients(["red onion"]) == {"red onion": IngredientLabel("onion", True)}
+
+
+def test_scripted_levels_come_back_and_unscripted_ones_are_not_known() -> None:
+    fake = _fake()
+    fake.levels("Soup", calorie="low", cost="high")
+    found = fake.classify_recipes(
+        [RecipeToClassify("a", "Soup", ()), RecipeToClassify("b", "Stew", ())]
+    )
+    assert found["a"].levels == ai_levels("low", None, "high")
+    assert found["a"].levels.protein is None
+    assert found["b"].levels == RecipeLevels()
 
 
 def test_requests_are_logged_with_names_keys_and_model() -> None:

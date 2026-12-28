@@ -64,10 +64,13 @@ def test_classification_returns_strict_labels(provider: str) -> None:
 
     recipe = RecipeToClassify("smoke-1", "Chicken and rice bake", ("chicken", "rice"))
     fit = classifier.classify_recipes([recipe])
-    assert set(fit) <= {"smoke-1"}, label
-    for meals in fit.values():
-        assert isinstance(meals, frozenset), label
-        assert all(isinstance(meal, Meal) for meal in meals), label
+    assert set(fit) == {"smoke-1"}, label
+    found = fit["smoke-1"]
+    assert isinstance(found.meals, frozenset), label
+    assert all(isinstance(meal, Meal) for meal in found.meals), label
+    assert found.levels.calorie is not None, label
+    assert found.levels.protein is not None, label
+    assert found.levels.cost is not None, label
 
     sent = ["chicken", "rice"]
     labels = classifier.classify_ingredients(sent)

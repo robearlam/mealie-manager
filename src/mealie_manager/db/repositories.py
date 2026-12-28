@@ -22,6 +22,7 @@ from mealie_manager.db.models import (
 )
 from mealie_manager.domain.edits import SlotState
 from mealie_manager.domain.ingredients import IngredientLabel
+from mealie_manager.domain.levels import MeasureLevel, RecipeLevels, ai_levels
 from mealie_manager.domain.models import MEAL_ORDER, Meal, PlanStatus, SaveStatus, SlotKind
 from mealie_manager.domain.planner import PlannedSlot
 
@@ -75,8 +76,13 @@ class RecipeCacheRepository:
             self._session.execute(delete(RecipeCache).where(RecipeCache.mealie_id.in_(stale)))
 
 
+def _level_word(measure: MeasureLevel | None) -> str | None:
+    return None if measure is None else measure.level.value
+
+
 class ClassificationRepository:
-    """Access to ``recipe_classifications`` and ``ingredient_classifications`` (N2)."""
+    """Access to what the AI said: ``recipe_classifications``, ``recipe_ai_levels``,
+    ``ingredient_classifications`` and ``recipe_dish_names`` (N2)."""
 
     def __init__(self, session: Session) -> None:
         self._session = session
@@ -88,6 +94,30 @@ class ClassificationRepository:
             row.mealie_id: (frozenset(Meal(meal) for meal in row.meal_fit), row.source_updated)
             for row in rows
         }
+
+    def level_rows(self) -> dict[str, tuple[RecipeLevels, str | None]]:
+        """The AI's levels and the source updated time per recipe id."""
+        rows = self._session.scalars(select(RecipeAiLevels)).all()
+        return {
+            row.mealie_id: (ai_levels(row.calorie, row.protein, row.cost), row.source_updated)
+            for row in rows
+        }
+
+    def upsert_levels(
+        self, rows: Mapping[str, tuple[RecipeLevels, str | None]], now: dt.datetime
+    ) -> None:
+        """Store level words (null when not known) and the time they were made."""
+        for mealie_id, (levels, source_updated) in rows.items():
+            self._session.merge(
+                RecipeAiLevels(
+                    mealie_id=mealie_id,
+                    calorie=_level_word(levels.calorie),
+                    protein=_level_word(levels.protein),
+                    cost=_level_word(levels.cost),
+                    source_updated=source_updated,
+                    classified_at=now,
+                )
+            )
 
     def ingredient_rows(self) -> dict[str, IngredientLabel]:
         """The label per ingredient key."""

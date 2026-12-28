@@ -1223,3 +1223,16 @@
 ## T084 Build (RUN-2026-12-28-T084-BUILD)
 
 - T084 (RUN-2026-12-28-T084-BUILD): Remove the then-unused import pytest from tests/acceptance/test_f78_level_chips.py along with its skip markers — the markers were its only use, so ruff F401 would fail lint; no assertion changes
+
+## T085 Plan (RUN-2026-12-28-T085-PLAN)
+
+- T085 (RUN-2026-12-28-T085-PLAN): The classification tests that assert the old return type of classify_recipes or parse_recipe_labels get only their expected values and one override annotation rewrapped in RecipeLabels; every other earlier test, including all acceptance tests, stays unedited — ADR-029 changes the return type and mypy checks tests, so literally unedited is impossible; an equality shim would not satisfy the annotation
+- T085 (RUN-2026-12-28-T085-PLAN): A level word counts only when it is exactly low, medium or high in lower case — the same strictness as meal names, and the task says not one of the three words is not known
+- T085 (RUN-2026-12-28-T085-PLAN): AI levels are merged onto recipes in the planning and editing services from the classification result, not in LibraryService — that result is already empty without a provider with a model, so AI levels are never read then
+- T085 (RUN-2026-12-28-T085-PLAN): A web suggestion's classification still uses only meals; its returned levels are discarded and not stored — web preview levels are M18
+- T085 (RUN-2026-12-28-T085-PLAN): The live smoke test requires all three levels to be known for its one plain recipe — the task says the smoke tests expect levels in the reply
+
+## T085 QA (RUN-2026-12-28-T085-QA)
+
+- T085 (RUN-2026-12-28-T085-QA): Correctness finding that AI level words such as Low or high with a leading space are stored as not known and not asked again is left as is — plan criteria 3 and 4 and the T085 Plan decision require exact lower-case words and count an all-null row as done; accepting other casing is a spec change
+- T085 (RUN-2026-12-28-T085-QA): Correctness finding that a failed levels backfill shows the notice saying recipes can fill any meal for now, while stored meal fit stays in force, is left as is — the PRD fixes that wording and ADR-029 keeps the stored meal fit; a different message is a spec change

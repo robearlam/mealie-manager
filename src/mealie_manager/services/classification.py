@@ -2,7 +2,7 @@
 
 import logging
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from sqlalchemy.orm import Session
@@ -12,7 +12,8 @@ from mealie_manager.clock import Clock
 from mealie_manager.db.models import RecipeCache
 from mealie_manager.db.repositories import ClassificationRepository, RecipeCacheRepository
 from mealie_manager.domain.ingredients import IngredientLabel
-from mealie_manager.domain.models import Meal, RecipeToClassify
+from mealie_manager.domain.levels import RecipeLevels, merge_levels
+from mealie_manager.domain.models import Meal, Recipe, RecipeToClassify
 from mealie_manager.messages import CLASSIFY_FAILED, CLASSIFY_INGREDIENTS_FAILED
 from mealie_manager.services.progress import NO_PROGRESS, ProgressReporter, RunStep
 from mealie_manager.services.providers import ProviderService
@@ -39,6 +40,17 @@ class ClassificationResult:
     ingredients_failed: bool = False
     dish_names: Mapping[str, str] = field(default_factory=dict)  # valid names by recipe id
     dishes_failed: bool = False
+    levels: Mapping[str, RecipeLevels] = field(default_factory=dict)  # the AI's, by recipe id
+
+
+def with_ai_levels(recipes: Sequence[Recipe], labels: ClassificationResult) -> tuple[Recipe, ...]:
+    """The recipes with the AI's levels wherever Mealie gives none (F79)."""
+    return tuple(
+        replace(recipe, levels=merge_levels(recipe.levels, labels.levels[recipe.id]))
+        if recipe.id in labels.levels
+        else recipe
+        for recipe in recipes
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -194,7 +206,8 @@ class ClassificationService:
         except LlmError as exc:
             self._log_failure("recipes", type(exc).__name__)
             return None
-        return labels.get("web")
+        found = labels.get("web")
+        return None if found is None else found.meals
 
     def _known(self, keys: Sequence[str]) -> dict[str, IngredientLabel]:
         stored = self._labels.ingredient_rows()
@@ -220,13 +233,20 @@ class ClassificationService:
         return DishNameResult(names.get("web"), False)
 
     def _pending(self) -> tuple[list[RecipeCache], list[str], list[RecipeCache]]:
-        """New or changed recipes, ingredient keys with no label, and recipes with no dish name."""
+        """New or changed recipes, ingredient keys with no label, and recipes with no dish name.
+
+        A recipe needs both its meal-fit row and its levels row to be current.
+        """
         recipes = self._cache.all()
-        done = self._labels.recipe_rows()
+        fitted = self._labels.recipe_rows()
+        levelled = self._labels.level_rows()
         pending = [
             row
             for row in recipes
-            if row.mealie_id not in done or done[row.mealie_id][1] != row.date_updated
+            if row.mealie_id not in fitted
+            or fitted[row.mealie_id][1] != row.date_updated
+            or row.mealie_id not in levelled
+            or levelled[row.mealie_id][1] != row.date_updated
         ]
         known = self._labels.ingredient_rows()
         keys = sorted({key for row in recipes for key in row.ingredient_keys} - set(known))
@@ -269,9 +289,14 @@ class ClassificationService:
         ]
         labels = classifier.classify_recipes(request)
         updated = {row.mealie_id: row.date_updated for row in batch}
+        now = self._clock.now()
         self._labels.upsert_recipes(
-            {mealie_id: (meals, updated[mealie_id]) for mealie_id, meals in labels.items()},
-            self._clock.now(),
+            {mealie_id: (found.meals, updated[mealie_id]) for mealie_id, found in labels.items()},
+            now,
+        )
+        self._labels.upsert_levels(
+            {mealie_id: (found.levels, updated[mealie_id]) for mealie_id, found in labels.items()},
+            now,
         )
         self._session.commit()
 
@@ -301,7 +326,13 @@ class ClassificationService:
         """Labels still matching Mealie's updated time, and every ingredient label."""
         stored = self._labels.recipe_rows()
         named = self._labels.dish_rows()
+        levelled = self._labels.level_rows()
         cached = self._cache.all()
+        levels = {
+            row.mealie_id: levelled[row.mealie_id][0]
+            for row in cached
+            if row.mealie_id in levelled and levelled[row.mealie_id][1] == row.date_updated
+        }
         meal_fit = {
             row.mealie_id: stored[row.mealie_id][0]
             for row in cached
@@ -319,4 +350,5 @@ class ClassificationService:
             ingredients_failed,
             dish_names,
             dishes_failed,
+            levels=levels,
         )

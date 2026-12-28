@@ -92,6 +92,27 @@ def stored_levels(calorie: str | None, protein: str | None) -> RecipeLevels:
     )
 
 
+def _from_ai(word: object) -> MeasureLevel | None:
+    # The type is checked first: a list from the reply cannot be looked up in a set.
+    if not isinstance(word, str) or word not in {level.value for level in Level}:
+        return None
+    return MeasureLevel(Level(word), LevelSource.AI)
+
+
+def ai_levels(calorie: object, protein: object, cost: object) -> RecipeLevels:
+    """The levels the AI's words give; anything but low, medium or high is not known (F79)."""
+    return RecipeLevels(calorie=_from_ai(calorie), protein=_from_ai(protein), cost=_from_ai(cost))
+
+
+def merge_levels(mealie: RecipeLevels, ai: RecipeLevels) -> RecipeLevels:
+    """Measure by measure, Mealie's level wins and the AI's fills the gaps (F79)."""
+    return RecipeLevels(
+        calorie=mealie.calorie if mealie.calorie is not None else ai.calorie,
+        protein=mealie.protein if mealie.protein is not None else ai.protein,
+        cost=mealie.cost if mealie.cost is not None else ai.cost,
+    )
+
+
 def wanted_level(levels: RecipeLevels, preference: Preference) -> tuple[MeasureLevel | None, Level]:
     """The preference's measure of a recipe, and the level it wants."""
     match preference:

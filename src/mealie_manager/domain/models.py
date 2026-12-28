@@ -32,6 +32,14 @@ class Meal(StrEnum):
 MEAL_ORDER: tuple[Meal, ...] = (Meal.BREAKFAST, Meal.LUNCH, Meal.DINNER)
 
 
+@dataclass(frozen=True, slots=True)
+class RecipeLabels:
+    """What classification says about one recipe; no meals means it is not a meal."""
+
+    meals: frozenset[Meal]
+    levels: RecipeLevels = field(default_factory=RecipeLevels)
+
+
 class LeftoverMode(StrEnum):
     NEXT_DAY_LUNCH = "next_day_lunch"
     SAME_MEAL = "same_meal"

@@ -733,7 +733,7 @@ task = "T085"
 path = "tests/acceptance/test_f79_ai_levels.py"
 milestone = "M17"
 increment = 14
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-081"

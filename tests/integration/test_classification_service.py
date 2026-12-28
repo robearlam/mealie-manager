@@ -14,6 +14,7 @@ from mealie_manager.clients.mealie import MealieClient
 from mealie_manager.clock import FixedClock
 from mealie_manager.db.repositories import ClassificationRepository, LlmProviderRepository
 from mealie_manager.domain.ingredients import IngredientLabel
+from mealie_manager.domain.levels import RecipeLevels, ai_levels
 from mealie_manager.domain.models import Meal
 from mealie_manager.security import encrypt
 from mealie_manager.services.classification import (
@@ -365,6 +366,89 @@ def test_classify_suggestion_failure_never_raises(
     result = harness.service.classify_suggestion("Stew", ["leek", "beef"])
     assert result.meals is None
     assert set(result.ingredients) == {"leek"}
+
+
+def _delete_level_rows(harness: Harness) -> None:
+    harness.session.execute(text("delete from recipe_ai_levels"))
+    harness.session.commit()
+
+
+def test_a_recipe_without_a_levels_row_is_sent_once_more(
+    harness: Harness, fake_mealie: FakeMealie, fake_classifier: FakeClassifier
+) -> None:
+    soup = fake_mealie.add_recipe("Soup", ["leek"])
+    fake_classifier.levels("Soup", cost="low")
+    harness.link()
+    harness.run()
+    _delete_level_rows(harness)
+    result = harness.run()
+    harness.run()
+    assert _requests(fake_classifier, "recipes") == [("Soup",), ("Soup",)]
+    assert result.levels == {soup.id: ai_levels(None, None, "low")}
+
+
+def test_a_row_with_no_levels_counts_as_done(
+    harness: Harness, fake_mealie: FakeMealie, fake_classifier: FakeClassifier
+) -> None:
+    soup = fake_mealie.add_recipe("Soup", ["leek"])
+    harness.link()
+    harness.run()
+    result = harness.run()
+    assert _requests(fake_classifier, "recipes") == [("Soup",)]
+    assert result.levels == {soup.id: RecipeLevels()}
+
+
+def test_a_failed_levels_run_keeps_the_stored_meal_fit_and_writes_nothing(
+    harness: Harness, fake_mealie: FakeMealie, fake_classifier: FakeClassifier
+) -> None:
+    soup = fake_mealie.add_recipe("Soup", ["leek"])
+    fake_classifier.meal_fit("Soup", "lunch")
+    harness.link()
+    harness.run()
+    _delete_level_rows(harness)
+    fake_classifier.fail = True
+    result = harness.run()
+    assert result.recipes_failed is True
+    assert result.meal_fit == {soup.id: frozenset({Meal.LUNCH})}
+    assert result.levels == {}
+    assert ClassificationRepository(harness.session).level_rows() == {}
+
+
+def test_a_cut_off_recipe_batch_stores_both_kinds_of_row(
+    harness: Harness, fake_mealie: FakeMealie, fake_classifier: FakeClassifier
+) -> None:
+    for index in range(5):
+        fake_mealie.add_recipe(f"Recipe {index}", ["rice"])
+    _cut_off_recipes_above(fake_classifier, 2)
+    harness.link()
+    harness.run()
+    repo = ClassificationRepository(harness.session)
+    assert len(repo.recipe_rows()) == 5
+    assert set(repo.level_rows()) == set(repo.recipe_rows())
+
+
+def test_levels_of_removed_recipes_are_purged(harness: Harness, fake_mealie: FakeMealie) -> None:
+    soup = fake_mealie.add_recipe("Leek Soup", ["leek"])
+    stew = fake_mealie.add_recipe("Beef Stew", ["beef"])
+    harness.link()
+    harness.run()
+    fake_mealie.delete_recipe(soup)
+    result = harness.run()
+    assert set(ClassificationRepository(harness.session).level_rows()) == {stew.id}
+    assert set(result.levels) == {stew.id}
+
+
+def test_without_a_model_stored_levels_are_not_returned(
+    harness: Harness, fake_mealie: FakeMealie, fake_classifier: FakeClassifier
+) -> None:
+    fake_mealie.add_recipe("Soup", ["leek"])
+    fake_classifier.levels("Soup", cost="low")
+    harness.link()
+    harness.run()
+    LlmProviderRepository(harness.session).upsert("anthropic", encrypt(harness.secret, KEY), None)
+    harness.session.commit()
+    assert harness.run().levels == {}
+    assert harness.service.labels().levels == {}
 
 
 def _warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
