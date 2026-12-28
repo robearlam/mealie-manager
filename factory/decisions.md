@@ -1251,3 +1251,33 @@
 ## T086 QA (RUN-2026-12-29-T086-QA)
 
 - T086 (RUN-2026-12-29-T086-QA): The 5 s run-step waits and the 10 s search release in test_run_flows stay unchanged; correctness-pass findings on them are non-blocking follow-ups — criterion 1 covers waits for the finished plan, and the plan already recorded that held-run waits are out of scope
+
+## T087 Plan (RUN-2026-12-29-T087-PLAN)
+
+- T087 (RUN-2026-12-29-T087-PLAN): Planner candidates sort by (avoided, points per slot used, non-claiming first, reuse gain) instead of ADR-029 (avoided, points, gain), only when points can be earned — a cook that claims a leftover uses two slots, so raw points overrate it
+- T087 (RUN-2026-12-29-T087-PLAN): The points bound allows for future leftover claims with a fractional per-slot relaxation in half points — admissible, cheap, and equal to the old bound when nothing can claim
+- T087 (RUN-2026-12-29-T087-PLAN): PointsBound claim and unclaim take a slot index, and the one T083 unit test that passes a meal is updated — open leftover targets cannot be derived from a count per meal
+
+## T087 Build (RUN-2026-12-29-T087-BUILD)
+
+- T087 (RUN-2026-12-29-T087-BUILD): The bound unit test asserts 5 (not the Test Plan example 4) for four same-meal slots with only 2-point claimers — the Design rule gives one claim-free last slot plus three half slots, and the plan says to work expected numbers out from that rule; the bound is admissible, just not tight there
+
+## T087 QA (RUN-2026-12-29-T087-QA)
+
+- T087 (RUN-2026-12-29-T087-QA): Non-claiming recipes sorting ahead of claiming ones at equal points, 0 points included, is accepted where the leftover slot could be cooked anyway — the T087 scope and plan decision 1 ask for it, leftovers have no weight in the objective and ADR-029 expects fewer of them on preference plans; it does not cover leftover slots that no recipe can fill, which is a separate blocking issue
+
+## T087 Build (RUN-2026-12-29-T087-BUILD-2)
+
+- T087 (RUN-2026-12-29-T087-BUILD-2): A claiming cook is charged only the points its target slot could otherwise earn (at most its own), and sorts first when the target meal or the plan has fewer cooks left than open slots (QA issue 1) — fewest empties ranks above points (PRD 014 C2, ADR-029). Refines plan decision 1; plans with no preference are unchanged.
+
+## T087 QA (RUN-2026-12-29-T087-QA-2)
+
+- T087 (RUN-2026-12-29-T087-QA-2): The round 1 advice that a claiming cook comes first when the target meal is short is narrowed: it applies only when no later slot can still feed the same target at less cost in points, and shortage must count only cooks still possible under the no-repeat window — applied without those limits it loses points on three-meal plans and misses wasted lunches when the window is shorter than the plan
+
+## T087 Build (RUN-2026-12-29-T087-BUILD-3)
+
+- T087 (RUN-2026-12-29-T087-BUILD-3): A claiming cook sorts first only when the lunch or slot is at risk (cooks still possible under the no-repeat window are fewer than the open slots) and no later feeder of the same target can make the leftovers at a strictly lower cost in points, cost being the best cook of that slot minus its best claiming cook — applies the narrower rule of the QA round 2 log; plans with no preference are unchanged
+
+## T087 QA (RUN-2026-12-29-T087-QA-3)
+
+- T087 (RUN-2026-12-29-T087-QA-3): The whole-plan shortage check may put a claiming cook first only when leftovers in the target slot would leave fewer slots empty overall — a shortage in a meal whose slots neither the leftovers nor the freed cook can fill costs preference points and saves no slot
