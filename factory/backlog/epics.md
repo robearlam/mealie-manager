@@ -58,6 +58,9 @@ follow-up from M12), then T071 (README, after both). E28 is the M13 epic; T070 b
 Task order M14 (increment 12): T072 (version from git tags, shown in the app), then T073 (the version
 helper), independent. E29 is the M14 epic; see `factory/increments/12/plan.md`.
 
+Task order M17 (increment 14): T083, T084, then T085. E34 is the M17 epic; see
+`factory/increments/14/plan.md`.
+
 Task order M15 (increment 12): T074 (harden the helper, a follow-up from M14, E29), T075 (Release
 workflow), T076 (Docker build version), T077 (Proxmox version), then T078 (README). Priorities 10 to
 50 are in run order, lowest first. E30 is the M15 epic.
@@ -389,6 +392,14 @@ Tasks: T080 Install on Proxmox with one command; T081 Update the container, fall
 Goal: the README says how to use the installer and the repository carries an MIT licence.
 
 Tasks: T082 Document the installer and add the MIT licence.
+
+## E34 — Plan preferences from the library
+
+Goal: the user ticks Lower calorie, Higher protein or Lower cost, the planner follows them before
+reuse, and the plan shows how well it matched (ADR-029).
+
+Tasks: T083 Plan by Lower calorie and Higher protein using Mealie's figures; T084 Show level chips
+and preference figures; T085 Give recipes levels from the AI, including cost.
 
 ## E7 — Web suggestions verification
 
