@@ -183,10 +183,24 @@ class _Search:
         self.bound.unclaim(target)
         return plain, claimed
 
-    def _order(self, index: int, claims: bool, gain: int) -> tuple[bool, int, bool, int]:
-        """Sort key: avoidance, points per slot used (doubled), non-claiming first, reuse gain."""
+    def _outlook(self, depth: int, target: int) -> tuple[bool, int]:
+        """Whether ``target`` would be wasted without leftovers, and the points it could earn."""
+        if self.bound is None or target < 0:
+            return False, 0
+        return self.bound.target_outlook(depth, target)
+
+    def _order(
+        self, index: int, claims: bool, outlook: tuple[bool, int], gain: int
+    ) -> tuple[bool, bool, int, bool, int]:
+        """Sort key: fills a wasted slot, avoidance, points (doubled), non-claiming, reuse gain.
+
+        A cook that claims a leftover is charged the points the claimed slot could otherwise earn,
+        at most its own.
+        """
+        short, earnable = outlook
         points = self.lib.points[index]
-        return self.lib.avoided[index], -(points if claims else 2 * points), claims, -gain
+        value = 2 * points - (min(points, earnable) if claims else 0)
+        return not (claims and short), self.lib.avoided[index], -value, claims, -gain
 
     def _gain(self, index: int) -> int:
         counts = self.counts
@@ -236,7 +250,8 @@ class _Search:
         avoided_flags = lib.avoided
         target = self._claim_target(depth)
         claims = {i: target >= 0 and lib.has_leftover[i] for i in free}
-        free.sort(key=lambda i: self._order(i, claims[i], gains[i]))
+        outlook = self._outlook(depth, target)
+        free.sort(key=lambda i: self._order(i, claims[i], outlook, gains[i]))
         ahead = self._upper(depth + 1)
         points_ahead = self._points_ahead(depth, target)
         for index in free:

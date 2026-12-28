@@ -219,6 +219,30 @@ def test_bound_counts_other_meals_claimers_as_one_slot_in_their_meal() -> None:
     assert bound.upper(0) == 4
 
 
+def test_bound_outlook_reports_a_short_target_meal_and_what_the_target_could_earn() -> None:
+    plenty = _dinner_bound(4, [3, 1, 0, 0])
+    short = _dinner_bound(4, [3, 1])
+
+    assert (plenty.target_outlook(0, 1), short.target_outlook(0, 1)) == ((False, 3), (True, 3))
+    plenty.use(0)
+    assert plenty.target_outlook(0, 1) == (False, 1)
+    short.claim(3)
+    assert short.target_outlook(0, 1) == (False, 3)
+
+
+def test_bound_outlook_earns_nothing_where_no_recipe_suits_the_target_meal() -> None:
+    bound = PointsBound(
+        [2],
+        [frozenset({Meal.DINNER})],
+        [None],
+        [START, START + timedelta(days=1)],
+        [Meal.DINNER, Meal.LUNCH],
+        0,
+    )
+
+    assert bound.target_outlook(0, 1) == (True, 0)
+
+
 def test_bound_restores_its_value_after_unclaim() -> None:
     bound = _dinner_bound(4, [2] * 4, [True] * 4)
 

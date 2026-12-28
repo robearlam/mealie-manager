@@ -105,6 +105,49 @@ def test_14_dinners_with_leftovers_reach_the_most_preference_points(
     assert outcome.empties == 0
 
 
+@pytest.mark.parametrize(
+    ("lunch_recipes", "large_points", "small_points", "empties", "points"),
+    [
+        # No lunch recipe: 13 dinners feed the next lunch, and only the first lunch is empty.
+        (0, 2, 2, 1, 28),
+        # A few lunch recipes, too few for 14 lunches: leftovers fill the rest.
+        (3, 2, 2, 0, 28),
+        # Lunch recipes earn nothing, so leftovers cost no points: every dinner earns 2.
+        (20, 2, 1, 0, 28),
+    ],
+)
+def test_14_days_with_next_day_lunch_claim_the_lunches_that_would_be_wasted(
+    lunch_recipes: int, large_points: int, small_points: int, empties: int, points: int
+) -> None:
+    rng = random.Random(0)  # noqa: S311 - fixed seed for a synthetic library
+    pool = [f"ingredient {n}" for n in range(150)]
+
+    def recipe(recipe_id: str, servings: int) -> Recipe:
+        ingredients = frozenset(rng.sample(pool, rng.randint(5, 10)))
+        return Recipe(recipe_id, recipe_id, recipe_id, servings, None, ingredients)
+
+    dinners = [recipe(f"d{n}", 4 if n % 2 == 0 else 2) for n in range(200)]
+    lunches = [recipe(f"l{n}", 2) for n in range(lunch_recipes)]
+    meal_fit = {r.id: frozenset({Meal.DINNER}) for r in dinners}
+    meal_fit |= {r.id: frozenset({Meal.LUNCH}) for r in lunches}
+    slots = build_slots(dt.date(2026, 12, 1), 14, [Meal.LUNCH, Meal.DINNER])
+
+    outcome = plan_meals(
+        dinners + lunches,
+        slots,
+        {"salt"},
+        1,
+        people=2,
+        leftovers=LeftoverMode.NEXT_DAY_LUNCH,
+        meal_fit=meal_fit,
+        points={r.id: large_points if r.servings == 4 else small_points for r in dinners},
+        monotonic=lambda: 0.0,
+        max_nodes=20_000,
+    )
+
+    assert (outcome.empties, outcome.points) == (empties, points)
+
+
 def test_500_recipes_with_same_meal_leftovers_under_ten_seconds() -> None:
     rng = random.Random(0)  # noqa: S311 - fixed seed for a synthetic library
     pool = [f"ingredient {n}" for n in range(150)]

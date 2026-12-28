@@ -107,6 +107,19 @@ class PointsBound:
     def unclaim(self, slot: int) -> None:
         self._claimed[slot] = False
 
+    def target_outlook(self, depth: int, target: int) -> tuple[bool, int]:
+        """What the open slot ``target`` would get without the leftovers of the cook at ``depth``.
+
+        Whether cooks are too few for the open slots after ``depth`` (in the target's meal or the
+        whole plan), and the most points one cook could earn there.
+        """
+        meal = self._slot_meals[target]
+        cooks = [sum(counts) for counts in zip(*self._by_meal[meal], strict=True)]
+        ahead = range(depth + 1, len(self._slot_meals))
+        open_meals = [self._slot_meals[i] for i in ahead if not self._claimed[i]]
+        short = open_meals.count(meal) > sum(cooks) or len(open_meals) > sum(map(sum, self._pool))
+        return short, max((points for points, count in enumerate(cooks) if count > 0), default=0)
+
     def upper(self, depth: int) -> int:
         """Most points the cooked slots from ``depth`` on can still add."""
         slots = dict.fromkeys(self._meals, 0)
