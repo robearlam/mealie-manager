@@ -1193,3 +1193,15 @@
 
 - Decomposition (RUN-2026-12-28-PROJECT-DECOMP): Increment 14 is two milestones, M17 (library preferences) and M18 (web, words, existing meals), as PRD 014 proposes, except that N2 chips on suggestion cards move to M18 — web previews only get levels with C4
 - Decomposition (RUN-2026-12-28-PROJECT-DECOMP): Acceptance tests use the fake names fixed by the testing standard (calories, protein, levels, prefer, fake_describer) while skipped, and the delivering tasks add them to the fakes — the standard assigns that to the delivering task; a reset_nutrition_reread fixture was added to tests/conftest.py like the tag re-read one
+
+## T083 Plan (RUN-2026-12-28-T083-PLAN)
+
+- T083 (RUN-2026-12-28-T083-PLAN): Nutrition on ScrapePreview and on the fake ScrapeResult is left to M18; T083 reads it on RecipeDetail only — ADR-029 names both, but the task puts web previews out of scope and nothing would read it yet.
+- T083 (RUN-2026-12-28-T083-PLAN): Suggestion placement keeps choosing on reuse only until suggestions have levels (M18), and the Mealie-over-AI merge is written in T085 — the task scope lists planner points and swap order only, and neither would have input before then.
+- T083 (RUN-2026-12-28-T083-PLAN): The points bound caps each recipe by the most cooks its fitting slot dates allow (window and Mealie history), and takes the lower of a per-meal and a whole-plan total over unclaimed slots, in a new domain/pointsbound.py — admissible, cheap per node, and tight enough for reuse to prune.
+- T083 (RUN-2026-12-28-T083-PLAN): A swap option's reuse score is the reuse of the plan's other cooked slots plus the candidate, with the library-wide weights the planner uses; leftover knock-on effects are ignored — ADR-029 asks for the reuse score with that recipe in the slot.
+- T083 (RUN-2026-12-28-T083-PLAN): Posted preferences are de-duplicated into the fixed order and unknown values ignored; a disabled Lower cost box renders unticked — matches how meals are read, and the PRD gives no error for preferences.
+
+## T083 Build (RUN-2026-12-28-T083-BUILD)
+
+- T083 (RUN-2026-12-28-T083-BUILD): The new-plan phone layout browser test now expects 13 tap targets, not 10 — the three Preferences checkboxes add three, and each is still checked for the 44 px minimum

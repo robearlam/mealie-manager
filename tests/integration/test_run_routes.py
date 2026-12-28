@@ -114,6 +114,15 @@ def test_the_started_overlay_is_a_modal_dialog_with_no_close_control(
     assert logged_in_client.get(url, headers=HX).headers["HX-Redirect"] == "/plans/1"
 
 
+def test_the_htmx_make_plan_stores_the_ticked_preferences(
+    logged_in_client: TestClient, app: FastAPI, jobs: Jobs, library: None
+) -> None:
+    data = {**FORM, "preferences": ["higher_protein", "lower_calorie"]}
+    logged_in_client.post("/plans", data=data, headers=HX)
+    jobs.pop()()
+    assert [plan.preferences for plan in _plans(app)] == [["lower_calorie", "higher_protein"]]
+
+
 def test_an_invalid_form_swaps_the_form_back_and_starts_nothing(
     logged_in_client: TestClient, jobs: Jobs
 ) -> None:

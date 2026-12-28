@@ -4,6 +4,7 @@ import httpx
 import pytest
 
 from mealie_manager.clients.mealie import RECIPE_PAGE_SIZE, MealieApiError, MealieClient
+from mealie_manager.domain.models import Nutrition
 
 pytestmark = pytest.mark.contract
 
@@ -49,6 +50,22 @@ def test_get_recipe_maps_ingredients_and_servings(
     assert (detail.name, detail.servings) == (name, 3)
     assert [line.text for line in detail.ingredients] == ["2 cups flour", "salt"]
     assert detail.date_updated is not None
+
+
+def test_get_recipe_reads_nutrition_figures(
+    mealie_url: str, mealie_token: str, mealie_http: httpx.Client
+) -> None:
+    prefix = uuid.uuid4().hex[:8]
+    plain = _create(mealie_http, f"{prefix} plain", ["salt"], 2)
+    slug = _create(mealie_http, f"{prefix} measured", ["salt"], 2)
+    recipe = mealie_http.get(f"/api/recipes/{slug}")
+    recipe.raise_for_status()
+    body = recipe.json()
+    body["nutrition"] = {"calories": "412", "proteinContent": "31.5"}
+    mealie_http.put(f"/api/recipes/{slug}", json=body).raise_for_status()
+    with MealieClient(mealie_url, mealie_token) as client:
+        assert client.get_recipe(slug).nutrition == Nutrition("412", "31.5")
+        assert client.get_recipe(plain).nutrition == Nutrition()
 
 
 def test_tags_and_categories_read_back_merged_and_lower_cased(

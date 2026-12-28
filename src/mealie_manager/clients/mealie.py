@@ -16,6 +16,7 @@ from mealie_manager.domain.models import (
     MealieAbout,
     MealplanEntry,
     NamedRef,
+    Nutrition,
     ParsedIngredient,
     RecipeDetail,
     RecipePage,
@@ -125,6 +126,21 @@ def _yield_servings(value: object) -> int | None:
 
 def _optional_str(value: object) -> str | None:
     return value if isinstance(value, str) and value else None
+
+
+def _figure(value: object) -> str | None:
+    """A nutrition figure as text: a non-empty string, or a finite number; else None."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int) or (isinstance(value, float) and math.isfinite(value)):
+        return str(value)
+    return _optional_str(value)
+
+
+def _nutrition(value: object) -> Nutrition:
+    if not isinstance(value, dict):
+        return Nutrition()
+    return Nutrition(_figure(value.get("calories")), _figure(value.get("proteinContent")))
 
 
 def _date_updated(value: object) -> str | None:
@@ -409,6 +425,7 @@ class MealieClient:
             date_updated=_date_updated(body.get("dateUpdated")),
             ingredients=tuple(_ingredient_line(line) for line in lines),
             tags=_tag_names(body),
+            nutrition=_nutrition(body.get("nutrition")),
         )
 
     def mealplans(self, start: date, end: date) -> tuple[MealplanEntry, ...]:

@@ -199,7 +199,7 @@ A setting, **No repeat within (days)**: a whole number from 0 to 365, default `1
 - Mealie v1.
 - Replacing Mealie's own UI for editing recipes.
 - Scaling recipe quantities to the number of people. (assumed)
-- Dietary restrictions, allergies, nutrition targets and calorie counting. (assumed)
+- Dietary restrictions and allergies; calorie or protein targets and counting. (assumed)
 - Pantry or stock tracking, i.e. knowing what's already in the fridge. (assumed)
 - Meal types or tags: any recipe can fill any slot.
 - Signing in to LLM providers with OAuth or a consumer ChatGPT, Claude or Gemini subscription; only API keys are supported.

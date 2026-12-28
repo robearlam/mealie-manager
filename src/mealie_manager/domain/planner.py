@@ -8,6 +8,7 @@ from datetime import date
 
 from mealie_manager.domain.ingredients import IngredientLabel, resolve, staple_set
 from mealie_manager.domain.models import LeftoverMode, Meal, Recipe, SlotKind
+from mealie_manager.domain.pointsbound import PointsBound
 from mealie_manager.domain.reuse import name_weights
 from mealie_manager.domain.slots import Slot, leftover_target
 from mealie_manager.domain.variety import is_allowed
@@ -55,6 +56,7 @@ class PlanOutcome:
     exhaustive: bool  # False when a budget stopped the search
     nodes: int
     avoided: int = 0  # cooked slots that used an avoided recipe
+    points: int = 0  # preference points over the cooked slots
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +74,7 @@ class _Library:
     has_leftover: list[bool]
     fits: list[frozenset[Meal]]
     avoided: list[bool]  # recipe is in the avoid set
+    points: list[int]  # preference points per cook
 
 
 class _Search:
@@ -107,8 +110,22 @@ class _Search:
         self.counts = [0] * len(library.weight)
         self.reuse = 0
         self.avoided = 0
+        self.points = 0
+        # Built only when points can be earned, so a plan without preferences does no extra work.
+        self.bound = (
+            PointsBound(
+                library.points,
+                library.fits,
+                library.last_cook,
+                slot_dates,
+                slot_meals,
+                no_repeat_days,
+            )
+            if any(library.points)
+            else None
+        )
         self.current = [-1] * self.slot_count
-        self.best: tuple[int, int, int] | None = None  # (empties, avoided, reuse)
+        self.best: tuple[int, int, int, int] | None = None  # (empties, avoided, points, reuse)
         self.best_assignment: list[int] = []
         best_total: dict[Meal, int] = {
             meal: max(
@@ -128,17 +145,24 @@ class _Search:
             return False
         return self.nodes >= self.max_nodes or self.monotonic() - self.started >= self.max_seconds
 
-    def _not_better(self, empties: int, avoided: int, reuse_bound: int) -> bool:
-        """True when nothing with these counts and at most ``reuse_bound`` can beat the best.
+    def _not_better(self, empties: int, avoided: int, points_bound: int, reuse_bound: int) -> bool:
+        """True when nothing with these counts and at most these bounds can beat the best.
 
-        Empties and avoided slots only grow along a branch, so they prune before reuse does.
+        Empties and avoided slots only grow along a branch, so they prune first; then points,
+        then reuse.
         """
         if self.best is None:
             return False
-        best_empties, best_avoided, best_reuse = self.best
+        best_empties, best_avoided, best_points, best_reuse = self.best
         if (empties, avoided) != (best_empties, best_avoided):
             return (empties, avoided) > (best_empties, best_avoided)
+        if points_bound != best_points:
+            return points_bound < best_points
         return reuse_bound <= best_reuse
+
+    def _points_upper(self, depth: int) -> int:
+        """Most preference points the slots from ``depth`` on can still add."""
+        return 0 if self.bound is None else self.bound.upper(depth)
 
     def _gain(self, index: int) -> int:
         counts = self.counts
@@ -151,20 +175,25 @@ class _Search:
 
     def run(self, depth: int, empties: int) -> None:
         if depth == self.slot_count:
-            if self.best is None or (-empties, -self.avoided, self.reuse) > (
+            if self.best is None or (-empties, -self.avoided, self.points, self.reuse) > (
                 -self.best[0],
                 -self.best[1],
                 self.best[2],
+                self.best[3],
             ):
-                self.best = (empties, self.avoided, self.reuse)
+                self.best = (empties, self.avoided, self.points, self.reuse)
                 self.best_assignment = list(self.current)
                 self.best_source = list(self.source)
             return
         if self.source[depth] >= 0:  # leftovers: add nothing and are not a cook
             self.current[depth] = LEFTOVER_MARK
             self.claimed_bound -= self.slot_bound[depth]
+            if self.bound is not None:
+                self.bound.unclaim(self.slot_meals[depth])
             self.run(depth + 1, empties)
             self.claimed_bound += self.slot_bound[depth]
+            if self.bound is not None:
+                self.bound.claim(self.slot_meals[depth])
             return
         day = self.slot_dates[depth]
         n = self.no_repeat_days
@@ -181,12 +210,16 @@ class _Search:
         self.rng.shuffle(free)
         gains = {i: self._gain(i) for i in free}
         avoided_flags = lib.avoided
-        free.sort(key=lambda i: (avoided_flags[i], -gains[i]))
+        free.sort(key=lambda i: (avoided_flags[i], -lib.points[i], -gains[i]))
         ahead = self._upper(depth + 1)
+        points_ahead = self._points_upper(depth + 1)
         for index in free:
-            # Sorted by avoidance then gain, so a later candidate may still be better: no break.
+            # Sorted by avoidance, points, gain; a later candidate may still be better: no break.
             if self._not_better(
-                empties, self.avoided + avoided_flags[index], self.reuse + gains[index] + ahead
+                empties,
+                self.avoided + avoided_flags[index],
+                self.points + lib.points[index] + points_ahead,
+                self.reuse + gains[index] + ahead,
             ):
                 continue
             self._step(depth, empties, index)
@@ -212,18 +245,33 @@ class _Search:
             self.reuse += gain
             for name in lib.names[index]:
                 self.counts[name] += 1
+            self.points += lib.points[index]
+            if self.bound is not None:
+                self.bound.use(index)
             target = self.target_of[depth]
             if lib.has_leftover[index] and target >= 0 and self.source[target] < 0:
                 self.source[target] = depth
                 claimed = target
                 self.claimed_bound += self.slot_bound[target]
+                if self.bound is not None:
+                    self.bound.claim(self.slot_meals[target])
         self.current[depth] = index
-        if not self._not_better(empties, self.avoided, self.reuse + self._upper(depth + 1)):
+        if not self._not_better(
+            empties,
+            self.avoided,
+            self.points + self._points_upper(depth + 1),
+            self.reuse + self._upper(depth + 1),
+        ):
             self.run(depth + 1, empties)
         if claimed >= 0:
             self.source[claimed] = -1
             self.claimed_bound -= self.slot_bound[claimed]
+            if self.bound is not None:
+                self.bound.unclaim(self.slot_meals[claimed])
         if index >= 0:
+            self.points -= lib.points[index]
+            if self.bound is not None:
+                self.bound.release(index)
             for name in lib.names[index]:
                 self.counts[name] -= 1
             self.reuse -= gain
@@ -255,6 +303,7 @@ def _library(
     people: int,
     meal_fit: Mapping[str, frozenset[Meal]],
     avoid: frozenset[str] = frozenset(),
+    points: Mapping[str, int] | None = None,
 ) -> _Library:
     resolved = [resolve(sorted(recipe.ingredient_keys), labels, staples) for recipe in ordered]
     weights = name_weights(resolved)
@@ -268,6 +317,7 @@ def _library(
         has_leftover=[leftover_portions(r.servings, people) >= people for r in ordered],
         fits=[meal_fit.get(recipe.id, every_meal) for recipe in ordered],
         avoided=[recipe.id in avoid for recipe in ordered],
+        points=[(points or {}).get(recipe.id, 0) for recipe in ordered],
     )
 
 
@@ -287,8 +337,12 @@ def plan_meals(
     meal_fit: Mapping[str, frozenset[Meal]] | None = None,
     labels: Mapping[str, IngredientLabel] | None = None,
     avoid_recipe_ids: Collection[str] = frozenset(),
+    points: Mapping[str, int] | None = None,
 ) -> PlanOutcome:
-    """Fill ``slots`` for fewest empties, fewest avoided recipes, then most reuse (F04, F25, C5).
+    """Fill ``slots`` for fewest empties, fewest avoided, most points, then most reuse (F04, F76).
+
+    ``points`` (recipe id -> preference points per cook; missing is 0) rank above reuse but never
+    leave a slot empty. With none, or all zero, the plan for a seed is the same as without them.
 
     ``avoid_recipe_ids`` are recipes to use only where nothing else fits (Regenerate, C6): a
     plan with fewer cooked slots from that set beats one with more reuse, but never one with
@@ -315,6 +369,7 @@ def plan_meals(
         people,
         meal_fit or {},
         frozenset(avoid_recipe_ids),
+        points,
     )
     rng = random.Random(seed)  # noqa: S311 - seeded tie-breaking, not security
     search = _Search(
@@ -333,5 +388,5 @@ def plan_meals(
         _planned(slots, ordered, search.best_assignment, search.best_source, i)
         for i in range(len(slots))
     )
-    empties, avoided, reuse = search.best if search.best is not None else (0, 0, 0)
-    return PlanOutcome(planned, empties, reuse, not search.stopped, search.nodes, avoided)
+    empties, avoided, earned, reuse = search.best if search.best is not None else (0, 0, 0, 0)
+    return PlanOutcome(planned, empties, reuse, not search.stopped, search.nodes, avoided, earned)

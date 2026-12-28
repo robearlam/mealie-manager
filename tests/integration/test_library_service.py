@@ -2,10 +2,13 @@ import datetime as dt
 
 import pytest
 from fastapi import FastAPI
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from mealie_manager.clients.mealie import MealieAuthError, MealieClient
+from mealie_manager.db.models import RecipeAiLevels
 from mealie_manager.db.repositories import ClassificationRepository, RecipeCacheRepository
+from mealie_manager.domain.levels import RecipeLevels, stored_levels
 from mealie_manager.domain.models import Meal
 from mealie_manager.services.library import LibraryService, MealieNotConnectedError
 from tests.fakes.fake_mealie import FakeMealie
@@ -239,6 +242,49 @@ def test_refresh_purges_classifications_of_recipes_missing_from_mealie(
         fake_mealie.delete_recipe(soup)
         service.refresh()
         assert set(repo.recipe_rows()) == {stew.id}
+
+
+def test_levels_are_stored_and_cleared_when_the_figures_change(
+    app: FastAPI, fake_mealie: FakeMealie
+) -> None:
+    soup = fake_mealie.add_recipe("Soup", ["leek"], calories="350 kcal", protein="32 g")
+    with _session(app) as session:
+        service = _service(session, fake_mealie)
+        (recipe,) = service.refresh()
+        assert recipe.levels == stored_levels("low", "high")
+        soup.calories, soup.protein = None, "n/a"
+        fake_mealie.update_recipe(soup)
+        (recipe,) = service.refresh()
+        assert recipe.levels == RecipeLevels()
+    assert fake_mealie.writes == []
+
+
+def test_added_recipe_has_its_levels(app: FastAPI, fake_mealie: FakeMealie) -> None:
+    fake_mealie.add_recipe("Soup", ["leek"], calories="800", protein="12 g")
+    client = MealieClient(fake_mealie.base_url, fake_mealie.api_key, fake_mealie.transport)
+    with _session(app) as session:
+        service = LibraryService(session, client)
+        service.add(client.get_recipe("soup"))
+        session.commit()
+        (recipe,) = service.cached()
+    client.close()
+    assert recipe.levels == stored_levels("high", "medium")
+
+
+def test_refresh_purges_ai_levels_of_recipes_missing_from_mealie(
+    app: FastAPI, fake_mealie: FakeMealie
+) -> None:
+    soup = fake_mealie.add_recipe("Soup", ["leek"])
+    stew = fake_mealie.add_recipe("Stew", ["beef"])
+    with _session(app) as session:
+        service = _service(session, fake_mealie)
+        service.refresh()
+        now = dt.datetime(2026, 11, 30, tzinfo=dt.UTC)
+        session.add_all([RecipeAiLevels(mealie_id=r.id, classified_at=now) for r in (soup, stew)])
+        session.commit()
+        fake_mealie.delete_recipe(soup)
+        service.refresh()
+        assert list(session.scalars(select(RecipeAiLevels.mealie_id))) == [stew.id]
 
 
 def test_failure_keeps_the_old_cache(app: FastAPI, fake_mealie: FakeMealie) -> None:

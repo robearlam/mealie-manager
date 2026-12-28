@@ -23,6 +23,7 @@ from mealie_manager.domain.insights import (
     plan_insights,
     suggestion_saving,
 )
+from mealie_manager.domain.levels import Preference, preference_points
 from mealie_manager.domain.mealfit import meal_fits
 from mealie_manager.domain.models import (
     MEAL_ORDER,
@@ -116,6 +117,7 @@ class PlanView:
     insights: PlanInsights = field(default_factory=PlanInsights)
     classification_failed: bool = False
     ingredients_failed: bool = False
+    preferences: tuple[Preference, ...] = ()
 
     @property
     def end(self) -> dt.date:
@@ -164,10 +166,11 @@ class PlanService:
 
     def _refresh_library(self) -> tuple[Recipe, ...]:
         """Refresh the cache; until one clean full read is done, read every recipe's detail (N2)."""
-        done = self._settings.get().tags_reread_done
+        settings = self._settings.get()
+        done = settings.tags_reread_done and settings.nutrition_reread_done
         recipes = self._library.refresh(full_detail=not done)
         if not done and not self._library.detail_failed:
-            self._settings.mark_tags_reread_done()
+            self._settings.mark_rereads_done()
             self._session.commit()
         return recipes
 
@@ -199,11 +202,13 @@ class PlanService:
         seed: int,
         classification: ClassificationResult,
         avoid: frozenset[str] = frozenset(),
+        preferences: Sequence[Preference] = (),
     ) -> PlanOutcome:
         """Run the planner with the stored settings and Mealie's history (F04, F12).
 
         ``classification`` gives the AI meal fit (C4); its ingredient labels are for reuse (T036).
         ``avoid`` holds recipe ids to use only where nothing else fills a slot (F25).
+        ``preferences`` rank recipes by their levels, ahead of reuse (F76).
         """
         settings = self._settings.get()
         no_repeat_days = settings.no_repeat_days
@@ -221,6 +226,9 @@ class PlanService:
             meal_fit=meal_fits(recipes, classification.meal_fit),
             labels=classification.ingredients,
             avoid_recipe_ids=avoid,
+            points={r.id: preference_points(r.levels, preferences) for r in recipes}
+            if preferences
+            else None,
         )
 
     def regenerate(
@@ -255,6 +263,7 @@ class PlanService:
             seed=new_seed,
             classification=labels,
             avoid=avoid,
+            preferences=[Preference(value) for value in plan.preferences],
         )
         self._plans.set_seed(plan_id, new_seed)
         self._plans.set_exhaustive(plan_id, outcome.exhaustive)
@@ -295,6 +304,7 @@ class PlanService:
         chosen = set(request.meals)
         meals = [meal for meal in MEAL_ORDER if meal in chosen]
         slots = build_slots(request.start, request.days, meals)
+        preferences = self._usable(request.preferences)
         outcome = self._generate(
             recipes,
             slots,
@@ -303,6 +313,7 @@ class PlanService:
             leftovers=request.leftovers,
             seed=seed,
             classification=labels,
+            preferences=preferences,
         )
         plan_id = self._plans.add(
             created_at=self._clock.now(),
@@ -316,10 +327,22 @@ class PlanService:
             exhaustive=outcome.exhaustive,
             classification_failed=labels.recipes_failed or labels.dishes_failed,
             ingredients_failed=labels.ingredients_failed,
+            preferences=[preference.value for preference in preferences],
         )
         self._session.commit()
         reporter.done(RunStep.BUILD)
         return plan_id
+
+    def _usable(self, chosen: Sequence[Preference]) -> tuple[Preference, ...]:
+        """The chosen preferences in fixed order; cost needs a provider with a model (F75)."""
+        has_ai = (
+            self._classification is not None and self._classification.provider_name() is not None
+        )
+        return tuple(
+            preference
+            for preference in Preference
+            if preference in chosen and (has_ai or preference is not Preference.LOWER_COST)
+        )
 
     @staticmethod
     def _note(
@@ -409,6 +432,7 @@ class PlanService:
             exhaustive=plan.exhaustive,
             classification_failed=plan.classification_failed,
             ingredients_failed=plan.ingredients_failed,
+            preferences=tuple(Preference(value) for value in plan.preferences),
             insights=insights,
             suggestions=self._suggestion_views(
                 plan_id, states, recipe_keys, staples, targets, labels

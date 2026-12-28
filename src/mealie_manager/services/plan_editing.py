@@ -15,8 +15,11 @@ from mealie_manager.domain.edits import (
     apply_swap,
     recompute_leftovers,
 )
+from mealie_manager.domain.ingredients import resolve, staple_set
+from mealie_manager.domain.levels import Preference, preference_points
 from mealie_manager.domain.mealfit import meal_fits
 from mealie_manager.domain.models import LeftoverMode, Meal, Recipe, SlotKind
+from mealie_manager.domain.reuse import name_weights, reuse_with_each
 from mealie_manager.domain.variety import swap_options
 from mealie_manager.services.classification import ClassificationResult, ClassificationService
 from mealie_manager.services.library import LibraryService
@@ -94,7 +97,40 @@ class PlanEditService:
             slot.mealie_recipe_id,
             meal=Meal(slot.meal),
             meal_fit=meal_fits(cached, labels.meal_fit),
+            rank=self._rank(plan, slot, cached, labels),
         )
+
+    def _rank(
+        self,
+        plan: Plan,
+        slot: PlanSlot,
+        cached: tuple[Recipe, ...],
+        labels: ClassificationResult,
+    ) -> dict[str, tuple[int, int]] | None:
+        """Per recipe, its preference points and the plan's reuse with it in ``slot`` (F76).
+
+        None for a plan without preferences, which keeps the options in name order.
+        """
+        preferences = [Preference(value) for value in plan.preferences]
+        if not preferences:
+            return None
+        ignore = staple_set(self._settings.get().staples)
+        names = {
+            recipe.id: resolve(sorted(recipe.ingredient_keys), labels.ingredients, ignore)
+            for recipe in cached
+        }
+        others = [
+            names[row.mealie_recipe_id]
+            for row in self._plans.slots(plan.id)
+            if row.id != slot.id
+            and row.kind == SlotKind.RECIPE.value
+            and row.mealie_recipe_id in names
+        ]
+        reuse = reuse_with_each(others, names, name_weights(names.values()))
+        return {
+            recipe.id: (preference_points(recipe.levels, preferences), reuse[recipe.id])
+            for recipe in cached
+        }
 
     def options(self, plan_id: int, slot_id: int) -> SlotOptions | None:
         """The recipes allowed in the slot, or None for an unknown plan or slot (F10)."""

@@ -13,6 +13,7 @@ from mealie_manager.db.models import (
     LlmProvider,
     Plan,
     PlanSlot,
+    RecipeAiLevels,
     RecipeCache,
     RecipeClassification,
     RecipeDishName,
@@ -48,6 +49,8 @@ class RecipeCacheRepository:
         date_updated: str | None,
         ingredient_keys: Collection[str],
         tags: Collection[str] = (),
+        calorie_level: str | None = None,
+        protein_level: str | None = None,
     ) -> None:
         self._session.merge(
             RecipeCache(
@@ -59,6 +62,8 @@ class RecipeCacheRepository:
                 date_updated=date_updated,
                 ingredient_keys=sorted(ingredient_keys),
                 tags=sorted(tags),
+                calorie_level=calorie_level,
+                protein_level=protein_level,
             )
         )
 
@@ -135,13 +140,14 @@ class ClassificationRepository:
             )
 
     def delete_missing_recipes(self, keep_ids: Collection[str]) -> None:
-        """Remove recipe labels and dish names whose recipe is not in ``keep_ids``."""
+        """Remove recipe labels, dish names and AI levels whose recipe is not in ``keep_ids``."""
         # Single DELETEs: they must not read the tables, so a library with no provider never does.
         keep = set(keep_ids)
         self._session.execute(
             delete(RecipeClassification).where(RecipeClassification.mealie_id.not_in(keep))
         )
         self._session.execute(delete(RecipeDishName).where(RecipeDishName.mealie_id.not_in(keep)))
+        self._session.execute(delete(RecipeAiLevels).where(RecipeAiLevels.mealie_id.not_in(keep)))
 
 
 class PlanRepository:
@@ -164,6 +170,7 @@ class PlanRepository:
         exhaustive: bool = True,
         classification_failed: bool = False,
         ingredients_failed: bool = False,
+        preferences: Sequence[str] = (),
     ) -> int:
         """Store a draft plan with one slot per entry of ``slots``; return its id."""
         plan = Plan(
@@ -178,6 +185,7 @@ class PlanRepository:
             exhaustive=exhaustive,
             classification_failed=classification_failed,
             ingredients_failed=ingredients_failed,
+            preferences=list(preferences),
         )
         self._session.add(plan)
         self._session.flush()
@@ -523,10 +531,12 @@ class SettingsRepository:
             .values(mealie_base_url=base_url, mealie_api_key_enc=api_key_enc)
         )
 
-    def mark_tags_reread_done(self) -> None:
-        """Record that every recipe's detail (tags, categories) was re-read cleanly once."""
+    def mark_rereads_done(self) -> None:
+        """Record that every recipe's detail (tags, nutrition) was re-read cleanly once."""
         self._session.execute(
-            update(AppSettings).where(AppSettings.id == SETTINGS_ID).values(tags_reread_done=True)
+            update(AppSettings)
+            .where(AppSettings.id == SETTINGS_ID)
+            .values(tags_reread_done=True, nutrition_reread_done=True)
         )
 
     def clear_mealie_connection(self) -> None:

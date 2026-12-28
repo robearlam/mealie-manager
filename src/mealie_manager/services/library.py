@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from mealie_manager.clients.mealie import MealieApiError, MealieClient, MealieError
 from mealie_manager.db.repositories import ClassificationRepository, RecipeCacheRepository
 from mealie_manager.domain.ingredients import ingredient_keys
+from mealie_manager.domain.levels import mealie_levels, stored_levels
 from mealie_manager.domain.models import Recipe, RecipeDetail, RecipeSummary
 from mealie_manager.messages import MEALIE_NOT_CONNECTED
 
@@ -58,16 +59,7 @@ class LibraryService:
                 problems.append(f"Skipped {item.name}: Mealie returned an error ({detail.status})")
                 detail_failed = True
                 continue
-            self._cache.upsert(
-                mealie_id=item.id,
-                slug=detail.slug,
-                name=detail.name,
-                servings=detail.servings,
-                org_url=detail.org_url,
-                date_updated=item.date_updated,
-                ingredient_keys=ingredient_keys(detail.ingredients),
-                tags=detail.tags,
-            )
+            self._store(item.id, detail, item.date_updated)
         present = {item.id for item in summaries}
         self._cache.delete_missing(present)
         self._classifications.delete_missing_recipes(present)
@@ -80,15 +72,22 @@ class LibraryService:
 
     def add(self, detail: RecipeDetail) -> None:
         """Put one recipe into the cache; the caller commits (F07)."""
+        self._store(detail.id, detail, detail.date_updated)
+
+    def _store(self, mealie_id: str, detail: RecipeDetail, date_updated: str | None) -> None:
+        """Cache one recipe; only the levels of its nutrition figures are kept (ADR-029)."""
+        levels = mealie_levels(detail.nutrition.calories, detail.nutrition.protein)
         self._cache.upsert(
-            mealie_id=detail.id,
+            mealie_id=mealie_id,
             slug=detail.slug,
             name=detail.name,
             servings=detail.servings,
             org_url=detail.org_url,
-            date_updated=detail.date_updated,
+            date_updated=date_updated,
             ingredient_keys=ingredient_keys(detail.ingredients),
             tags=detail.tags,
+            calorie_level=None if levels.calorie is None else levels.calorie.level.value,
+            protein_level=None if levels.protein is None else levels.protein.level.value,
         )
 
     def cached(self) -> tuple[Recipe, ...]:
@@ -102,6 +101,7 @@ class LibraryService:
                 org_url=row.org_url,
                 ingredient_keys=frozenset(row.ingredient_keys),
                 tags=frozenset(row.tags),
+                levels=stored_levels(row.calorie_level, row.protein_level),
             )
             for row in self._cache.all()
         )

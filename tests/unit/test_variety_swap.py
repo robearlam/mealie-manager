@@ -61,6 +61,13 @@ def test_options_with_no_current_recipe() -> None:
     assert [recipe.name for recipe in found] == ["A", "B"]
 
 
+def test_ranked_options_go_by_points_then_reuse_then_name() -> None:
+    recipes = [_recipe(name) for name in ("Ant", "Bee", "Cat", "Dog", "Eel")]
+    rank = {"ant": (1, 0), "bee": (2, 0), "cat": (1, 3), "dog": (2, 1)}
+    found = swap_options(recipes, DAY, 0, {}, {}, None, rank=rank)
+    assert [recipe.name for recipe in found] == ["Dog", "Bee", "Cat", "Ant", "Eel"]
+
+
 def test_options_with_zero_window_drop_recipes_cooked_in_the_plan() -> None:
     found = swap_options(
         [_recipe("A"), _recipe("B")], DAY, 0, {}, {"a": [DAY + timedelta(days=3)]}, None

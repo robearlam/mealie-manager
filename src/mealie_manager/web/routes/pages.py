@@ -14,11 +14,13 @@ from mealie_manager.messages import (
     ALREADY_SAVED_WARNING,
     CLASSIFY_FAILED,
     CLASSIFY_INGREDIENTS_FAILED,
+    COST_HINT,
     DISCOVERY_NOTHING_NEW,
     MEALIE_NOT_CONNECTED,
     MODEL_NOTICE,
     NO_RECIPE_SLOT,
     NO_SWAP_OPTIONS,
+    PREFERENCE_LABELS,
     SAVE_IN_PROGRESS,
     SAVE_LIST_CREATED,
     SAVE_LIST_FAILED,
@@ -109,13 +111,21 @@ def _form_values(
         "meals": chosen,
         "leftovers": mode,
         "seed": "",
+        "preferences": sent.getlist("preferences"),
     }
 
 
 def _form_context(
-    form: dict[str, Any], errors: dict[str, str] | None = None, status: str | None = None
+    request: Request,
+    form: dict[str, Any],
+    errors: dict[str, str] | None = None,
+    status: str | None = None,
 ) -> dict[str, Any]:
+    cost_enabled = getattr(request.state, "ai_enabled", False)
     return {
+        "cost_enabled": cost_enabled,
+        "cost_hint": COST_HINT,
+        "preference_labels": PREFERENCE_LABELS,
         "form": form,
         "errors": errors or {},
         "plan_status": status,
@@ -134,7 +144,7 @@ def plan_new(
     meals = request.query_params.getlist("meals")
     values = _form_values(request, start, days, people, meals, leftovers)
     template = FORM_PARTIAL if request.headers.get("hx-request") == "true" else PAGE
-    return render(request, template, **_form_context(values))
+    return render(request, template, **_form_context(request, values))
 
 
 @router.post("/plans", response_model=None)
@@ -148,8 +158,10 @@ def create_plan(
     meals: Annotated[list[str] | None, Form()] = None,
     leftovers: Annotated[str, Form()] = LeftoverMode.NONE.value,
     seed: Annotated[str, Form()] = "",
+    preferences: Annotated[list[str] | None, Form()] = None,
 ) -> HTMLResponse | RedirectResponse:
     submitted = {
+        "preferences": preferences or [],
         "start": start.strip(),
         "days": days.strip(),
         "people": people.strip(),
@@ -160,17 +172,24 @@ def create_plan(
     htmx = request.headers.get("hx-request") == "true"
     try:
         plan_form = PlanForm(
-            start=start, days=days, people=people, meals=meals or [], leftovers=leftovers, seed=seed
+            start=start,
+            days=days,
+            people=people,
+            meals=meals or [],
+            leftovers=leftovers,
+            seed=seed,
+            preferences=preferences or [],
         )
     except ValidationError as exc:
-        context = _form_context(submitted, errors=field_errors(exc))
+        context = _form_context(request, submitted, errors=field_errors(exc))
         return _invalid_form(request, context, htmx)
     if htmx:
         return start_run(request, RunKind.CREATE, create_work(plan_form.to_request()))
     try:
         plan_id = run_create(service, finder, plan_form.to_request())
     except MealieError as exc:
-        return render(request, PAGE, **_form_context(submitted, status=exc.user_message))
+        context = _form_context(request, submitted, status=exc.user_message)
+        return render(request, PAGE, **context)
     return RedirectResponse(f"/plans/{plan_id}", status_code=303)
 
 
@@ -274,6 +293,7 @@ def _render_plan(
         options=options,
         saved_text=SAVE_RESULT_SAVED,
         failed_text=SAVE_RESULT_FAILED,
+        preference_labels=PREFERENCE_LABELS,
     )
 
 

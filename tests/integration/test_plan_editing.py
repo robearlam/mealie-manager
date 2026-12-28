@@ -125,6 +125,30 @@ def test_options_and_swap_work_without_a_saved_connection(
     assert recipe_id(slot(page(swapped), "2026-12-01")) == other
 
 
+def test_equal_points_are_ordered_by_the_reuse_a_swap_would_give(
+    logged_in_client: TestClient, fake_mealie: FakeMealie
+) -> None:
+    fake_mealie.add_recipe("Base", ["leek", "rice"], calories="300")
+    fake_mealie.add_recipe("Partner", ["leek", "rice"], calories="300")
+    alone = fake_mealie.add_recipe("Alone", ["beef"], calories="500")
+    sharer = fake_mealie.add_recipe("Sharer", ["leek"], calories="500")
+    created = logged_in_client.post(
+        "/plans",
+        data={
+            "start": "2026-12-01",
+            "days": "2",
+            "people": "2",
+            "meals": ["dinner"],
+            "preferences": ["lower_calorie"],
+        },
+    )
+
+    response = logged_in_client.get(f"{_base(page(created), '2026-12-02')}/options")
+
+    offered = [e.testid.removeprefix("option-") for e in page(response).matching(OPTION)]
+    assert offered == [sharer.id, alone.id]  # by name alone "Alone" would come first
+
+
 def test_swap_renders_partial_for_htmx_and_full_page_otherwise(
     logged_in_client: TestClient, fake_mealie: FakeMealie
 ) -> None:
