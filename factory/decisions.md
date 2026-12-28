@@ -1173,3 +1173,11 @@
 ## T082 QA (RUN-2026-12-24-T082-QA)
 
 - T082 (RUN-2026-12-24-T082-QA): The stale README text in Backup (all state in /data), Releases (no tags yet) and Requirements (no Proxmox) is left as it is in T082 and listed as a follow-up, not sent back to Build — PRD 013 change 2 says everything else in the README stays, and plan criterion 10 allows no other section changes
+
+## Change Intake (RUN-2026-12-28-PROJECT-CINTAKE)
+
+- Change Intake (RUN-2026-12-28-PROJECT-CINTAKE): Increment 14 supersedes no acceptance test — no existing test posts a preference or the reuse field, or asserts the whole search request; new examples go in new tests
+- Change Intake (RUN-2026-12-28-PROJECT-CINTAKE): Preference points rank above ingredient reuse, not added to it — the PRD flags this as needing a choice and gives it as the assumed option; the run is hands-off
+- Change Intake (RUN-2026-12-28-PROJECT-CINTAKE): Swap options stay in name order with no preference ticked; with preferences they order by points, then reuse, then name — the PRD says by reuse as today, but today they are listed by name
+- Change Intake (RUN-2026-12-28-PROJECT-CINTAKE): Meals counted from Mealie do not block a recipe when no_repeat_days is 0, and an absent reuse checkbox in a post means unticked — keeps the existing history-off setting and today's behaviour for posts without the field
+- Change Intake (RUN-2026-12-28-PROJECT-CINTAKE): The plan description is sent only by POST and is never part of the GET form re-render — otherwise it would reach the server access log, which the PRD forbids
