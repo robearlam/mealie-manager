@@ -94,6 +94,8 @@ class ScrapeResult:
     ingredients: list[str]
     servings: int | None
     url: str
+    calories: str | None = None
+    protein: str | None = None
 
 
 Handler = Callable[[httpx.Request], httpx.Response]
@@ -530,7 +532,7 @@ class FakeMealie:
                 {"food": None, "note": text, "display": text, "originalText": text}
                 for text in page.ingredients
             ]
-        body = {
+        body: dict[str, object] = {
             "name": page.name,
             "slug": slugify(page.name),
             "orgURL": page.url,
@@ -538,6 +540,8 @@ class FakeMealie:
         }
         if page.servings is not None:
             body["recipeYield"] = f"{page.servings} servings"
+        if page.calories is not None or page.protein is not None:
+            body["nutrition"] = {"calories": page.calories, "proteinContent": page.protein}
         return httpx.Response(200, content=json.dumps(body))
 
     def _create_from_url(self, request: httpx.Request) -> httpx.Response:
@@ -551,7 +555,14 @@ class FakeMealie:
             return self._scrape_failed()
         if any(r.org_url == url for r in self.recipes):
             return httpx.Response(409, json={"detail": {"message": "Recipe already exists"}})
-        recipe = self.add_recipe(page.name, page.ingredients, page.servings, org_url=url)
+        recipe = self.add_recipe(
+            page.name,
+            page.ingredients,
+            page.servings,
+            org_url=url,
+            calories=page.calories,
+            protein=page.protein,
+        )
         base = recipe.slug
         suffix = 0
         while any(r.slug == recipe.slug for r in self.recipes if r is not recipe):

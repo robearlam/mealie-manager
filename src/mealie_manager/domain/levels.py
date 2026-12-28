@@ -92,16 +92,22 @@ def stored_levels(calorie: str | None, protein: str | None) -> RecipeLevels:
     )
 
 
+def wanted_level(levels: RecipeLevels, preference: Preference) -> tuple[MeasureLevel | None, Level]:
+    """The preference's measure of a recipe, and the level it wants."""
+    match preference:
+        case Preference.LOWER_CALORIE:
+            return levels.calorie, Level.LOW
+        case Preference.HIGHER_PROTEIN:
+            return levels.protein, Level.HIGH
+        case Preference.LOWER_COST:
+            return levels.cost, Level.LOW
+
+
 def preference_points(levels: RecipeLevels, preferences: Collection[Preference]) -> int:
     """Per preference: 2 at the wanted level, 1 at medium or unknown, 0 at the other end (F76)."""
-    wanted = {
-        Preference.LOWER_CALORIE: (levels.calorie, Level.LOW),
-        Preference.HIGHER_PROTEIN: (levels.protein, Level.HIGH),
-        Preference.LOWER_COST: (levels.cost, Level.LOW),
-    }
     total = 0
     for preference in preferences:
-        measure, best = wanted[preference]
+        measure, best = wanted_level(levels, preference)
         if measure is None or measure.level is Level.MEDIUM:
             total += 1
         elif measure.level is best:

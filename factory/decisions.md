@@ -1211,3 +1211,15 @@
 - T083 (RUN-2026-12-28-T083-QA): Web suggestion placement staying reuse-only on a preference plan is accepted for T083 although ADR-029 has place take library points — the task plan and decision log defer it to M18 (PRD 014 C4), where suggestions get levels; the M18 task plan must include it
 - T083 (RUN-2026-12-28-T083-QA): kJ figures and space or dot thousands separators giving wrong levels is left as is — ADR-029 fixes the first-number rule with the comma as the only thousands separator; changing it is a spec change, not a Build defect
 - T083 (RUN-2026-12-28-T083-QA): Lower cost alone favouring cooked slots over leftovers before cost levels exist is accepted — the task notes say every recipe scores 1 until T085 and ADR-029 says a ticked preference favours cooked slots
+
+## T084 Plan (RUN-2026-12-28-T084-PLAN)
+
+- T084 (RUN-2026-12-28-T084-PLAN): Each ticked preference shows its summary figure even with no cooked slot, as 0 of 0, and the noun is always meals — the PRD gives one sentence form and AT-079 expects 1 of 1 meals
+- T084 (RUN-2026-12-28-T084-PLAN): In N of M, N counts cooked slots at the wanted level, AI estimates included and unknown levels excluded; the figure carries no est. suffix — the PRD puts the suffix on chips only
+- T084 (RUN-2026-12-28-T084-PLAN): Level chips use their own neutral style (sunk surface, line border, no dot) in the order calorie, protein, cost, and figures reuse the summary stat component after leftovers — the mockups predate them
+- T084 (RUN-2026-12-28-T084-PLAN): Chips and figures are worked out from the recipe cache at each render and are not stored with the plan — ADR-010 keeps plan figures derived, so they follow every edit
+- T084 (RUN-2026-12-28-T084-PLAN): FakeMealie ScrapeResult gains optional calories and protein in this task — the refresh-after-approve test needs an imported recipe with levels, and the testing standard already names the fields
+
+## T084 Build (RUN-2026-12-28-T084-BUILD)
+
+- T084 (RUN-2026-12-28-T084-BUILD): Remove the then-unused import pytest from tests/acceptance/test_f78_level_chips.py along with its skip markers — the markers were its only use, so ruff F401 would fail lint; no assertion changes

@@ -2,12 +2,25 @@ import ast
 import datetime as dt
 from pathlib import Path
 
+import pytest
+
 from mealie_manager.domain import insights
 from mealie_manager.domain.edits import SlotState
 from mealie_manager.domain.insights import (
+    LevelChip,
+    PreferenceFigure,
     format_saving,
+    level_chips,
     plan_insights,
+    preference_figures,
     suggestion_saving,
+)
+from mealie_manager.domain.levels import (
+    Level,
+    LevelSource,
+    MeasureLevel,
+    Preference,
+    RecipeLevels,
 )
 from mealie_manager.domain.models import LeftoverMode, Meal, Placement, Recipe, SlotKind
 from mealie_manager.domain.planner import plan_meals
@@ -123,6 +136,78 @@ def test_format_saving() -> None:
     assert format_saving(-1) == f"{MINUS}1 ingredient to buy"
     assert format_saving(-2) == f"{MINUS}2 ingredients to buy"
     assert format_saving(0) == "no change to the shopping list"
+
+
+@pytest.mark.parametrize("source", list(LevelSource))
+@pytest.mark.parametrize("level", list(Level))
+@pytest.mark.parametrize(
+    ("preference", "measure"),
+    [
+        (Preference.LOWER_CALORIE, "calorie"),
+        (Preference.HIGHER_PROTEIN, "protein"),
+        (Preference.LOWER_COST, "cost"),
+    ],
+)
+def test_level_chip_words(
+    preference: Preference, measure: str, level: Level, source: LevelSource
+) -> None:
+    levels = RecipeLevels(**{measure: MeasureLevel(level, source)})
+    suffix = " (est.)" if source is LevelSource.AI else ""
+
+    assert level_chips(levels, [preference]) == (
+        LevelChip(measure, f"{level.value.capitalize()} {measure}{suffix}"),
+    )
+
+
+def _levels(
+    calorie: Level | None = None, protein: Level | None = None, cost: Level | None = None
+) -> RecipeLevels:
+    def measure(level: Level | None) -> MeasureLevel | None:
+        return None if level is None else MeasureLevel(level, LevelSource.MEALIE)
+
+    return RecipeLevels(measure(calorie), measure(protein), measure(cost))
+
+
+def test_level_chips_show_only_known_and_chosen_measures_in_fixed_order() -> None:
+    every = _levels(Level.LOW, Level.HIGH, Level.MEDIUM)
+    backwards = list(reversed(Preference))
+
+    assert [c.measure for c in level_chips(every, backwards)] == ["calorie", "protein", "cost"]
+    assert [c.measure for c in level_chips(every, [Preference.HIGHER_PROTEIN])] == ["protein"]
+    assert level_chips(RecipeLevels(), backwards) == ()
+    assert level_chips(every, []) == ()
+
+
+def test_preference_figures_count_cooked_meals_at_the_wanted_level() -> None:
+    estimated = MeasureLevel(Level.LOW, LevelSource.AI)
+    levels = {
+        "low": _levels(Level.LOW, Level.HIGH, Level.LOW),
+        "medium": _levels(Level.MEDIUM, Level.MEDIUM, Level.MEDIUM),
+        "unwanted": _levels(Level.HIGH, Level.LOW, Level.HIGH),
+        "estimate": RecipeLevels(calorie=estimated),
+        "unknown": RecipeLevels(),
+    }
+    ids = ["low", "low", "medium", "unwanted", "estimate", "unknown", "gone"]
+    slots = [_recipe_slot(offset, recipe_id) for offset, recipe_id in enumerate(ids)]
+    slots += [_plain(SlotKind.LEFTOVER, 7), _plain(SlotKind.EMPTY, 8)]
+
+    assert preference_figures(slots, levels, list(reversed(Preference))) == (
+        PreferenceFigure(Preference.LOWER_CALORIE, 3, 7, "low calorie"),
+        PreferenceFigure(Preference.HIGHER_PROTEIN, 2, 7, "high protein"),
+        PreferenceFigure(Preference.LOWER_COST, 2, 7, "low cost"),
+    )
+
+
+@pytest.mark.parametrize(
+    "slots",
+    [[], [_plain(SlotKind.EMPTY, 0), _plain(SlotKind.LEFTOVER, 1)]],
+    ids=["no-slots", "none-cooked"],
+)
+def test_preference_figures_with_no_cooked_meal(slots: list[SlotState]) -> None:
+    assert preference_figures(slots, {}, [Preference.LOWER_CALORIE]) == (
+        PreferenceFigure(Preference.LOWER_CALORIE, 0, 0, "low calorie"),
+    )
+    assert preference_figures(slots, {}, []) == ()
 
 
 def test_module_imports_only_the_domain_and_stdlib() -> None:

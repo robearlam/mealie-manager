@@ -2,8 +2,6 @@
 
 from typing import Any
 
-import pytest
-
 from tests.acceptance.helpers import kind, page, slots
 from tests.acceptance.preference_helpers import (
     HIGHER_PROTEIN,
@@ -29,7 +27,6 @@ def _by_recipe(response: Any) -> dict[str, str]:
     }
 
 
-@pytest.mark.skip(reason="pending: F78 level chips")
 def test_f78_each_slot_shows_a_chip_and_the_summary_counts_them(logged_in_client, fake_mealie):
     """PRD N2: the "Lower calorie" plan A + D → both slots show `Low calorie`, and the summary
     shows `2 of 2 meals low calorie`. Only ticked preferences get chips and figures."""
@@ -44,7 +41,6 @@ def test_f78_each_slot_shows_a_chip_and_the_summary_counts_them(logged_in_client
     assert not doc.has("summary-lower-cost")
 
 
-@pytest.mark.skip(reason="pending: F78 level chips")
 def test_f78_a_swap_refreshes_the_chip_and_the_figure(logged_in_client, fake_mealie):
     """PRD N2: swap D for C → C's slot shows `High calorie` and the summary shows `1 of 2 meals
     low calorie`."""
@@ -58,7 +54,6 @@ def test_f78_a_swap_refreshes_the_chip_and_the_figure(logged_in_client, fake_mea
     assert page(swapped).text("summary-lower-calorie") == "1 of 2 meals low calorie"
 
 
-@pytest.mark.skip(reason="pending: F78 level chips")
 def test_f78_two_preferences_give_two_chips_and_two_figures(logged_in_client, fake_mealie):
     """PRD N2: each recipe slot shows a chip for every preference ticked on the plan."""
     preference_library(fake_mealie)
@@ -74,7 +69,6 @@ def test_f78_two_preferences_give_two_chips_and_two_figures(logged_in_client, fa
     assert page(response).text("summary-higher-protein") == "2 of 2 meals high protein"
 
 
-@pytest.mark.skip(reason="pending: F78 level chips")
 def test_f78_leftover_slots_have_no_chips_and_are_not_counted(logged_in_client, fake_mealie):
     """PRD N2: leftover and empty slots show no chips, and M is the number of cooked slots."""
     fake_mealie.add_recipe("Big stew", ["beef", "carrot"], servings=8, calories=LOW_CAL)
@@ -90,7 +84,6 @@ def test_f78_leftover_slots_have_no_chips_and_are_not_counted(logged_in_client, 
     assert page(response).text("summary-lower-calorie") == "1 of 1 meals low calorie"
 
 
-@pytest.mark.skip(reason="pending: F78 level chips")
 def test_f78_no_preference_means_no_chips_and_no_figures(logged_in_client, fake_mealie):
     """PRD N2: a plan with no preferences → no level chips and no extra summary figures."""
     preference_library(fake_mealie)

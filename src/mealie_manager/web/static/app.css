@@ -699,6 +699,25 @@ th {
   background: var(--saffron);
 }
 
+.level-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.level-chip {
+  padding: 2px var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunk);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 18px;
+}
+
 .save-result {
   font-size: 13px;
   color: var(--success);
