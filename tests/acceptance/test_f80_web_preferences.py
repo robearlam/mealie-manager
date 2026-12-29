@@ -45,7 +45,6 @@ def _titles(response: Any) -> set[str]:
     return {element.text for element in doc.all("suggestion-title")}
 
 
-@pytest.mark.skip(reason="pending: F80 web preferences")
 def test_f80_the_search_is_told_the_preferences_and_the_meals(
     logged_in_client, fake_mealie, fake_finder
 ):
@@ -61,7 +60,6 @@ def test_f80_the_search_is_told_the_preferences_and_the_meals(
         assert tuple(call.meals) == ("lunch",)
 
 
-@pytest.mark.skip(reason="pending: F80 web preferences")
 def test_f80_a_badly_matching_page_is_dropped_and_asked_for_again(
     logged_in_client, fake_mealie, fake_finder, fake_classifier
 ):
@@ -79,7 +77,6 @@ def test_f80_a_badly_matching_page_is_dropped_and_asked_for_again(
     assert URLS[2] in fake_finder.calls[1].excluded_urls
 
 
-@pytest.mark.skip(reason="pending: F80 web preferences")
 def test_f80_a_figure_in_the_preview_wins_over_the_ai(
     logged_in_client, fake_mealie, fake_finder, fake_classifier
 ):
@@ -96,7 +93,6 @@ def test_f80_a_figure_in_the_preview_wins_over_the_ai(
     assert _titles(response) == {"Web two", "Web three"}
 
 
-@pytest.mark.skip(reason="pending: F80 web preferences")
 def test_f80_no_preference_drops_nothing_and_shows_no_chips(
     logged_in_client, fake_mealie, fake_finder, fake_classifier
 ):
@@ -113,7 +109,6 @@ def test_f80_no_preference_drops_nothing_and_shows_no_chips(
     assert all(found == {} for found in chips(response).values())
 
 
-@pytest.mark.skip(reason="pending: F80 web preferences")
 def test_f80_suggestion_cards_show_the_level_chips(
     logged_in_client, fake_mealie, fake_finder, fake_classifier
 ):
@@ -138,7 +133,6 @@ def test_f80_suggestion_cards_show_the_level_chips(
     }
 
 
-@pytest.mark.skip(reason="pending: F80 web preferences")
 @pytest.mark.parametrize(("preferences", "placement"), [((LOWER_CALORIE,), "swap"), ((), "none")])
 def test_f80_a_swap_is_offered_for_more_preference_points(
     logged_in_client, fake_mealie, fake_finder, fake_classifier, preferences, placement
@@ -155,7 +149,6 @@ def test_f80_a_swap_is_offered_for_more_preference_points(
     assert card.get("data-placement-kind") == placement
 
 
-@pytest.mark.skip(reason="pending: F80 web preferences")
 def test_f80_an_imported_recipe_keeps_its_levels(
     logged_in_client, fake_mealie, fake_finder, fake_classifier
 ):

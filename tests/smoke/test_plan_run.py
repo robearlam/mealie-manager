@@ -12,11 +12,14 @@ its three variables is unset.
 The test makes real, billed calls, including classification of the whole Mealie library. It reads
 the real Mealie and writes nothing to it. The app uses a temporary database with an empty allow
 list, plans one dinner for tomorrow and expects at least one web suggestion.
+It also reports, as a warning in the pytest summary, how many of Mealie's previews carried
+nutrition figures (ADR-030); it does not fail when none did.
 ``factory/validate`` deselects it (``-m 'not smoke'``).
 """
 
 import os
 import re
+import warnings
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -24,8 +27,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from mealie_manager.clients.llm.registry import create_finder
+from mealie_manager.clients.mealie import MealieClient
 from mealie_manager.config import Settings
 from mealie_manager.domain.modelchoice import choices
+from mealie_manager.domain.models import Nutrition, ScrapePreview
 from mealie_manager.main import create_app
 from tests.acceptance.helpers import link_with_model, page, post_plan, set_password, suggestions
 
@@ -58,8 +63,25 @@ def _connect_mealie(client: TestClient, base_url: str, api_key: str) -> None:
     assert page(client.get("/settings")).has("mealie-card"), "the Mealie connection was not saved"
 
 
+def _record_preview_nutrition(monkeypatch: pytest.MonkeyPatch) -> list[Nutrition]:
+    """Every real preview's nutrition, as the run scrapes it."""
+    found: list[Nutrition] = []
+    original = MealieClient.test_scrape
+
+    def recording(self: MealieClient, url: str) -> ScrapePreview:
+        preview = original(self, url)
+        found.append(preview.nutrition)
+        return preview
+
+    monkeypatch.setattr(MealieClient, "test_scrape", recording)
+    return found
+
+
 @pytest.mark.parametrize("provider", PROVIDERS)
-def test_make_plan_adds_a_web_suggestion(provider: str, tmp_path: Path, secret_key: str) -> None:
+def test_make_plan_adds_a_web_suggestion(
+    provider: str, tmp_path: Path, secret_key: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    nutrition = _record_preview_nutrition(monkeypatch)
     mealie_url = _required("MEALIE_SMOKE_URL")
     mealie_key = _required("MEALIE_SMOKE_API_KEY")
     provider_key = _required(PROVIDERS[provider])
@@ -75,6 +97,9 @@ def test_make_plan_adds_a_web_suggestion(provider: str, tmp_path: Path, secret_k
         tomorrow = (date.today() + timedelta(days=1)).isoformat()
         response = post_plan(client, start=tomorrow, days=1, meals=("dinner",))
 
+    carried = sum(1 for n in nutrition if n.calories is not None or n.protein is not None)
+    report = f"{provider}: {carried} of {len(nutrition)} previews carried nutrition"
+    warnings.warn(report, stacklevel=1)
     label = f"{provider} model {model}"
     assert re.search(r"/plans/\d+$", str(response.url)), f"{label}: no plan was made"
     doc = page(response)

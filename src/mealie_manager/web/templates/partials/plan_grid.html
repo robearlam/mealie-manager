@@ -89,6 +89,7 @@
         <span class="site data" data-testid="suggestion-site">{{ item.site }}</span>
         <a class="card-title" href="{{ item.url }}" rel="noopener noreferrer" target="_blank" data-testid="suggestion-title">{{ item.title }}</a>
         <small class="data card-url" data-testid="suggestion-url">{{ item.url }}</small>
+        {% if item.chips %}<ul class="level-chips">{% for chip in item.chips %}<li class="level-chip" data-testid="level-{{ chip.measure }}">{{ chip.text }}</li>{% endfor %}</ul>{% endif %}
         <span class="place" data-testid="suggestion-placement">{% if item.placement == "fill" and item.placement_label %}Would fill <b>{{ item.placement_label }}</b> (empty){% elif item.placement == "swap" and item.placement_label %}Swap for <b>{{ item.placement_label }}</b>{% if item.replaced_name %} ({{ item.replaced_name }}){% endif %}{% else %}Shares ingredients · no slot to improve{% endif %}</span>
         {% if item.placement == "none" %}<small class="tag">extra option</small>{% endif %}
         <span class="ingredients" data-testid="suggestion-ingredients">{% for name in item.ingredients %}<span class="{{ 'chip' if name in item.shared_keys else 'pill-plain' }}"{% if name in item.shared_keys %} data-shared="true"{% endif %}>{{ name }}</span> {% endfor %}</span>

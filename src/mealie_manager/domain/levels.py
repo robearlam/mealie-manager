@@ -1,7 +1,7 @@
 """Recipe levels from nutrition figures and the plan's preference points (ADR-029). Pure."""
 
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -134,3 +134,43 @@ def preference_points(levels: RecipeLevels, preferences: Collection[Preference])
         elif measure.level is best:
             total += 2
     return total
+
+
+def poorly_matches(levels: RecipeLevels, preferences: Collection[Preference]) -> bool:
+    """Whether a recipe is at the wrong end of any ticked preference (PRD 014 C4)."""
+    return any(preference_points(levels, (preference,)) == 0 for preference in preferences)
+
+
+def recorded_levels(record: Mapping[str, Mapping[str, str]]) -> RecipeLevels:
+    """The inverse of ``level_record``; a missing measure is not known."""
+
+    def measure(name: str) -> MeasureLevel | None:
+        found = record.get(name)
+        if found is None:
+            return None
+        return MeasureLevel(Level(found["level"]), LevelSource(found["source"]))
+
+    return RecipeLevels(
+        calorie=measure("calorie"), protein=measure("protein"), cost=measure("cost")
+    )
+
+
+def ai_only(levels: RecipeLevels) -> RecipeLevels:
+    """Only the measures the AI gave."""
+
+    def keep(measure: MeasureLevel | None) -> MeasureLevel | None:
+        return measure if measure is not None and measure.source is LevelSource.AI else None
+
+    return RecipeLevels(
+        calorie=keep(levels.calorie), protein=keep(levels.protein), cost=keep(levels.cost)
+    )
+
+
+def level_record(levels: RecipeLevels) -> dict[str, dict[str, str]]:
+    """The known levels as plain strings, for storing; unknown measures are left out."""
+    measures = (("calorie", levels.calorie), ("protein", levels.protein), ("cost", levels.cost))
+    return {
+        name: {"level": measure.level.value, "source": measure.source.value}
+        for name, measure in measures
+        if measure is not None
+    }

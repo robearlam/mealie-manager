@@ -1252,6 +1252,32 @@
 
 - T086 (RUN-2026-12-29-T086-QA): The 5 s run-step waits and the 10 s search release in test_run_flows stay unchanged; correctness-pass findings on them are non-blocking follow-ups — criterion 1 covers waits for the finished plan, and the plan already recorded that held-run waits are out of scope
 
+## T088 Plan (RUN-2026-12-29-T088-PLAN)
+
+- T088 (RUN-2026-12-29-T088-PLAN): The search prompt adds two lines after the ingredient list, only when there is something to say: 'The recipes are for these meals: lunch, dinner.' and 'Prefer recipes that are: high in protein, cheap to make.' - ADR-030 fixes the words but not the sentences, and empty values must leave the prompt unchanged for the earlier tests
+- T088 (RUN-2026-12-29-T088-PLAN): Each stored suggestion keeps every known level (calorie, protein, cost) whatever is ticked; unknown measures are left out of the JSON - the PRD gives every preview levels, and T089 decides which chips show
+- T088 (RUN-2026-12-29-T088-PLAN): The meals and preferences given to the finder come from the stored plan row, not from its slots - it is what the user ticked, and is the same for Make plan, Regenerate and Find more
+- T088 (RUN-2026-12-29-T088-PLAN): The live Make plan smoke test reports preview nutrition by spying on MealieClient.test_scrape and raising a warning with the counts before it asserts, without failing when none carried it - a warning shows in the pytest summary without -s, and Mealie returning no nutrition is allowed by ADR-030
+
+## T088 QA (RUN-2026-12-29-T088-QA)
+
+- T088 (RUN-2026-12-29-T088-QA): A preview that gives energy in kilojoules is read as kcal and can be dropped by Lower calorie; left as is for T088 (spec question, non-blocking) — PRD 014 N1 and ADR-029 fix the first-number rule and ADR-030 drops on the resulting level; handling kJ is a spec change, worth a follow-up because the effect is now exclusion and not only ranking
+
+## T089 Plan (RUN-2026-12-29-T089-PLAN)
+
+- T089 (RUN-2026-12-29-T089-PLAN): Suggestion cards show level chips whatever their status (pending, approved, auto-imported or denied) — PRD 014 N2 says each suggestion card shows them and names no exception
+- T089 (RUN-2026-12-29-T089-PLAN): In placement, a planned recipe missing from the library cache scores as levels not known, not 0 points — it matches how unknown levels score elsewhere and avoids offering a swap only because the recipe was deleted in Mealie
+- T089 (RUN-2026-12-29-T089-PLAN): On import only the suggestion's AI-sourced levels are written, and no row when it has none; source_updated is the date_updated of the detail put in the cache after ingredient parsing — ADR-029 names AI levels only, and the row counts as current only if the dates match
+
+## T089 Build (RUN-2026-12-29-T089-BUILD)
+
+- T089 (RUN-2026-12-29-T089-BUILD): The T084 approve test in test_plan_insights counts slot chips only and asserts the card chip separately — suggestion cards now show chips too (plan criterion 2)
+- T089 (RUN-2026-12-29-T089-BUILD): AT-081 set enabled = true in acceptance.toml although the plan leaves it to the factory — the Build stage rules require it and Build cannot advance without it
+
+## T089 QA (RUN-2026-12-29-T089-QA)
+
+- T089 (RUN-2026-12-29-T089-QA): Approving a card again after a failed read-back may replace levels that a later classification stored for that recipe; left as is for T089 (non-blocking) — ADR-029 and plan criterion 5 say the suggestion's AI levels are written on import, and it needs a failed read-back, a classification from another plan run and an unchanged date_updated; keeping a current row instead is a candidate follow-up
+
 ## T087 Plan (RUN-2026-12-29-T087-PLAN)
 
 - T087 (RUN-2026-12-29-T087-PLAN): Planner candidates sort by (avoided, points per slot used, non-claiming first, reuse gain) instead of ADR-029 (avoided, points, gain), only when points can be earned — a cook that claims a leftover uses two slots, so raw points overrate it

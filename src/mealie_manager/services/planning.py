@@ -27,7 +27,12 @@ from mealie_manager.domain.insights import (
     preference_figures,
     suggestion_saving,
 )
-from mealie_manager.domain.levels import Preference, RecipeLevels, preference_points
+from mealie_manager.domain.levels import (
+    Preference,
+    RecipeLevels,
+    preference_points,
+    recorded_levels,
+)
 from mealie_manager.domain.mealfit import meal_fits
 from mealie_manager.domain.models import (
     MEAL_ORDER,
@@ -99,6 +104,7 @@ class SuggestionView:
     replaced_name: str = ""
     readback_text: str = ""
     list_site: str | None = None  # what the card's block and allow checkboxes name (ADR-022)
+    chips: tuple[LevelChip, ...] = ()
 
     @property
     def target(self) -> str:
@@ -453,7 +459,7 @@ class PlanService:
             figures=preference_figures(states, levels, preferences),
             insights=insights,
             suggestions=self._suggestion_views(
-                plan_id, states, recipe_keys, staples, targets, labels
+                plan_id, states, recipe_keys, staples, targets, labels, preferences
             ),
         )
 
@@ -465,6 +471,7 @@ class PlanService:
         staples: Sequence[str],
         targets: dict[int, tuple[dt.date, str]],
         labels: Mapping[str, IngredientLabel],
+        preferences: Sequence[Preference],
     ) -> tuple[SuggestionView, ...]:
         """Suggestion cards with the saving against the current plan (F06, C5).
 
@@ -499,6 +506,7 @@ class PlanService:
                     replaced,
                     _readback_text(row.status, row.title, row.readback_error),
                     list_site=list_site(row.url),
+                    chips=level_chips(recorded_levels(row.levels), preferences),
                 )
             )
         return tuple(views)

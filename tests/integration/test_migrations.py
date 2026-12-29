@@ -85,6 +85,7 @@ EXPECTED = {
         "mealie_recipe_id",
         "imported_slug",
         "readback_error",
+        "levels",
     },
     "denied_urls": {"url", "denied_at"},
     "recipe_cache": {
@@ -177,7 +178,7 @@ def test_existing_plans_read_as_exhaustive_after_0002(tmp_path: Path) -> None:
     run_migrations(path)
     with engine.connect() as conn:
         assert conn.execute(text("SELECT exhaustive FROM plans")).scalar_one() == 1
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0013"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0014"
 
 
 def test_m1_saved_plan_survives_0004(tmp_path: Path) -> None:
@@ -205,7 +206,7 @@ def test_m1_saved_plan_survives_0004(tmp_path: Path) -> None:
         assert conn.execute(text("SELECT count(*) FROM suggestions")).scalar_one() == 0
         assert conn.execute(text("SELECT count(*) FROM site_rules")).scalar_one() == 0
         assert conn.execute(text("SELECT count(*) FROM llm_providers")).scalar_one() == 0
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0013"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0014"
 
 
 def test_existing_saved_plans_get_empty_tracking_after_0003(tmp_path: Path) -> None:
@@ -337,7 +338,7 @@ def test_0009_keeps_plans_and_adds_the_new_columns_empty(tmp_path: Path) -> None
             text("SELECT days, ingredients_failed, discovery_status FROM plans")
         ).one()
         assert tuple(row) == (1, 0, None)
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0013"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0014"
 
 
 def test_0010_keeps_suggestions_and_adds_empty_columns(tmp_path: Path) -> None:
@@ -364,7 +365,7 @@ def test_0010_keeps_suggestions_and_adds_empty_columns(tmp_path: Path) -> None:
             text("SELECT url, status, title, imported_slug, readback_error FROM suggestions")
         ).one()
         assert tuple(row) == ("https://example.com/r", "pending", "Stew", None, None)
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0013"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0014"
 
 
 def test_0011_backfills_the_recipes_of_plans_with_a_list(tmp_path: Path) -> None:
@@ -431,7 +432,7 @@ def test_0012_adds_an_empty_dish_name_table_and_keeps_labels(tmp_path: Path) -> 
         ).one()
         assert tuple(row) == ("r1", '["dinner"]', "u1")
         assert conn.execute(text("SELECT count(*) FROM recipe_dish_names")).scalar_one() == 0
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0013"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0014"
 
 
 def test_0013_keeps_data_and_adds_levels_and_preferences_empty(tmp_path: Path) -> None:
@@ -466,6 +467,30 @@ def test_0013_keeps_data_and_adds_levels_and_preferences_empty(tmp_path: Path) -
         assert conn.execute(text("SELECT count(*) FROM recipe_ai_levels")).scalar_one() == 0
         with pytest.raises(IntegrityError):
             conn.execute(text("INSERT INTO app_settings (id) VALUES (2)"))
+
+
+def test_0014_gives_existing_suggestions_empty_levels(tmp_path: Path) -> None:
+    path = tmp_path / "old.db"
+    command.upgrade(alembic_config(path), "0013")
+    engine = make_engine(path)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO plans (created_at, start_date, days, people, meals, leftovers, seed)"
+                " VALUES ('2026-11-30 00:00:00', '2026-12-01', 1, 2, '[\"dinner\"]', 'none', 1)"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO suggestions (plan_id, url, domain, status, title, ingredients,"
+                " placement) VALUES (1, 'https://example.com/r', 'example.com', 'pending',"
+                " 'Stew', '[\"beef\"]', 'fill')"
+            )
+        )
+    run_migrations(path)
+    with engine.connect() as conn:
+        row = conn.execute(text("SELECT title, levels FROM suggestions")).one()
+        assert tuple(row) == ("Stew", "{}")
 
 
 def test_foreign_key_check_is_clean(db_path: Path) -> None:

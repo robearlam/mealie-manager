@@ -13,7 +13,7 @@ from mealie_manager.db.models import RecipeCache
 from mealie_manager.db.repositories import ClassificationRepository, RecipeCacheRepository
 from mealie_manager.domain.ingredients import IngredientLabel
 from mealie_manager.domain.levels import RecipeLevels, merge_levels
-from mealie_manager.domain.models import Meal, Recipe, RecipeToClassify
+from mealie_manager.domain.models import Meal, Recipe, RecipeLabels, RecipeToClassify
 from mealie_manager.messages import CLASSIFY_FAILED, CLASSIFY_INGREDIENTS_FAILED
 from mealie_manager.services.progress import NO_PROGRESS, ProgressReporter, RunStep
 from mealie_manager.services.providers import ProviderService
@@ -67,6 +67,7 @@ class SuggestionLabels:
 
     meals: frozenset[Meal] | None
     ingredients: Mapping[str, IngredientLabel]
+    levels: RecipeLevels = field(default_factory=RecipeLevels)  # the AI's
 
 
 def failure_message(result: ClassificationResult, provider_name: str | None) -> str | None:
@@ -157,9 +158,9 @@ class ClassificationService:
     def classify_suggestion(self, name: str, keys: Sequence[str]) -> SuggestionLabels:
         """Classify one web suggestion from its test-scrape name and keys (N2, C8).
 
-        Only ingredient labels are stored; the meal fit is returned, never kept. Without a
-        linked provider nothing is requested. A failure never raises: ``meals`` is None and the
-        labels already stored are returned.
+        Only ingredient labels are stored; the meal fit and levels are returned, not kept here.
+        Without a linked provider nothing is requested. A failure never raises: ``meals`` is
+        None, the levels are unknown and the labels already stored are returned.
         """
         if self._providers.active_name() is None:
             return SuggestionLabels(None, {})
@@ -167,7 +168,7 @@ class ClassificationService:
         classifier = self._classifier("recipes")
         if classifier is None:
             return SuggestionLabels(None, self._known(wanted))
-        meals = self._suggestion_meals(classifier, name, wanted)
+        recipe = self._suggestion_recipe(classifier, name, wanted)
         known = self._labels.ingredient_rows()
         missing = [key for key in wanted if key not in known]
         if missing:
@@ -175,7 +176,9 @@ class ClassificationService:
                 _split_on_cut_off(missing, lambda part: self._ingredient_batch(classifier, part))
             except LlmError as exc:
                 self._log_failure("ingredients", type(exc).__name__)
-        return SuggestionLabels(meals, self._known(wanted))
+        if recipe is None:
+            return SuggestionLabels(None, self._known(wanted))
+        return SuggestionLabels(recipe.meals, self._known(wanted), recipe.levels)
 
     def _classifier(self, step: Step) -> RecipeClassifier | None:
         """The provider's classifier, or None (logged) when it cannot be built."""
@@ -198,16 +201,15 @@ class ClassificationService:
             error,
         )
 
-    def _suggestion_meals(
+    def _suggestion_recipe(
         self, classifier: RecipeClassifier, name: str, keys: Sequence[str]
-    ) -> frozenset[Meal] | None:
+    ) -> RecipeLabels | None:
         try:
             labels = classifier.classify_recipes([RecipeToClassify("web", name, tuple(keys))])
         except LlmError as exc:
             self._log_failure("recipes", type(exc).__name__)
             return None
-        found = labels.get("web")
-        return None if found is None else found.meals
+        return labels.get("web")
 
     def _known(self, keys: Sequence[str]) -> dict[str, IngredientLabel]:
         stored = self._labels.ingredient_rows()

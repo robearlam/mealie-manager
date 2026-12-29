@@ -137,6 +137,14 @@ class IngredientUpdate:
 
 
 @dataclass(frozen=True, slots=True)
+class Nutrition:
+    """Mealie's nutrition figures as text; they are turned into levels and never stored."""
+
+    calories: str | None = None
+    protein: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class ScrapePreview:
     """What Mealie's test-scrape found at a URL; nothing was written."""
 
@@ -144,14 +152,7 @@ class ScrapePreview:
     ingredients: tuple[IngredientLine, ...]
     servings: int | None
     url: str
-
-
-@dataclass(frozen=True, slots=True)
-class Nutrition:
-    """Mealie's nutrition figures as text; they are turned into levels and never stored."""
-
-    calories: str | None = None
-    protein: str | None = None
+    nutrition: Nutrition = Nutrition()
 
 
 @dataclass(frozen=True, slots=True)

@@ -52,8 +52,11 @@ def run(
     resolved: Mapping[str, Mapping[str, int]] = RESOLVED,
     meals: frozenset[Meal] = ALL,
     locked: Collection[tuple[date, str]] = (),
+    points: Mapping[str, int] | None = None,
+    worth: int = 0,
 ) -> PlacementChoice:
-    return place(SuggestionFit(sugg, meals), slots, resolved, cooks, n, locked=locked)
+    fit = SuggestionFit(sugg, meals, worth)
+    return place(fit, slots, resolved, cooks, n, locked=locked, points=points)
 
 
 def test_module_imports_only_stdlib_and_domain() -> None:
@@ -243,6 +246,42 @@ def test_planner_insights_and_swap_scoring_agree_on_mixed_plan() -> None:
     suggestion = resolve({"chicken breast", "lentils"}, labels, frozenset())
     choice = run(suggestion, slots, resolved=resolved)
     assert choice == PlacementChoice(Placement.SWAP, (D3, "dinner"))
+
+
+def test_place_swaps_for_more_points_even_with_less_reuse() -> None:
+    slots = [recipe(D1, "a"), recipe(D2, "b")]  # reuse 1 (y)
+    result = run(names("m"), slots, points={"a": 2, "b": 0}, worth=2)
+    assert result == PlacementChoice(Placement.SWAP, (D2, "dinner"))
+
+
+def test_place_swaps_for_equal_points_and_more_reuse() -> None:
+    slots = [recipe(D1, "a"), recipe(D2, "c")]  # nothing shared
+    result = run(names("x", "y"), slots, points={"a": 1, "c": 1}, worth=1)
+    assert result == PlacementChoice(Placement.SWAP, (D2, "dinner"))
+
+
+def test_place_never_swaps_for_fewer_points_even_with_more_reuse() -> None:
+    slots = [recipe(D1, "a"), recipe(D2, "c")]
+    result = run(names("x", "y"), slots, points={"a": 2, "c": 2}, worth=1)
+    assert result.kind is Placement.NONE
+
+
+def test_place_does_not_swap_for_equal_points_and_equal_reuse() -> None:
+    slots = [recipe(D1, "a"), recipe(D2, "b")]
+    result = run(names("y", "w"), slots, points={"a": 1, "b": 1}, worth=1)
+    assert result.kind is Placement.NONE
+
+
+def test_place_gives_an_equal_pair_to_the_earlier_slot() -> None:
+    slots = [recipe(D2, "b"), recipe(D1, "a")]
+    result = run(names("m"), slots, points={"a": 0, "b": 0}, worth=2)
+    assert result.slot == (D1, "dinner")
+
+
+def test_place_fills_an_empty_slot_whatever_the_points() -> None:
+    slots = [recipe(D1, "a"), empty(D2)]
+    result = run(names("x"), slots, points={"a": 2}, worth=0)
+    assert result == PlacementChoice(Placement.FILL, (D2, "dinner"))
 
 
 def test_fill_fits_only_an_empty_slot() -> None:
