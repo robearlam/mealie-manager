@@ -1343,3 +1343,12 @@
 ## T092 QA (RUN-2026-12-29-T092-QA)
 
 - T092 (RUN-2026-12-29-T092-QA): Keep the rule that an empty meals list from the AI is a failing value and adds the left-out sentence — the T092 plan says meals passes only with at least one known meal, the prompt already tells the AI to leave out what the description does not say, and no acceptance criterion is broken; a person may choose to treat an empty list as absent later
+
+## T091 Plan (RUN-2026-12-29-T091-PLAN)
+
+- T091 (RUN-2026-12-29-T091-PLAN): Swap options without plan preferences stay in name order; counted ingredients enter the reuse score only where options are already ranked by it — ADR-032 adds counted names to the score and does not add a new ordering
+- T091 (RUN-2026-12-29-T091-PLAN): A stored counted meal whose recipe has left the library cache adds no ingredients to chips, ranking, placement or search, and still blocks its dates by recipe id — ingredients are not stored with the plan and Regenerate refreshes the list
+
+## T091 Build (RUN-2026-12-29-T091-BUILD)
+
+- T091 (RUN-2026-12-29-T091-BUILD): AT-083 is left skipped and disabled and the task is escalated, with the implementation committed — it plans one day from 2026-12-28 with the counted meal on 2026-12-29 (not a plan date under ADR-032), and line 178 asserts no plan-list element while /plans always renders it; Build may only remove skip markers

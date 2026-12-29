@@ -760,4 +760,4 @@ task = "T091"
 path = "tests/acceptance/test_f82_reuse_mealie_meals.py"
 milestone = "M18"
 increment = 14
-enabled = false
+enabled = true

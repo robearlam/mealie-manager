@@ -85,6 +85,7 @@ def place(
     *,
     locked: Collection[SlotKey] = (),
     points: Mapping[str, int] | None = None,
+    counted: Sequence[Collection[str]] = (),
 ) -> PlacementChoice:
     """Fill the first allowed empty slot, else swap for more points, then reuse (F06, F76, C5b).
 
@@ -92,7 +93,9 @@ def place(
     resolved names and weights, and ``points`` to their preference points (None: all 0).
     ``locked`` slots are never a target (an earlier suggestion took them) but still count toward
     the plan's points and reuse. A swap needs the plan's (points, reuse) to be strictly higher
-    than now, so preference points come before reuse; ties go to the earlier slot.
+    than now, so preference points come before reuse; ties go to the earlier slot. ``counted``
+    holds the resolved names of each meal already in Mealie (F82): they join the reuse score, but
+    are never targets and add no points.
     """
     fits = {meal.value for meal in suggestion.meals}
     ordered = _ordered(slots)
@@ -115,7 +118,7 @@ def place(
             suggestion.names if slot.key == replaced else resolved.get(slot.recipe_id or "", {})
             for slot in cooked
         ]
-        return reuse_score(names, weights)
+        return reuse_score([*names, *counted], weights)
 
     worth = points or {}
     total = sum(worth.get(slot.recipe_id or "", 0) for slot in cooked)

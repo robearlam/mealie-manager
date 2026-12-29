@@ -24,6 +24,7 @@ from mealie_manager.db.repositories import (
     PlanRepository,
     SettingsRepository,
     SuggestionRepository,
+    stored_counted,
 )
 from mealie_manager.domain.domains import domain_matches, list_site, normalise_url, url_host
 from mealie_manager.domain.edits import SlotKey, SlotState
@@ -143,6 +144,7 @@ class _Run:
     meals: tuple[Meal, ...] = ()
     points: Mapping[str, int] = field(default_factory=dict)  # recipe id -> preference points
     claimed: set[SlotKey] = field(default_factory=set)
+    counted: tuple[Mapping[str, int], ...] = ()  # names of each meal already in Mealie (F82)
     dish_names: set[str] = field(default_factory=set)  # library names, and this run's imports
     stored: int = 0
     notes: list[str] = field(default_factory=list)
@@ -459,7 +461,14 @@ class SuggestionService:
             recipe.id: resolve(recipe.ingredient_keys, labels, staple_keys) for recipe in library
         }
         cooked = {s.recipe_id for s in states.values() if s.kind is SlotKind.RECIPE}
-        plan_keys = frozenset().union(*(resolved.get(i or "", {}).keys() for i in cooked))
+        # Kept apart from ``cooked``: counted meals add names, never preference points (F82).
+        counted = tuple(
+            resolved[meal.recipe_id] for meal in stored_counted(plan) if meal.recipe_id in resolved
+        )
+        plan_keys = frozenset().union(
+            *(resolved.get(i or "", {}).keys() for i in cooked),
+            *(names.keys() for names in counted),
+        )
         known = {normalise_url(r.org_url) for r in library if r.org_url}
         existing = self._suggestions.for_plan(plan_id)
         stored = {normalise_url(row.url) for row in existing}
@@ -487,6 +496,7 @@ class SuggestionService:
             meals=tuple(Meal(value) for value in plan.meals),
             points=_library_points(library, stored_labels, cooked, preferences),
             claimed=pending,
+            counted=counted,
             dish_names=dish_names,
         )
 
@@ -539,6 +549,7 @@ class SuggestionService:
             run.no_repeat_days,
             locked=run.claimed,
             points=run.points,
+            counted=run.counted,
         )
         names = fit.names
         target = run.slot_ids[choice.slot] if choice.slot is not None else None

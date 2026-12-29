@@ -13,6 +13,7 @@ from mealie_manager.db.repositories import (
     PlanRepository,
     SettingsRepository,
     SuggestionRepository,
+    stored_counted,
 )
 from mealie_manager.domain.counted import counted_meals
 from mealie_manager.domain.domains import list_site
@@ -442,7 +443,9 @@ class PlanService:
             SlotState(row.date, row.meal, SlotKind(row.kind), row.mealie_recipe_id, row.recipe_name)
             for row in rows
         ]
-        insights = plan_insights(states, recipe_keys, staples)
+        counted = stored_counted(plan)
+        counted_ids = tuple(meal.recipe_id for meal in counted)
+        insights = plan_insights(states, recipe_keys, staples, counted_ids)
         counts = dict(insights.shared_counts)
         targets = {row.id: (row.date, row.meal) for row in rows}
         levels = {recipe.id: recipe.levels for recipe in with_ai_levels(cached, classified)}
@@ -483,10 +486,10 @@ class PlanService:
             ingredients_failed=plan.ingredients_failed,
             preferences=preferences,
             figures=preference_figures(states, levels, preferences),
-            counted=tuple(meal["name"] for meal in plan.counted_meals),
+            counted=tuple(meal.name for meal in counted),
             insights=insights,
             suggestions=self._suggestion_views(
-                plan_id, states, recipe_keys, staples, targets, labels, preferences
+                plan_id, states, recipe_keys, staples, targets, labels, preferences, counted_ids
             ),
         )
 
@@ -499,6 +502,7 @@ class PlanService:
         targets: dict[int, tuple[dt.date, str]],
         labels: Mapping[str, IngredientLabel],
         preferences: Sequence[Preference],
+        counted_ids: Sequence[str],
     ) -> tuple[SuggestionView, ...]:
         """Suggestion cards with the saving against the current plan (F06, C5).
 
@@ -506,7 +510,10 @@ class PlanService:
         """
         ignore = staple_set(staples)
         cooked = [state for state in states if state.kind is SlotKind.RECIPE]
-        plan_keys = union_keys(cooked, recipe_keys, ignore)
+        # Cards highlight what a counted meal uses too (F82); the saving never does.
+        used_keys = union_keys(cooked, recipe_keys, ignore).union(
+            *(recipe_keys.get(recipe_id, frozenset()) for recipe_id in counted_ids)
+        )
         names = {state.key: state.recipe_name for state in states}
         views: list[SuggestionView] = []
         for row in self._suggestions.for_plan(plan_id):
@@ -528,7 +535,7 @@ class PlanService:
                     target,
                     row.servings,
                     format_saving(delta),
-                    shared_ingredients(row.ingredients, labels, ignore, plan_keys),
+                    shared_ingredients(row.ingredients, labels, ignore, used_keys),
                     label,
                     replaced,
                     _readback_text(row.status, row.title, row.readback_error),
