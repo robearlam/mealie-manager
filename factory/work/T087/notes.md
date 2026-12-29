@@ -17,3 +17,18 @@
 - Each fix so far added a special case to the search ordering and the next round found a gap in it.
   Avoid adding more cases: consider a simpler ordering, such as trying both and keeping the better
   result within the budget, as long as the existing tests still pass.
+
+## Recovery (D-043)
+
+- Sent back from the resumed QA stage on round 3's standing verdict, with no new review: the code
+  had not changed.
+- Build fix 17c8eea: claims go first only when they leave fewer slots empty. QA's two scenarios
+  failed before (11, 20) and (14, 36) and now give (11, 28) and (14, 40).
+- Correctness pass 4: 4 findings, none run. QA: all confirmed in part or whole, all non-blocking
+  (#1 Medium, #2-#4 Low). Verdict: Pass With Minor Issues.
+- Not verified: #1's empty slot was not reproduced (a budget-limited test with exactly one recipe
+  too few would settle it). Contract tests skipped (no `MEALIE_TEST_URL`).
+
+## Follow-ups
+
+- Tidy the leftover claim order (the four findings of correctness pass 4; detail in qa.md).
