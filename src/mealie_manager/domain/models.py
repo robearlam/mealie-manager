@@ -1,6 +1,7 @@
 """Domain vocabulary. Values equal the strings stored in SQLite and used in form fields."""
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from enum import StrEnum
@@ -192,6 +193,15 @@ class RecipeToClassify:
     id: str
     name: str
     ingredient_keys: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class PlanDescription:
+    """What the AI read from a plan description: unchecked values by form field, and whether it
+    asked for something the form cannot express (F81)."""
+
+    settings: Mapping[str, object]
+    unsupported: bool
 
 
 @dataclass(frozen=True, slots=True)

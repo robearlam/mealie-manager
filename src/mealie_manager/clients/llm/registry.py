@@ -4,7 +4,13 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from mealie_manager.clients.llm.anthropic import AnthropicUrlFinder
-from mealie_manager.clients.llm.base import LlmAdapter, LlmError, RecipeClassifier, RecipeUrlFinder
+from mealie_manager.clients.llm.base import (
+    LlmAdapter,
+    LlmError,
+    PlanDescriber,
+    RecipeClassifier,
+    RecipeUrlFinder,
+)
 from mealie_manager.clients.llm.gemini import GeminiUrlFinder
 from mealie_manager.clients.llm.openai import OpenAiUrlFinder
 
@@ -49,4 +55,9 @@ def create_finder(name: str, api_key: str, model: str | None = None) -> RecipeUr
 
 def create_classifier(name: str, api_key: str, model: str | None = None) -> RecipeClassifier:
     """Build a classifier; it needs a model to make any request (N2)."""
+    return provider_spec(name).adapter(api_key, model)
+
+
+def create_describer(name: str, api_key: str, model: str | None = None) -> PlanDescriber:
+    """Build a describer; it needs a model to make any request (F81)."""
     return provider_spec(name).adapter(api_key, model)

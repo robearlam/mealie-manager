@@ -40,6 +40,10 @@ CHOOSE_LEFTOVERS = "Choose where leftovers go"
 MEALIE_NOT_CONNECTED = "Connect Mealie in Settings first"
 NO_RECIPE_SLOT = "No recipe — find more or leave empty"
 COST_HINT = "Link an AI provider to plan by cost"
+DESCRIBE_FILLED = "Filled in from your description. Check the settings, then make the plan."
+DESCRIBE_LEFT_OUT = " Some of it isn't supported yet and was left out."
+DESCRIBE_FAILED = "Couldn't read the description. Set the plan up below."
+DESCRIBE_HINT = "Link an AI provider to describe a plan in words"
 PREFERENCE_LABELS = {
     "lower_calorie": "Lower calorie",
     "higher_protein": "Higher protein",

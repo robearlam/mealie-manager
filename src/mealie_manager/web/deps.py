@@ -82,6 +82,7 @@ def get_provider_service(
         request.app.state.settings.secret_key,
         request.app.state.finder_factory,
         request.app.state.classifier_factory,
+        request.app.state.describer_factory,
     )
 
 

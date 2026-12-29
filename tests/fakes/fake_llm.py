@@ -1,9 +1,10 @@
-"""Fake ``RecipeUrlFinder`` and ``RecipeClassifier`` (ADR-007). They raise the real LLM errors
-for rejected keys and for missing or rejected models."""
+"""Fake ``RecipeUrlFinder``, ``RecipeClassifier`` and ``PlanDescriber`` (ADR-007, ADR-031). They
+raise the real LLM errors for rejected keys and for missing or rejected models."""
 
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import date
 
 from mealie_manager.clients.llm.base import (
     LlmAuthError,
@@ -13,6 +14,7 @@ from mealie_manager.clients.llm.base import (
     LlmUnavailableError,
     parse_dish_names,
     parse_ingredient_labels,
+    parse_plan_description,
     parse_recipe_labels,
 )
 from mealie_manager.clients.llm.registry import PROVIDERS
@@ -23,6 +25,7 @@ from mealie_manager.domain.models import (
     MEAL_ORDER,
     Meal,
     ModelInfo,
+    PlanDescription,
     RecipeLabels,
     RecipeToClassify,
 )
@@ -138,6 +141,42 @@ class FakeUrlFinder:
         if not self.replies:
             return list(self.urls)
         return list(self.replies[index]) if index < len(self.replies) else []
+
+
+@dataclass(frozen=True)
+class DescribeCall:
+    description: str
+    today: date
+    provider: str
+    model: str | None
+
+
+@dataclass
+class FakeDescriber:
+    """Fake ``PlanDescriber``. It builds a JSON reply and runs it through the real parser."""
+
+    provider: str = "anthropic"
+    model: str | None = None
+    api_key: str = ""
+    fail: bool = False
+    calls: list[DescribeCall] = field(default_factory=list)
+    _settings: dict[str, object] = field(default_factory=dict)
+    _unsupported: bool = False
+
+    def answer(self, settings: Mapping[str, object], unsupported: bool = False) -> None:
+        """Script the reply; the default is no settings and nothing unsupported."""
+        self._settings = dict(settings)
+        self._unsupported = unsupported
+
+    def describe_plan(self, description: str, today: date) -> PlanDescription:
+        """Record the call, then raise when ``fail`` is set."""
+        spec = PROVIDERS.get(self.provider)
+        name = spec.display_name if spec else self.provider
+        self.calls.append(DescribeCall(description, today, self.provider, self.model))
+        if self.fail:
+            raise LlmUnavailableError(name)
+        reply = {"settings": self._settings, "unsupported": self._unsupported}
+        return parse_plan_description(json.dumps(reply), name)
 
 
 @dataclass(frozen=True)

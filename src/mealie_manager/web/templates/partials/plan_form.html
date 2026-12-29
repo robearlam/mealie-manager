@@ -1,5 +1,17 @@
 <section id="plan-form">
-  <form method="post" action="/plans" hx-get="/" hx-trigger="change" hx-include="this" hx-target="#plan-form" hx-swap="outerHTML" data-testid="plan-form">
+  <form method="post" action="/plans" hx-get="/" hx-trigger="change[target.name != 'description']" hx-params="not description" hx-include="this" hx-target="#plan-form" hx-swap="outerHTML" data-testid="plan-form">
+    {# The default button, so Enter in a field makes the plan and does not press Fill in.
+       Keep it first, and keep its hx attributes the same as Make plan's. #}
+    <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true" hx-post="/plans" hx-target="#run-overlay" hx-swap="innerHTML" hx-validate="true" hx-disabled-elt="this">Make plan</button>
+    <div class="describe">
+      <label for="plan-description">Describe your plan</label>
+      <textarea id="plan-description" name="description" rows="3" maxlength="500" data-testid="plan-description" hx-preserve="true"{% if not cost_enabled %} disabled{% endif %}>{{ description }}</textarea>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-secondary" formaction="/plans/describe" formnovalidate hx-post="/plans/describe" hx-target="#plan-form" hx-swap="outerHTML" hx-params="*" hx-sync="closest form:replace" hx-disabled-elt="this" data-testid="describe-fill"{% if not cost_enabled %} disabled{% endif %}>Fill in</button>
+      </div>
+      {% if not cost_enabled %}<small class="hint" data-testid="describe-hint">{{ describe_hint }}</small>{% endif %}
+      {% if describe_status %}<p role="status" data-testid="describe-status" data-status="{{ describe_state }}">{{ describe_status }}</p>{% endif %}
+    </div>
     <div class="field-row">
       <div class="field{% if errors.start %} has-error{% endif %}">
         <label for="plan-start">Start date</label>

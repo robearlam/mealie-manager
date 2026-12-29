@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from mealie_manager.clients.llm.base import (
     LlmError,
+    PlanDescriber,
     RecipeClassifier,
     RecipeUrlFinder,
 )
@@ -26,6 +27,7 @@ from mealie_manager.security import SecretUnreadableError, decrypt, encrypt, mas
 
 type FinderFactory = Callable[[str, str, str | None], RecipeUrlFinder]  # (provider, key, model)
 type ClassifierFactory = Callable[[str, str, str | None], RecipeClassifier]
+type DescriberFactory = Callable[[str, str, str | None], PlanDescriber]
 
 
 class NoChatModelsError(LlmError):
@@ -93,11 +95,13 @@ class ProviderService:
         secret_key: str,
         finder_factory: FinderFactory,
         classifier_factory: ClassifierFactory | None = None,
+        describer_factory: DescriberFactory | None = None,
     ) -> None:
         self._session = session
         self._secret_key = secret_key
         self._finder_factory = finder_factory
         self._classifier_factory = classifier_factory
+        self._describer_factory = describer_factory
         self._providers = LlmProviderRepository(session)
 
     def _linked_row(self) -> LlmProvider | None:
@@ -274,3 +278,10 @@ class ProviderService:
             return None
         resolved = self._resolve()
         return None if resolved is None else self._classifier_factory(*resolved)
+
+    def describer(self) -> PlanDescriber | None:
+        """A describer for the linked provider, or None when there is none to use (F81)."""
+        if self._describer_factory is None:
+            return None
+        resolved = self._resolve()
+        return None if resolved is None else self._describer_factory(*resolved)
