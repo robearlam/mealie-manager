@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from datetime import date
+from itertools import combinations
 
 from mealie_manager.domain.models import Meal
 from mealie_manager.domain.variety import is_allowed
@@ -114,24 +115,37 @@ class PointsBound:
         """What the open slot ``target`` would get without the leftovers of the cook at ``depth``.
 
         Whether the cook at ``depth`` should make them because the slot may otherwise be wasted,
-        and the most points one cook could earn there. It should when too few cooks are possible
-        for the open slots after ``depth`` (in the target's meal or the whole plan), unless a later
-        slot can make the same leftovers at a lower cost in points.
+        and the most points one cook allowed on its date could earn there. It should when that
+        leaves fewer slots empty after ``depth``, unless a later slot can make the same leftovers
+        at a lower cost in points.
         """
-        meal = self._slot_meals[target]
-        cooks = [sum(counts) for counts in zip(*self._by_meal[meal], strict=True)]
-        earnable = max((points for points, count in enumerate(cooks) if count > 0), default=0)
+        earnable = max(self._best_points(target)[0], 0)
         ahead = [i for i in range(depth + 1, len(self._slot_meals)) if not self._claimed[i]]
-        short = self._too_few_cooks([i for i in ahead if self._slot_meals[i] == meal])
-        if not (short or self._too_few_cooks(ahead)):
+        if not self._fewer_empties(ahead, self._slot_meals[target]):
             return False, earnable
         cost = self._claim_cost(depth)
         later = (self._claim_cost(i) for i in ahead if self._targets[i] == target)
         cheaper = cost is not None and any(c is not None and c < cost for c in later)
         return not cheaper, earnable
 
-    def _too_few_cooks(self, slots: Sequence[int]) -> bool:
-        """Whether the no-repeat window allows fewer cooks than there are ``slots``."""
+    def _fewer_empties(self, slots: Sequence[int], meal: Meal) -> bool:
+        """Whether one ``meal`` slot fewer among ``slots`` leaves fewer of them empty overall.
+
+        The slots left empty are the largest shortage of cooks over any set of meals, so it falls
+        only if every set with that shortage includes ``meal``.
+        """
+        worst, in_every = 0, False
+        for size in range(1, len(self._meals) + 1):
+            for meals in combinations(self._meals, size):
+                short = self._shortage([i for i in slots if self._slot_meals[i] in meals])
+                if short > worst:
+                    worst, in_every = short, meal in meals
+                elif short == worst:
+                    in_every = in_every and meal in meals
+        return in_every
+
+    def _shortage(self, slots: Sequence[int]) -> int:
+        """How many of ``slots`` have no cook the no-repeat window allows."""
         dates = [self._slot_dates[i] for i in slots]
         meals = [self._slot_meals[i] for i in slots]
         cooks = 0
@@ -139,10 +153,15 @@ class PointsBound:
             if cooks >= len(slots):
                 break
             cooks += _cap(fits, last, dates, meals, self._no_repeat_days)
-        return cooks < len(slots)
+        return max(len(slots) - cooks, 0)
 
     def _claim_cost(self, slot: int) -> int | None:
         """Points given up by making leftovers in ``slot``; None when no recipe can."""
+        best, claiming = self._best_points(slot)
+        return None if claiming < 0 else best - claiming
+
+    def _best_points(self, slot: int) -> tuple[int, int]:
+        """The most points of a recipe allowed in ``slot``, of any and of a claiming one; or -1."""
         day, meal = self._slot_dates[slot], self._slot_meals[slot]
         best = claiming = -1
         for i, points in enumerate(self._points):
@@ -150,7 +169,7 @@ class PointsBound:
                 best = max(best, points)
                 if self._claimers[i]:
                     claiming = max(claiming, points)
-        return None if claiming < 0 else best - claiming
+        return best, claiming
 
     def upper(self, depth: int) -> int:
         """Most points the cooked slots from ``depth`` on can still add."""

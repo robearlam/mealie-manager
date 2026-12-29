@@ -3,7 +3,7 @@
 import random
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import timedelta
+from datetime import date, timedelta
 
 from mealie_manager.domain.ingredients import resolve
 from mealie_manager.domain.models import LeftoverMode, Meal, Recipe, SlotKind
@@ -172,16 +172,21 @@ def test_longer_leftover_plans_with_points_match_a_brute_force_best() -> None:
 
 
 def _dinner_bound(
-    slots: int, points: Sequence[int], claimers: Sequence[bool] | None = None
+    slots: int,
+    points: Sequence[int],
+    claimers: Sequence[bool] | None = None,
+    *,
+    last_cook: Sequence[date | None] | None = None,
+    no_repeat_days: int = 0,
 ) -> PointsBound:
     """Consecutive dinners with same-meal leftover targets."""
     return PointsBound(
         points,
         [frozenset(Meal)] * len(points),
-        [None] * len(points),
+        last_cook if last_cook is not None else [None] * len(points),
         [START + timedelta(days=offset) for offset in range(slots)],
         [Meal.DINNER] * slots,
-        0,
+        no_repeat_days,
         targets=[*range(1, slots), -1],
         claimers=claimers,
     )
@@ -220,14 +225,24 @@ def test_bound_counts_other_meals_claimers_as_one_slot_in_their_meal() -> None:
 
 
 def test_bound_outlook_reports_a_short_target_meal_and_what_the_target_could_earn() -> None:
-    plenty = _dinner_bound(4, [3, 1, 0, 0])
+    cooked: list[date | None] = [None] * 4
+    plenty = _dinner_bound(4, [3, 1, 0, 0], last_cook=cooked)
     short = _dinner_bound(4, [3, 1])
 
     assert (plenty.target_outlook(0, 1), short.target_outlook(0, 1)) == ((False, 3), (True, 3))
+    cooked[0] = START  # as the search does when it cooks
     plenty.use(0)
     assert plenty.target_outlook(0, 1) == (False, 1)
     short.claim(3)
     assert short.target_outlook(0, 1) == (False, 3)
+
+
+def test_bound_outlook_earns_only_what_the_window_allows_on_the_target_date() -> None:
+    cooked = [START - timedelta(days=1), None, None, None]
+    bound = _dinner_bound(4, [3, 1, 0, 0], last_cook=cooked, no_repeat_days=3)
+
+    # The 3-point recipe is allowed again on the third date, not on the second.
+    assert (bound.target_outlook(0, 1)[1], bound.target_outlook(0, 2)[1]) == (1, 3)
 
 
 def test_bound_outlook_earns_nothing_where_no_recipe_suits_the_target_meal() -> None:

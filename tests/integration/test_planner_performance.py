@@ -1,6 +1,7 @@
 import datetime as dt
 import random
 import time
+from collections.abc import Sequence
 
 import pytest
 
@@ -148,30 +149,33 @@ def test_14_days_with_next_day_lunch_claim_the_lunches_that_would_be_wasted(
     assert (outcome.empties, outcome.points) == (empties, points)
 
 
-def _next_day_lunch_plan(
-    library: list[tuple[Meal, int, int, int]], no_repeat_days: int
+def _fortnight_plan(
+    library: Sequence[tuple[tuple[Meal, ...], int, int, int]],
+    meals: tuple[Meal, ...],
+    leftovers: LeftoverMode,
+    no_repeat_days: int,
 ) -> tuple[int, int]:
-    """(empties, points) over 14 days; ``library`` rows are (meal, count, servings, points)."""
+    """(empties, points) over 14 days; ``library`` rows are (meals, count, servings, points)."""
     rng = random.Random(0)  # noqa: S311 - fixed seed for a synthetic library
     pool = [f"ingredient {n}" for n in range(150)]
     recipes: list[Recipe] = []
     meal_fit: dict[str, frozenset[Meal]] = {}
     points: dict[str, int] = {}
-    for meal, count, servings, value in library:
+    for fits, count, servings, value in library:
         for _ in range(count):
             recipe_id = f"r{len(recipes):03}"
             ingredients = frozenset(rng.sample(pool, rng.randint(5, 10)))
             recipes.append(Recipe(recipe_id, recipe_id, recipe_id, servings, None, ingredients))
-            meal_fit[recipe_id] = frozenset({meal})
+            meal_fit[recipe_id] = frozenset(fits)
             points[recipe_id] = value
 
     outcome = plan_meals(
         recipes,
-        build_slots(dt.date(2026, 12, 1), 14, {Meal.LUNCH, *(row[0] for row in library)}),
+        build_slots(dt.date(2026, 12, 1), 14, meals),
         {"salt"},
         1,
         people=2,
-        leftovers=LeftoverMode.NEXT_DAY_LUNCH,
+        leftovers=leftovers,
         no_repeat_days=no_repeat_days,
         meal_fit=meal_fit,
         points=points,
@@ -183,25 +187,49 @@ def _next_day_lunch_plan(
 
 def test_breakfast_leaves_the_lunch_to_a_dinner_that_feeds_it_for_no_points() -> None:
     library = [
-        (Meal.BREAKFAST, 20, 2, 2),
-        (Meal.BREAKFAST, 20, 4, 0),
-        (Meal.DINNER, 200, 4, 2),
+        ((Meal.BREAKFAST,), 20, 2, 2),
+        ((Meal.BREAKFAST,), 20, 4, 0),
+        ((Meal.DINNER,), 200, 4, 2),
     ]
+    meals = (Meal.BREAKFAST, Meal.LUNCH, Meal.DINNER)
 
     # Every breakfast and dinner earns 2; only the first lunch is empty.
-    assert _next_day_lunch_plan(library, 14) == (1, 56)
+    assert _fortnight_plan(library, meals, LeftoverMode.NEXT_DAY_LUNCH, 14) == (1, 56)
 
 
 def test_a_window_shorter_than_the_plan_leaves_no_lunch_empty() -> None:
     library = [
-        (Meal.LUNCH, 3, 2, 3),
-        (Meal.DINNER, 100, 4, 3),
-        (Meal.DINNER, 100, 2, 2),
+        ((Meal.LUNCH,), 3, 2, 3),
+        ((Meal.DINNER,), 100, 4, 3),
+        ((Meal.DINNER,), 100, 2, 2),
     ]
 
-    empties, _ = _next_day_lunch_plan(library, 7)
+    empties, _ = _fortnight_plan(library, (Meal.LUNCH, Meal.DINNER), LeftoverMode.NEXT_DAY_LUNCH, 7)
 
     assert empties == 0
+
+
+def test_a_shortage_of_breakfasts_costs_no_dinner_points() -> None:
+    library = [
+        ((Meal.BREAKFAST,), 3, 2, 0),
+        ((Meal.DINNER,), 14, 2, 2),
+        ((Meal.DINNER,), 6, 4, 0),
+    ]
+    meals = (Meal.BREAKFAST, Meal.DINNER)
+
+    # Dinner leftovers fill no breakfast: 14 dinners earn 2 each.
+    assert _fortnight_plan(library, meals, LeftoverMode.SAME_MEAL, 14) == (11, 28)
+
+
+def test_no_breakfast_recipe_costs_no_lunch_or_dinner_points() -> None:
+    library = [
+        ((Meal.LUNCH, Meal.DINNER), 20, 2, 2),
+        ((Meal.LUNCH, Meal.DINNER), 10, 4, 0),
+    ]
+    meals = (Meal.BREAKFAST, Meal.LUNCH, Meal.DINNER)
+
+    # Every 2-point recipe is cooked; only the 14 breakfasts are empty.
+    assert _fortnight_plan(library, meals, LeftoverMode.NEXT_DAY_LUNCH, 14) == (14, 40)
 
 
 def test_500_recipes_with_same_meal_leftovers_under_ten_seconds() -> None:

@@ -1281,3 +1281,7 @@
 ## T087 QA (RUN-2026-12-29-T087-QA-3)
 
 - T087 (RUN-2026-12-29-T087-QA-3): The whole-plan shortage check may put a claiming cook first only when leftovers in the target slot would leave fewer slots empty overall — a shortage in a meal whose slots neither the leftovers nor the freed cook can fill costs preference points and saves no slot
+
+## T087 Build (RUN-2026-12-29-T087-BUILD-REV2)
+
+- T087 (RUN-2026-12-29-T087-BUILD-REV2): A leftover claim goes first only if it leaves fewer slots empty overall (the largest cook shortage over any set of meals falls), replacing the two-part shortage check; trying both orderings was not used, as claim-first would still need this rule and the cheaper-later-feeder rule to avoid giving up points
