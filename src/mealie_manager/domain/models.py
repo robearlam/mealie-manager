@@ -215,6 +215,16 @@ class MealplanEntry:
 
 
 @dataclass(frozen=True, slots=True)
+class CountedMeal:
+    """A recipe already in Mealie's meal plan on a plan date; ``meal`` is its entry type."""
+
+    date: date
+    meal: str
+    recipe_id: str
+    name: str
+
+
+@dataclass(frozen=True, slots=True)
 class ShoppingList:
     """A Mealie shopping list as created by the save (F10)."""
 
@@ -233,3 +243,4 @@ class PlanRequest:
     leftovers: LeftoverMode
     seed: int | None
     preferences: tuple[Preference, ...] = ()
+    reuse_existing: bool = False

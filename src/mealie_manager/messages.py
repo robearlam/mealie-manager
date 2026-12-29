@@ -46,6 +46,9 @@ PREFERENCE_LABELS = {
     "lower_cost": "Lower cost",
 }
 
+# Meals already in Mealie that the plan counted (F82).
+COUNTED_MEALS = "Counting {count} {noun} already in Mealie: {names}"
+
 # Planning settings (F12). The PRD gives the first; the rest follow its style.
 NO_REPEAT_RANGE = "Must be between 0 and 365"
 SUGGESTION_COUNT_RANGE = "Must be between 0 and 10"

@@ -1,15 +1,29 @@
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
 from mealie_manager.domain.models import MealplanEntry
-from mealie_manager.domain.variety import history_window, is_allowed, last_cooks
+from mealie_manager.domain.variety import blocked_days, history_window, is_allowed, last_cooks
 
 START = date(2026, 12, 15)
 
 
 def _entry(day: date, recipe_id: str | None, title: str | None = None) -> MealplanEntry:
     return MealplanEntry(day, "dinner", recipe_id, title)
+
+
+@pytest.mark.parametrize(
+    ("no_repeat_days", "offsets"),
+    [(0, []), (1, [0]), (3, [-2, -1, 0, 1, 2])],
+)
+def test_blocked_days_lie_fewer_than_n_days_either_side_of_a_cook(
+    no_repeat_days: int, offsets: list[int]
+) -> None:
+    days = [START + timedelta(days=offset) for offset in range(-4, 5)]
+
+    found = blocked_days([START], days, no_repeat_days)
+
+    assert sorted((day - START).days for day in found) == offsets
 
 
 @pytest.mark.parametrize("days", [0, 1])

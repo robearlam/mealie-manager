@@ -1,6 +1,6 @@
 """The no-repeat window (F12). Pure: standard library only."""
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import date, timedelta
 
 from mealie_manager.domain.models import Meal, MealplanEntry, Recipe
@@ -40,6 +40,15 @@ def swap_allowed(cooks: Iterable[date], day: date, no_repeat_days: int) -> bool:
         if not is_allowed(earlier, later, no_repeat_days):
             return False
     return True
+
+
+def blocked_days(
+    cooks: Collection[date], days: Iterable[date], no_repeat_days: int
+) -> frozenset[date]:
+    """The ``days`` fewer than N days before or after a cook; none when N is 0 (F12, F82)."""
+    if no_repeat_days <= 0:
+        return frozenset()
+    return frozenset(day for day in days if not swap_allowed(cooks, day, no_repeat_days))
 
 
 def swap_options(

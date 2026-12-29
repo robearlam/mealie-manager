@@ -97,6 +97,12 @@ class PlanForm(BaseModel):
     leftovers: LeftoverMode
     seed: int | None = None
     preferences: tuple[Preference, ...] = ()
+    reuse_existing: bool = False
+
+    @field_validator("reuse_existing", mode="before")
+    @classmethod
+    def _check_reuse_existing(cls, value: object) -> bool:
+        return value == "on"
 
     @field_validator("preferences", mode="before")
     @classmethod
@@ -162,6 +168,7 @@ class PlanForm(BaseModel):
             self.leftovers,
             self.seed,
             self.preferences,
+            self.reuse_existing,
         )
 
 

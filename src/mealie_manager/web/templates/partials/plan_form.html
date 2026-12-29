@@ -46,6 +46,12 @@
       </div>
       {% if not cost_enabled %}<small class="hint" data-testid="cost-hint">{{ cost_hint }}</small>{% endif %}
     </fieldset>
+    <fieldset class="choice-group">
+      <legend>Meals already in Mealie</legend>
+      <div class="options">
+        <label class="option" for="plan-reuse-existing"><input id="plan-reuse-existing" name="reuse_existing" type="checkbox" value="on"{% if form.reuse_existing %} checked{% endif %}> Reuse ingredients from meals already in Mealie on these dates</label>
+      </div>
+    </fieldset>
     <input name="seed" type="hidden" value="{{ form.seed }}">
     <div class="form-actions">
       <button type="submit" hx-post="/plans" hx-target="#run-overlay" hx-swap="innerHTML" hx-validate="true" hx-disabled-elt="this">Make plan</button>
