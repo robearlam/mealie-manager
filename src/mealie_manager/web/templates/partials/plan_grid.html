@@ -74,6 +74,7 @@
       {% endfor %}
     </tbody>
   </table>
+  {% if counted_text %}<p class="counted-meals" data-testid="counted-meals">{{ counted_text }}</p>{% endif %}
   {% if not ai_enabled %}
   {% if model_notice_text %}<p role="status" data-testid="model-notice">{{ model_notice_text }}</p>
   {% else %}<p role="status" data-testid="ai-disabled-notice">{{ ai_disabled_text }}</p>{% endif %}

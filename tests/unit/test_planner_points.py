@@ -279,6 +279,17 @@ def test_bound_caps_cooks_by_the_no_repeat_window_and_history() -> None:
     assert (free.upper(0), once.upper(0), blocked.upper(0)) == (6, 2, 0)
 
 
+def test_a_blocked_day_lowers_the_bound() -> None:
+    dates = [START + timedelta(days=offset) for offset in range(3)]
+    meals = [Meal.DINNER] * 3
+    fits = [frozenset(Meal)]
+
+    bound = PointsBound([2], fits, [None], dates, meals, 1, blocked=[frozenset({dates[1]})])
+
+    assert bound.upper(0) == 4
+    assert bound.target_outlook(0, 1)[1] == 0
+
+
 def test_bound_tracks_uses_and_claimed_slots_and_undoes_them() -> None:
     dates = [START, START + timedelta(days=1)]
     meals = [Meal.DINNER] * 2

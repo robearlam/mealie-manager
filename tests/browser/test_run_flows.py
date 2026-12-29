@@ -226,6 +226,7 @@ def test_new_plan_screen_matches_the_layout(
         *page.locator(f"{tid('plan-form')} fieldset label").all(),
         *(page.locator(f"#plan-{name}") for name in ("start", "days", "people")),
     ]
-    assert len(targets) == 13  # button, 3 meals, 3 leftovers, 3 preferences, 3 fields
+    # button, 3 meals, 3 leftovers, 3 preferences, the reuse box, 3 fields
+    assert len(targets) == 14
     for target in targets:
         assert _box(target)["height"] >= 44, f"{target} is under 44px high"

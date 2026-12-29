@@ -1,6 +1,6 @@
 """The most preference points the planner's remaining slots can still earn (ADR-029). Pure."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import date
 from itertools import combinations
 
@@ -14,12 +14,13 @@ def _cap(
     slot_dates: Sequence[date],
     slot_meals: Sequence[Meal],
     no_repeat_days: int,
+    blocked: Collection[date],
 ) -> int:
     """The most times a recipe can be cooked: every allowed date of a slot it fits, in order."""
     count = 0
     last = last_cook
     for day, meal in zip(slot_dates, slot_meals, strict=True):
-        if meal in fits and is_allowed(last, day, no_repeat_days):
+        if meal in fits and day not in blocked and is_allowed(last, day, no_repeat_days):
             count += 1
             last = day
     return count
@@ -72,8 +73,10 @@ class PointsBound:
         *,
         targets: Sequence[int] | None = None,
         claimers: Sequence[bool] | None = None,
+        blocked: Sequence[frozenset[date]] | None = None,
     ) -> None:
         self._points = points
+        self._blocked = blocked if blocked is not None else (frozenset[date](),) * len(points)
         self._fits = fits
         self._last_cook = last_cook  # read live: the search updates it as it cooks
         self._slot_dates = tuple(slot_dates)
@@ -87,7 +90,9 @@ class PointsBound:
         self._pool = ([0] * size, [0] * size)
         self._by_meal = {meal: ([0] * size, [0] * size) for meal in self._meals}
         for i, value in enumerate(points):
-            cap = _cap(fits[i], last_cook[i], slot_dates, slot_meals, no_repeat_days)
+            cap = _cap(
+                fits[i], last_cook[i], slot_dates, slot_meals, no_repeat_days, self._blocked[i]
+            )
             self._add(i, value, cap)
         self._claimed = [False] * len(slot_meals)
 
@@ -149,10 +154,10 @@ class PointsBound:
         dates = [self._slot_dates[i] for i in slots]
         meals = [self._slot_meals[i] for i in slots]
         cooks = 0
-        for fits, last in zip(self._fits, self._last_cook, strict=True):
+        for fits, last, blocked in zip(self._fits, self._last_cook, self._blocked, strict=True):
             if cooks >= len(slots):
                 break
-            cooks += _cap(fits, last, dates, meals, self._no_repeat_days)
+            cooks += _cap(fits, last, dates, meals, self._no_repeat_days, blocked)
         return max(len(slots) - cooks, 0)
 
     def _claim_cost(self, slot: int) -> int | None:
@@ -165,7 +170,11 @@ class PointsBound:
         day, meal = self._slot_dates[slot], self._slot_meals[slot]
         best = claiming = -1
         for i, points in enumerate(self._points):
-            if meal in self._fits[i] and is_allowed(self._last_cook[i], day, self._no_repeat_days):
+            if (
+                meal in self._fits[i]
+                and day not in self._blocked[i]
+                and is_allowed(self._last_cook[i], day, self._no_repeat_days)
+            ):
                 best = max(best, points)
                 if self._claimers[i]:
                     claiming = max(claiming, points)

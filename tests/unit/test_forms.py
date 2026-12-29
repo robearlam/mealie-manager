@@ -136,6 +136,15 @@ def test_plan_form_reports_every_field_error() -> None:
     assert set(errors) == {"start", "days", "people", "meals"}
 
 
+@pytest.mark.parametrize(("value", "expected"), [("on", True), ("", False), ("true", False)])
+def test_plan_form_reuse_existing_is_ticked_only_by_on(value: str, expected: bool) -> None:
+    assert _plan(reuse_existing=value).to_request().reuse_existing is expected
+
+
+def test_plan_form_reuse_existing_is_off_when_missing() -> None:
+    assert _plan().to_request().reuse_existing is False
+
+
 def _planning_errors(**overrides: str) -> dict[str, str]:
     data = {"no_repeat_days": "14", "suggestion_count": "3", "staples": ""} | overrides
     with pytest.raises(ValidationError) as info:

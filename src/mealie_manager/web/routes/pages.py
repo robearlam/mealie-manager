@@ -15,6 +15,7 @@ from mealie_manager.messages import (
     CLASSIFY_FAILED,
     CLASSIFY_INGREDIENTS_FAILED,
     COST_HINT,
+    COUNTED_MEALS,
     DISCOVERY_NOTHING_NEW,
     MEALIE_NOT_CONNECTED,
     MODEL_NOTICE,
@@ -112,6 +113,8 @@ def _form_values(
         "leftovers": mode,
         "seed": "",
         "preferences": sent.getlist("preferences"),
+        # Ticked on a fresh form; once the form has been sent, what it sent.
+        "reuse_existing": "start" not in sent or sent.get("reuse_existing") == "on",
     }
 
 
@@ -159,9 +162,11 @@ def create_plan(
     leftovers: Annotated[str, Form()] = LeftoverMode.NONE.value,
     seed: Annotated[str, Form()] = "",
     preferences: Annotated[list[str] | None, Form()] = None,
+    reuse_existing: Annotated[str, Form()] = "",
 ) -> HTMLResponse | RedirectResponse:
     submitted = {
         "preferences": preferences or [],
+        "reuse_existing": reuse_existing == "on",
         "start": start.strip(),
         "days": days.strip(),
         "people": people.strip(),
@@ -179,6 +184,7 @@ def create_plan(
             leftovers=leftovers,
             seed=seed,
             preferences=preferences or [],
+            reuse_existing=reuse_existing,
         )
     except ValidationError as exc:
         context = _form_context(request, submitted, errors=field_errors(exc))
@@ -256,6 +262,15 @@ def _classify_text(plan: PlanView, provider_name: str | None) -> str | None:
     return None
 
 
+def _counted_text(plan: PlanView) -> str | None:
+    """The line naming the meals already in Mealie that the plan counted (F82)."""
+    count = len(plan.counted)
+    if not count:
+        return None
+    noun = "meal" if count == 1 else "meals"
+    return COUNTED_MEALS.format(count=count, noun=noun, names=", ".join(plan.counted))
+
+
 def _render_plan(
     request: Request,
     plan: PlanView,
@@ -283,6 +298,7 @@ def _render_plan(
             MODEL_NOTICE.format(name=missing_model_name) if missing_model_name else None
         ),
         classify_text=classify_text,
+        counted_text=_counted_text(plan),
         discovery_status=discovery_status,
         suggestion_status=suggestion_status,
         no_recipe_text=NO_RECIPE_SLOT,

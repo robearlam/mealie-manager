@@ -11,7 +11,7 @@ from mealie_manager.domain.models import LeftoverMode, Meal, Recipe, SlotKind
 from mealie_manager.domain.pointsbound import PointsBound
 from mealie_manager.domain.reuse import name_weights
 from mealie_manager.domain.slots import Slot, leftover_target
-from mealie_manager.domain.variety import is_allowed
+from mealie_manager.domain.variety import blocked_days, is_allowed
 
 MAX_NODES = 200_000
 MAX_SECONDS = 5.0
@@ -52,7 +52,7 @@ def _target_indices(slots: Sequence[Slot], leftovers: LeftoverMode) -> list[int]
 class PlanOutcome:
     slots: tuple[PlannedSlot, ...]  # same order as the input slots
     empties: int
-    reuse: int  # weighted reuse over the cooked recipes
+    reuse: int  # weighted reuse over the counted and cooked recipes
     exhaustive: bool  # False when a budget stopped the search
     nodes: int
     avoided: int = 0  # cooked slots that used an avoided recipe
@@ -75,6 +75,8 @@ class _Library:
     fits: list[frozenset[Meal]]
     avoided: list[bool]  # recipe is in the avoid set
     points: list[int]  # preference points per cook
+    counted: list[int]  # recipe index of each meal already in Mealie (ADR-032)
+    blocked: list[frozenset[date]]  # per recipe, slot dates its counted meals rule out
 
 
 class _Search:
@@ -122,6 +124,7 @@ class _Search:
                 no_repeat_days,
                 targets=target_of,
                 claimers=library.has_leftover,
+                blocked=library.blocked,
             )
             if any(library.points)
             else None
@@ -141,6 +144,10 @@ class _Search:
         for d in range(self.slot_count - 1, -1, -1):
             self.suffix[d] = self.suffix[d + 1] + self.slot_bound[d]
         self.claimed_bound = 0  # bound of the leftover slots ahead that a cook has claimed
+        for index in library.counted:  # meals already in Mealie: reused from, never cooked
+            self.reuse += self._gain(index)
+            for name in library.names[index]:
+                self.counts[name] += 1
 
     def _over_budget(self) -> bool:
         if self.best is None:  # the first dive is always completed
@@ -240,7 +247,9 @@ class _Search:
         free = [
             i
             for i in range(len(lib.names))
-            if meal in lib.fits[i] and is_allowed(lib.last_cook[i], day, n)
+            if meal in lib.fits[i]
+            and day not in lib.blocked[i]
+            and is_allowed(lib.last_cook[i], day, n)
         ]
         if not free:
             self._step(depth, empties + 1, -1)
@@ -345,7 +354,15 @@ def _library(
     meal_fit: Mapping[str, frozenset[Meal]],
     avoid: frozenset[str] = frozenset(),
     points: Mapping[str, int] | None = None,
+    counted: Sequence[tuple[str, date]] = (),
+    slot_dates: Sequence[date] = (),
+    no_repeat_days: int = 0,
 ) -> _Library:
+    index_of = {recipe.id: i for i, recipe in enumerate(ordered)}
+    cooks: list[list[date]] = [[] for _ in ordered]
+    known = [(index_of[recipe_id], day) for recipe_id, day in counted if recipe_id in index_of]
+    for index, day in known:
+        cooks[index].append(day)
     resolved = [resolve(sorted(recipe.ingredient_keys), labels, staples) for recipe in ordered]
     weights = name_weights(resolved)
     ids = {name: i for i, name in enumerate(weights)}
@@ -359,6 +376,8 @@ def _library(
         fits=[meal_fit.get(recipe.id, every_meal) for recipe in ordered],
         avoided=[recipe.id in avoid for recipe in ordered],
         points=[(points or {}).get(recipe.id, 0) for recipe in ordered],
+        counted=[index for index, _ in known],
+        blocked=[blocked_days(days, slot_dates, no_repeat_days) for days in cooks],
     )
 
 
@@ -379,6 +398,7 @@ def plan_meals(
     labels: Mapping[str, IngredientLabel] | None = None,
     avoid_recipe_ids: Collection[str] = frozenset(),
     points: Mapping[str, int] | None = None,
+    counted: Sequence[tuple[str, date]] = (),
 ) -> PlanOutcome:
     """Fill ``slots`` for fewest empties, fewest avoided, most points, then most reuse (F04, F76).
 
@@ -391,7 +411,11 @@ def plan_meals(
 
     Ingredients are compared by resolved name (``labels`` gives canonical names and perishables,
     which weigh 2); with no labels the keys are the names. Reuse is ``reuse_score`` over the
-    cooked recipes; the seeded order breaks ties.
+    counted and cooked recipes; the seeded order breaks ties.
+
+    ``counted`` are meals already in Mealie as (recipe id, date) pairs, one per meal (F82); ids
+    not in ``recipes`` are ignored. They never fill a slot or earn points, and with
+    ``no_repeat_days`` above 0 their recipe is not cooked within that many days of their date.
 
     ``meal_fit`` (recipe id -> meals it suits) limits a cooked slot to recipes that suit its
     meal; a missing id or no mapping means every meal. Leftover slots ignore it.
@@ -411,6 +435,9 @@ def plan_meals(
         meal_fit or {},
         frozenset(avoid_recipe_ids),
         points,
+        counted,
+        [slot.date for slot in slots],
+        no_repeat_days,
     )
     rng = random.Random(seed)  # noqa: S311 - seeded tie-breaking, not security
     search = _Search(

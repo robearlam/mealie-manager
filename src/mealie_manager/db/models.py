@@ -77,6 +77,11 @@ class Plan(Base):
     preferences: Mapped[list[str]] = mapped_column(
         JSON, nullable=False, server_default=text("'[]'")
     )
+    reuse_existing: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
+    # The meals already in Mealie this plan counted: date, meal, recipe_id, name (ADR-032)
+    counted_meals: Mapped[list[dict[str, str]]] = mapped_column(
+        JSON, nullable=False, server_default=text("'[]'")
+    )
 
 
 class PlanSlot(Base):

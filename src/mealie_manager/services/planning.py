@@ -14,6 +14,7 @@ from mealie_manager.db.repositories import (
     SettingsRepository,
     SuggestionRepository,
 )
+from mealie_manager.domain.counted import counted_meals
 from mealie_manager.domain.domains import list_site
 from mealie_manager.domain.edits import SlotState
 from mealie_manager.domain.ingredients import IngredientLabel, resolve, staple_set
@@ -36,6 +37,7 @@ from mealie_manager.domain.levels import (
 from mealie_manager.domain.mealfit import meal_fits
 from mealie_manager.domain.models import (
     MEAL_ORDER,
+    CountedMeal,
     LeftoverMode,
     Meal,
     Placement,
@@ -66,6 +68,19 @@ def history_for(
     if window is None or client is None:
         return {}
     return last_cooks(client.mealplans(*window), window)
+
+
+def counted_for(
+    client: MealieClient | None,
+    recipes: Sequence[Recipe],
+    slots: Sequence[Slot],
+    reuse_existing: bool,
+) -> tuple[CountedMeal, ...]:
+    """The meals already in Mealie on the plan's dates; no request when unticked (F82)."""
+    if not reuse_existing or client is None:
+        return ()
+    dates = [slot.date for slot in slots]
+    return counted_meals(client.mealplans(min(dates), max(dates)), recipes, slots)
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,6 +146,7 @@ class PlanView:
     ingredients_failed: bool = False
     preferences: tuple[Preference, ...] = ()
     figures: tuple[PreferenceFigure, ...] = ()
+    counted: tuple[str, ...] = ()  # names of the meals already in Mealie, in stored order
 
     @property
     def end(self) -> dt.date:
@@ -216,6 +232,7 @@ class PlanService:
         classification: ClassificationResult,
         avoid: frozenset[str] = frozenset(),
         preferences: Sequence[Preference] = (),
+        counted: Sequence[CountedMeal] = (),
     ) -> PlanOutcome:
         """Run the planner with the stored settings and Mealie's history (F04, F12).
 
@@ -223,6 +240,7 @@ class PlanService:
         its ingredient labels are for reuse (T036).
         ``avoid`` holds recipe ids to use only where nothing else fills a slot (F25).
         ``preferences`` rank recipes by their levels, ahead of reuse (F76).
+        ``counted`` meals are reused from and count for no-repeat, but fill no slot (F82).
         """
         settings = self._settings.get()
         no_repeat_days = settings.no_repeat_days
@@ -244,6 +262,7 @@ class PlanService:
             points={r.id: preference_points(r.levels, preferences) for r in recipes}
             if preferences
             else None,
+            counted=[(meal.recipe_id, meal.date) for meal in counted],
         )
 
     def regenerate(
@@ -269,6 +288,7 @@ class PlanService:
             for row in self._plans.slots(plan_id)
             if row.kind == SlotKind.RECIPE.value and row.mealie_recipe_id
         )
+        counted = counted_for(self._client, recipes, slots, plan.reuse_existing)
         outcome = self._generate(
             recipes,
             slots,
@@ -279,8 +299,10 @@ class PlanService:
             classification=labels,
             avoid=avoid,
             preferences=[Preference(value) for value in plan.preferences],
+            counted=counted,
         )
         self._plans.set_seed(plan_id, new_seed)
+        self._plans.set_counted_meals(plan_id, counted)
         self._plans.set_exhaustive(plan_id, outcome.exhaustive)
         self._plans.set_classification_failed(
             plan_id, labels.recipes_failed or labels.dishes_failed, labels.ingredients_failed
@@ -320,6 +342,7 @@ class PlanService:
         meals = [meal for meal in MEAL_ORDER if meal in chosen]
         slots = build_slots(request.start, request.days, meals)
         preferences = self._usable(request.preferences)
+        counted = counted_for(self._client, recipes, slots, request.reuse_existing)
         outcome = self._generate(
             recipes,
             slots,
@@ -329,6 +352,7 @@ class PlanService:
             seed=seed,
             classification=labels,
             preferences=preferences,
+            counted=counted,
         )
         plan_id = self._plans.add(
             created_at=self._clock.now(),
@@ -343,6 +367,8 @@ class PlanService:
             classification_failed=labels.recipes_failed or labels.dishes_failed,
             ingredients_failed=labels.ingredients_failed,
             preferences=[preference.value for preference in preferences],
+            reuse_existing=request.reuse_existing,
+            counted=counted,
         )
         self._session.commit()
         reporter.done(RunStep.BUILD)
@@ -457,6 +483,7 @@ class PlanService:
             ingredients_failed=plan.ingredients_failed,
             preferences=preferences,
             figures=preference_figures(states, levels, preferences),
+            counted=tuple(meal["name"] for meal in plan.counted_meals),
             insights=insights,
             suggestions=self._suggestion_views(
                 plan_id, states, recipe_keys, staples, targets, labels, preferences

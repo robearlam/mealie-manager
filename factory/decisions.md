@@ -1311,3 +1311,15 @@
 ## T087 Build (RUN-2026-12-29-T087-BUILD-REV2)
 
 - T087 (RUN-2026-12-29-T087-BUILD-REV2): A leftover claim goes first only if it leaves fewer slots empty overall (the largest cook shortage over any set of meals falls), replacing the two-part shortage check; trying both orderings was not used, as claim-first would still need this rule and the cheaper-later-feeder rule to avoid giving up points
+
+## T090 Plan (RUN-2026-12-29-T090-PLAN)
+
+- T090 (RUN-2026-12-29-T090-PLAN): The plan columns are added by revision 0015, not 0014 as ADR-032 says — T089 already used 0014 and the task asks for a new revision after it
+- T090 (RUN-2026-12-29-T090-PLAN): The reuse_existing checkbox sits in its own fieldset after Preferences, with the legend Meals already in Mealie, so the tap-target test counts 14 — it is not a preference, and the mockup predates it
+- T090 (RUN-2026-12-29-T090-PLAN): GET / with a start in the query ticks reuse_existing only when the query also carries reuse_existing=on — the form's own change request then keeps the user's choice
+- T090 (RUN-2026-12-29-T090-PLAN): Counted meals are listed by date, then breakfast, lunch, dinner, then other entry types by name, and a recipe counted twice is named twice — the line is stable and matches the N count
+- T090 (RUN-2026-12-29-T090-PLAN): PlanOutcome.reuse is the reuse score of counted and cooked recipes together — ADR-032 seeds the score with counted meals and the constant part does not change which plan wins
+
+## T090 Build (RUN-2026-12-29-T090-BUILD)
+
+- T090 (RUN-2026-12-29-T090-BUILD): T090 integration tests plan from 2026-12-29 so the counted 2026-12-29 entry is on a plan date — AT-083 posts a 1-day plan from 2026-12-28 and expects that entry counted, which ADR-032 rules out; T091 must resolve this before enabling AT-083

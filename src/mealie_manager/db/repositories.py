@@ -23,7 +23,14 @@ from mealie_manager.db.models import (
 from mealie_manager.domain.edits import SlotState
 from mealie_manager.domain.ingredients import IngredientLabel
 from mealie_manager.domain.levels import MeasureLevel, RecipeLevels, ai_levels
-from mealie_manager.domain.models import MEAL_ORDER, Meal, PlanStatus, SaveStatus, SlotKind
+from mealie_manager.domain.models import (
+    MEAL_ORDER,
+    CountedMeal,
+    Meal,
+    PlanStatus,
+    SaveStatus,
+    SlotKind,
+)
 from mealie_manager.domain.planner import PlannedSlot
 
 SETTINGS_ID = 1
@@ -180,6 +187,18 @@ class ClassificationRepository:
         self._session.execute(delete(RecipeAiLevels).where(RecipeAiLevels.mealie_id.not_in(keep)))
 
 
+def _counted_rows(counted: Sequence[CountedMeal]) -> list[dict[str, str]]:
+    return [
+        {
+            "date": meal.date.isoformat(),
+            "meal": meal.meal,
+            "recipe_id": meal.recipe_id,
+            "name": meal.name,
+        }
+        for meal in counted
+    ]
+
+
 class PlanRepository:
     """Access to ``plans`` and ``plan_slots``."""
 
@@ -201,6 +220,8 @@ class PlanRepository:
         classification_failed: bool = False,
         ingredients_failed: bool = False,
         preferences: Sequence[str] = (),
+        reuse_existing: bool = False,
+        counted: Sequence[CountedMeal] = (),
     ) -> int:
         """Store a draft plan with one slot per entry of ``slots``; return its id."""
         plan = Plan(
@@ -216,6 +237,8 @@ class PlanRepository:
             classification_failed=classification_failed,
             ingredients_failed=ingredients_failed,
             preferences=list(preferences),
+            reuse_existing=reuse_existing,
+            counted_meals=_counted_rows(counted),
         )
         self._session.add(plan)
         self._session.flush()
@@ -303,6 +326,11 @@ class PlanRepository:
 
     def set_seed(self, plan_id: int, seed: int) -> None:
         self._session.execute(update(Plan).where(Plan.id == plan_id).values(seed=seed))
+
+    def set_counted_meals(self, plan_id: int, counted: Sequence[CountedMeal]) -> None:
+        self._session.execute(
+            update(Plan).where(Plan.id == plan_id).values(counted_meals=_counted_rows(counted))
+        )
 
     def set_discovery_status(self, plan_id: int, value: str | None) -> None:
         self._session.execute(update(Plan).where(Plan.id == plan_id).values(discovery_status=value))
