@@ -1323,3 +1323,8 @@
 ## T090 Build (RUN-2026-12-29-T090-BUILD)
 
 - T090 (RUN-2026-12-29-T090-BUILD): T090 integration tests plan from 2026-12-29 so the counted 2026-12-29 entry is on a plan date — AT-083 posts a 1-day plan from 2026-12-28 and expects that entry counted, which ADR-032 rules out; T091 must resolve this before enabling AT-083
+
+## T090 QA (RUN-2026-12-29-T090-QA)
+
+- T090 (RUN-2026-12-29-T090-QA): Swap ignoring the counted meals until T091 is accepted for T090 — ADR-032 wants the date rule on swaps, but the T090 task puts it out of scope and T091 has it as an acceptance criterion; swaps behave as they did before T090
+- T090 (RUN-2026-12-29-T090-QA): Shared chips, counts and the shared figure leaving out counted meals until T091 is accepted for T090 — the T090 task puts insights out of scope and T091 covers them; the figures stay correct for planned recipes
