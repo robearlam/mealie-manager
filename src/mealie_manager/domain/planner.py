@@ -120,6 +120,8 @@ class _Search:
                 slot_dates,
                 slot_meals,
                 no_repeat_days,
+                targets=target_of,
+                claimers=library.has_leftover,
             )
             if any(library.points)
             else None
@@ -164,6 +166,42 @@ class _Search:
         """Most preference points the slots from ``depth`` on can still add."""
         return 0 if self.bound is None else self.bound.upper(depth)
 
+    def _claim_target(self, depth: int) -> int:
+        """The slot a cook at ``depth`` can claim when points can be earned, else -1."""
+        target = self.target_of[depth]
+        if self.bound is None or target < 0 or self.source[target] >= 0:
+            return -1
+        return target
+
+    def _points_ahead(self, depth: int, target: int) -> tuple[int, int]:
+        """The points bound after ``depth``, without and with ``target`` claimed."""
+        plain = self._points_upper(depth + 1)
+        if self.bound is None or target < 0:
+            return plain, plain
+        self.bound.claim(target)
+        claimed = self.bound.upper(depth + 1)
+        self.bound.unclaim(target)
+        return plain, claimed
+
+    def _outlook(self, depth: int, target: int) -> tuple[bool, int]:
+        """Whether to claim ``target`` before it is wasted, and the points it could earn."""
+        if self.bound is None or target < 0:
+            return False, 0
+        return self.bound.target_outlook(depth, target)
+
+    def _order(
+        self, index: int, claims: bool, outlook: tuple[bool, int], gain: int
+    ) -> tuple[bool, bool, int, bool, int]:
+        """Sort key: claims a slot at risk, avoidance, points (doubled), non-claiming, reuse gain.
+
+        A cook that claims a leftover is charged the points the claimed slot could otherwise earn,
+        at most its own.
+        """
+        claim_now, earnable = outlook
+        points = self.lib.points[index]
+        value = 2 * points - (min(points, earnable) if claims else 0)
+        return not (claims and claim_now), self.lib.avoided[index], -value, claims, -gain
+
     def _gain(self, index: int) -> int:
         counts = self.counts
         weight = self.lib.weight
@@ -189,11 +227,11 @@ class _Search:
             self.current[depth] = LEFTOVER_MARK
             self.claimed_bound -= self.slot_bound[depth]
             if self.bound is not None:
-                self.bound.unclaim(self.slot_meals[depth])
+                self.bound.unclaim(depth)
             self.run(depth + 1, empties)
             self.claimed_bound += self.slot_bound[depth]
             if self.bound is not None:
-                self.bound.claim(self.slot_meals[depth])
+                self.bound.claim(depth)
             return
         day = self.slot_dates[depth]
         n = self.no_repeat_days
@@ -210,15 +248,18 @@ class _Search:
         self.rng.shuffle(free)
         gains = {i: self._gain(i) for i in free}
         avoided_flags = lib.avoided
-        free.sort(key=lambda i: (avoided_flags[i], -lib.points[i], -gains[i]))
+        target = self._claim_target(depth)
+        claims = {i: target >= 0 and lib.has_leftover[i] for i in free}
+        outlook = self._outlook(depth, target)
+        free.sort(key=lambda i: self._order(i, claims[i], outlook, gains[i]))
         ahead = self._upper(depth + 1)
-        points_ahead = self._points_upper(depth + 1)
+        points_ahead = self._points_ahead(depth, target)
         for index in free:
-            # Sorted by avoidance, points, gain; a later candidate may still be better: no break.
+            # Sorted by _order; a later candidate may still be better: no break.
             if self._not_better(
                 empties,
                 self.avoided + avoided_flags[index],
-                self.points + lib.points[index] + points_ahead,
+                self.points + lib.points[index] + points_ahead[claims[index]],
                 self.reuse + gains[index] + ahead,
             ):
                 continue
@@ -254,7 +295,7 @@ class _Search:
                 claimed = target
                 self.claimed_bound += self.slot_bound[target]
                 if self.bound is not None:
-                    self.bound.claim(self.slot_meals[target])
+                    self.bound.claim(target)
         self.current[depth] = index
         if not self._not_better(
             empties,
@@ -267,7 +308,7 @@ class _Search:
             self.source[claimed] = -1
             self.claimed_bound -= self.slot_bound[claimed]
             if self.bound is not None:
-                self.bound.unclaim(self.slot_meals[claimed])
+                self.bound.unclaim(claimed)
         if index >= 0:
             self.points -= lib.points[index]
             if self.bound is not None:
