@@ -1,0 +1,23 @@
+# T091 notes
+
+## Escalation: AT-083 cannot pass as written (parked at Build)
+
+Faults are in `tests/acceptance/test_f82_reuse_mealie_meals.py` (written in this increment's
+plan, 8b32067, so the D-044 contract-amend route does not apply; Build may only remove skips).
+
+1. `THE_29TH = date(2026, 12, 29)` is outside the 1-day plan from 2026-12-28, so ADR-032 and
+   PRD N4 do not count the meal (8 cases). The PRD example is a 5-lunch plan. No implementation
+   change can satisfy this without breaking the PRD. Orchestrator checked test and PRD.
+2. Line 188 asserts no `plan-list` when there are no plans, but the template always renders it
+   and `tests/integration/test_run_routes.py:366` asserts so (1 case).
+
+Fix needed from the owner of the test (tried by Build for fault 1: 14 of 15 cases then passed):
+- `THE_29TH = date(2026, 12, 28)` (rename it);
+- assert there is no `plan-list-item-<id>` instead of no `plan-list`.
+
+## State
+- Behaviour implemented and committed in 34cf33a; `factory/validate all` passed with AT-083
+  skipped (per build.md; not re-run by the orchestrator). Not yet reviewed by QA.
+
+## Follow-ups
+- `tests/acceptance/test_f81_describe_plan.py:97` has the same `plan-list` assertion (T092).

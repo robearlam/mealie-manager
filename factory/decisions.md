@@ -1328,3 +1328,12 @@
 
 - T090 (RUN-2026-12-29-T090-QA): Swap ignoring the counted meals until T091 is accepted for T090 — ADR-032 wants the date rule on swaps, but the T090 task puts it out of scope and T091 has it as an acceptance criterion; swaps behave as they did before T090
 - T090 (RUN-2026-12-29-T090-QA): Shared chips, counts and the shared figure leaving out counted meals until T091 is accepted for T090 — the T090 task puts insights out of scope and T091 covers them; the figures stay correct for planned recipes
+
+## T091 Plan (RUN-2026-12-29-T091-PLAN)
+
+- T091 (RUN-2026-12-29-T091-PLAN): Swap options without plan preferences stay in name order; counted ingredients enter the reuse score only where options are already ranked by it — ADR-032 adds counted names to the score and does not add a new ordering
+- T091 (RUN-2026-12-29-T091-PLAN): A stored counted meal whose recipe has left the library cache adds no ingredients to chips, ranking, placement or search, and still blocks its dates by recipe id — ingredients are not stored with the plan and Regenerate refreshes the list
+
+## T091 Build (RUN-2026-12-29-T091-BUILD)
+
+- T091 (RUN-2026-12-29-T091-BUILD): AT-083 is left skipped and disabled and the task is escalated, with the implementation committed — it plans one day from 2026-12-28 with the counted meal on 2026-12-29 (not a plan date under ADR-032), and line 178 asserts no plan-list element while /plans always renders it; Build may only remove skip markers
