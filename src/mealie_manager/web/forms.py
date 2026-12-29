@@ -1,6 +1,8 @@
 """Form input models. Messages are raised verbatim so tests can assert the exact text."""
 
 import datetime as dt
+from collections.abc import Mapping
+from typing import Any
 
 from pydantic import BaseModel, ValidationError, field_validator, model_validator
 from pydantic_core import PydanticCustomError
@@ -170,6 +172,78 @@ class PlanForm(BaseModel):
             self.preferences,
             self.reuse_existing,
         )
+
+
+def _described_value(key: str, value: object) -> str | int | None:
+    """The form value for a described ``start``, ``days``, ``people`` or ``leftovers``, or None
+    when it fails the form's limits."""
+    try:
+        if key == "start":
+            return dt.date.fromisoformat(str(value).strip()).isoformat()
+        if key == "leftovers":
+            return LeftoverMode(str(value).strip()).value
+        bounds = DAYS_RANGE_BOUNDS if key == "days" else PEOPLE_RANGE_BOUNDS
+        number = parse_ascii_int(value)  # raises for a string of thousands of digits
+    except ValueError:
+        return None
+    return number if number is not None and bounds[0] <= number <= bounds[1] else None
+
+
+def _apply_meals(form: dict[str, Any], value: object) -> bool:
+    """Put the known meals of ``value`` in ``form``; True when something was left out."""
+    raw = value if isinstance(value, (list, tuple)) else [value]
+    known = [meal.value for meal in MEAL_ORDER if meal.value in raw]
+    if not known:
+        return True
+    form["meals"] = known
+    return any(item not in list(Meal) for item in raw)
+
+
+def _apply_preferences(form: dict[str, Any], settings: Mapping[str, object]) -> bool:
+    """Tick or untick the described preferences; True when one was not a yes or no."""
+    ticked = set(form["preferences"])
+    left_out = False
+    for preference in Preference:
+        if preference.value not in settings:
+            continue
+        value = settings[preference.value]
+        if value is True:
+            ticked.add(preference.value)
+        elif value is False:
+            ticked.discard(preference.value)
+        else:
+            left_out = True
+    form["preferences"] = [preference.value for preference in Preference if preference in ticked]
+    return left_out
+
+
+def apply_description(
+    current: Mapping[str, Any], settings: Mapping[str, object]
+) -> tuple[dict[str, Any], bool]:
+    """Put a description's settings into the form values, within the form's limits (F81).
+
+    Returns the new values and whether anything was left out; a failing value keeps the current
+    one.
+    """
+    form = dict(current)
+    left_out = False
+    for key in ("start", "days", "people", "leftovers"):
+        if key in settings:
+            passing = _described_value(key, settings[key])
+            if passing is None:
+                left_out = True
+            else:
+                form[key] = passing
+    if "meals" in settings:
+        left_out = _apply_meals(form, settings["meals"]) or left_out
+    left_out = _apply_preferences(form, settings) or left_out
+    if form["leftovers"] == LeftoverMode.NEXT_DAY_LUNCH and Meal.LUNCH not in form["meals"]:
+        form["leftovers"] = LeftoverMode.NONE.value
+        # Only a contradiction within the AI's own answer counts as left out. (Meals that
+        # failed the limits have set ``left_out`` already.)
+        asked = str(settings.get("leftovers")).strip() == LeftoverMode.NEXT_DAY_LUNCH
+        left_out = left_out or ("meals" in settings and asked)
+    return form, left_out
 
 
 NO_REPEAT_BOUNDS = (0, 365)

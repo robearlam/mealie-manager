@@ -7,6 +7,7 @@ import openai
 
 from mealie_manager.clients.llm.base import (
     ClassifierMixin,
+    DescriberMixin,
     FinderMixin,
     LlmAuthError,
     LlmModelNotFoundError,
@@ -23,7 +24,7 @@ PROVIDER_NAME = "OpenAI"
 TIMEOUT_SECONDS = 60.0
 
 
-class OpenAiUrlFinder(ClassifierMixin, FinderMixin):
+class OpenAiUrlFinder(ClassifierMixin, DescriberMixin, FinderMixin):
     """Finds recipe URLs through OpenAI web search and classifies. Implements
     ``RecipeUrlFinder`` and ``RecipeClassifier``."""
 

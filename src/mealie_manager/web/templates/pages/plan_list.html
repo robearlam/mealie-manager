@@ -2,11 +2,14 @@
 {% block title %}Your plans{% endblock %}
 {% block content %}
 <h1>Your plans</h1>
+{% if plans %}
 <ul class="plan-list" data-testid="plan-list">
   {% for plan in plans %}
   <li data-testid="plan-list-item-{{ plan.id }}"><a class="data" href="/plans/{{ plan.id }}">{{ plan.start.isoformat() }} to {{ plan.end.isoformat() }}</a></li>
   {% endfor %}
 </ul>
-{% if not plans %}<p class="hint">No plans yet</p>{% endif %}
+{% else %}
+<p class="hint">No plans yet</p>
+{% endif %}
 <p class="plans-link"><a href="/">Plan your meals</a></p>
 {% endblock %}

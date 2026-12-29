@@ -1032,6 +1032,27 @@ fieldset .option {
   margin-top: var(--space-2);
 }
 
+/* Describe your plan (F81) */
+.describe {
+  margin-bottom: var(--space-6);
+}
+
+.describe textarea {
+  max-width: none;
+  resize: vertical;
+}
+
+.describe [role="status"] {
+  margin: var(--space-3) 0 0;
+}
+
+/* The hidden default button must not take a box from the button min-height rules. */
+button.visually-hidden {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
+
 /* Settings sections */
 .sec {
   display: grid;

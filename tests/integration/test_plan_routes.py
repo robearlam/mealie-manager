@@ -126,7 +126,8 @@ def test_htmx_gets_partial_with_same_form_markup(logged_in_client: TestClient) -
 def test_form_offers_htmx_rerender_on_change(logged_in_client: TestClient) -> None:
     form = page(logged_in_client.get("/")).one("plan-form")
     assert form.attrs["hx-get"] == "/"
-    assert form.attrs["hx-trigger"] == "change"
+    assert form.attrs["hx-trigger"] == "change[target.name != 'description']"
+    assert form.attrs["hx-params"] == "not description"
     assert form.attrs["action"] == "/plans"
     assert form.attrs["method"] == "post"
 
@@ -535,7 +536,7 @@ def test_plan_form_keeps_ids_names_and_test_ids(logged_in_client: TestClient) ->
     ]
     form = doc.one("plan-form")
     assert form.attrs["hx-get"] == "/"
-    assert form.attrs["hx-trigger"] == "change"
+    assert form.attrs["hx-trigger"] == "change[target.name != 'description']"
     assert form.attrs["hx-target"] == "#plan-form"
     assert form.attrs["hx-swap"] == "outerHTML"
 

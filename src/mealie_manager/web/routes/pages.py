@@ -16,6 +16,10 @@ from mealie_manager.messages import (
     CLASSIFY_INGREDIENTS_FAILED,
     COST_HINT,
     COUNTED_MEALS,
+    DESCRIBE_FAILED,
+    DESCRIBE_FILLED,
+    DESCRIBE_HINT,
+    DESCRIBE_LEFT_OUT,
     DISCOVERY_NOTHING_NEW,
     MEALIE_NOT_CONNECTED,
     MODEL_NOTICE,
@@ -34,6 +38,7 @@ from mealie_manager.messages import (
     SAVE_SUMMARY_FAILED,
     SWAP_NOT_ALLOWED,
 )
+from mealie_manager.services.describe import describe_plan
 from mealie_manager.services.plan_editing import SlotOptions, SwapResult
 from mealie_manager.services.plan_run import (
     RunKind,
@@ -47,6 +52,7 @@ from mealie_manager.services.save import SaveOutcome
 from mealie_manager.web.deps import (
     PlanEditServiceDep,
     PlanServiceDep,
+    ProviderServiceDep,
     SaveGuardDep,
     SaveServiceDep,
     SuggestionServiceDep,
@@ -58,6 +64,7 @@ from mealie_manager.web.forms import (
     MAX_SEED,
     PEOPLE_RANGE_BOUNDS,
     PlanForm,
+    apply_description,
     field_errors,
     parse_ascii_int,
 )
@@ -70,6 +77,7 @@ PAGE = "pages/plan_new.html"
 FORM_PARTIAL = "partials/plan_form.html"
 DEFAULT_DAYS = 7
 DEFAULT_PEOPLE = 2
+MAX_DESCRIPTION = 500
 
 
 def _known_meals(raw: list[str]) -> list[str]:
@@ -123,11 +131,18 @@ def _form_context(
     form: dict[str, Any],
     errors: dict[str, str] | None = None,
     status: str | None = None,
+    description: str = "",
+    describe_status: str | None = None,
+    describe_state: str | None = None,
 ) -> dict[str, Any]:
     cost_enabled = getattr(request.state, "ai_enabled", False)
     return {
         "cost_enabled": cost_enabled,
         "cost_hint": COST_HINT,
+        "description": description,
+        "describe_status": describe_status,
+        "describe_state": describe_state,
+        "describe_hint": DESCRIBE_HINT,
         "preference_labels": PREFERENCE_LABELS,
         "form": form,
         "errors": errors or {},
@@ -163,17 +178,12 @@ def create_plan(
     seed: Annotated[str, Form()] = "",
     preferences: Annotated[list[str] | None, Form()] = None,
     reuse_existing: Annotated[str, Form()] = "",
+    description: Annotated[str, Form()] = "",
 ) -> HTMLResponse | RedirectResponse:
-    submitted = {
-        "preferences": preferences or [],
-        "reuse_existing": reuse_existing == "on",
-        "start": start.strip(),
-        "days": days.strip(),
-        "people": people.strip(),
-        "meals": _known_meals(meals or []),
-        "leftovers": leftovers.strip(),
-        "seed": seed.strip(),
-    }
+    submitted = _submitted_values(
+        start, days, people, meals, leftovers, seed, preferences, reuse_existing
+    )
+    typed = _cut_description(description)  # only re-rendered in the box
     htmx = request.headers.get("hx-request") == "true"
     try:
         plan_form = PlanForm(
@@ -187,16 +197,80 @@ def create_plan(
             reuse_existing=reuse_existing,
         )
     except ValidationError as exc:
-        context = _form_context(request, submitted, errors=field_errors(exc))
+        context = _form_context(request, submitted, errors=field_errors(exc), description=typed)
         return _invalid_form(request, context, htmx)
     if htmx:
         return start_run(request, RunKind.CREATE, create_work(plan_form.to_request()))
     try:
         plan_id = run_create(service, finder, plan_form.to_request())
     except MealieError as exc:
-        context = _form_context(request, submitted, status=exc.user_message)
+        context = _form_context(request, submitted, status=exc.user_message, description=typed)
         return render(request, PAGE, **context)
     return RedirectResponse(f"/plans/{plan_id}", status_code=303)
+
+
+def _submitted_values(
+    start: str,
+    days: str,
+    people: str,
+    meals: list[str] | None,
+    leftovers: str,
+    seed: str,
+    preferences: list[str] | None,
+    reuse_existing: str,
+) -> dict[str, Any]:
+    """The posted plan fields as form values, not validated."""
+    return {
+        "preferences": preferences or [],
+        "reuse_existing": reuse_existing == "on",
+        "start": start.strip(),
+        "days": days.strip(),
+        "people": people.strip(),
+        "meals": _known_meals(meals or []),
+        "leftovers": leftovers.strip(),
+        "seed": seed.strip(),
+    }
+
+
+def _cut_description(raw: str) -> str:
+    """The description as the box counts it: a line break is one character."""
+    return raw.replace("\r\n", "\n")[:MAX_DESCRIPTION]
+
+
+@router.post("/plans/describe")
+def describe(
+    request: Request,
+    providers: ProviderServiceDep,
+    start: Annotated[str, Form()] = "",
+    days: Annotated[str, Form()] = "",
+    people: Annotated[str, Form()] = "",
+    meals: Annotated[list[str] | None, Form()] = None,
+    leftovers: Annotated[str, Form()] = LeftoverMode.NONE.value,
+    seed: Annotated[str, Form()] = "",
+    preferences: Annotated[list[str] | None, Form()] = None,
+    reuse_existing: Annotated[str, Form()] = "",
+    description: Annotated[str, Form()] = "",
+) -> HTMLResponse:
+    """Fill the plan form from a description; plans and stores nothing (F81)."""
+    values = _submitted_values(
+        start, days, people, meals, leftovers, seed, preferences, reuse_existing
+    )
+    typed = _cut_description(description)
+    status, state = None, None
+    if typed.strip():
+        found = describe_plan(providers, typed, get_clock(request).today())
+        if found is None:
+            status, state = DESCRIBE_FAILED, "error"
+        else:
+            values, left_out = apply_description(values, found.settings)
+            left_out = left_out or found.unsupported
+            status = DESCRIBE_FILLED + (DESCRIBE_LEFT_OUT if left_out else "")
+            state = "success"
+    context = _form_context(
+        request, values, description=typed, describe_status=status, describe_state=state
+    )
+    template = FORM_PARTIAL if request.headers.get("hx-request") == "true" else PAGE
+    return render(request, template, **context)
 
 
 def _invalid_form(request: Request, context: dict[str, Any], htmx: bool) -> HTMLResponse:

@@ -61,7 +61,6 @@ UNCHANGED = {
 }
 
 
-@pytest.mark.skip(reason="pending: F81 describe the plan")
 @pytest.mark.parametrize("htmx", [True, False])
 def test_f81_the_description_fills_the_form(logged_in_client, fake_describer, htmx):
     """PRD N3: today is Monday `2026-12-28` and the fake AI answers start `2026-12-28`, 7 days,
@@ -97,7 +96,6 @@ def test_f81_the_description_fills_the_form(logged_in_client, fake_describer, ht
     assert not page(logged_in_client.get("/plans")).has("plan-list")
 
 
-@pytest.mark.skip(reason="pending: F81 describe the plan")
 def test_f81_next_days_lunch_stays_while_lunch_is_a_meal(logged_in_client, fake_describer):
     """PRD N3: "next day's lunch" was the leftovers choice before → lunch is still one of the
     meals, so it stays selected."""
@@ -110,7 +108,6 @@ def test_f81_next_days_lunch_stays_while_lunch_is_a_meal(logged_in_client, fake_
     assert page(response).text("describe-status") == FILLED
 
 
-@pytest.mark.skip(reason="pending: F81 describe the plan")
 @pytest.mark.parametrize(("leftovers_from_ai", "message"), [(False, FILLED), (True, LEFT_OUT)])
 def test_f81_next_days_lunch_needs_lunch(
     logged_in_client, fake_describer, leftovers_from_ai, message
@@ -129,7 +126,6 @@ def test_f81_next_days_lunch_needs_lunch(
     assert page(response).text("describe-status") == message
 
 
-@pytest.mark.skip(reason="pending: F81 describe the plan")
 @pytest.mark.parametrize(
     "settings",
     [
@@ -152,7 +148,6 @@ def test_f81_a_value_outside_the_limits_is_left_out(logged_in_client, fake_descr
     assert page(response).text("describe-status") == LEFT_OUT
 
 
-@pytest.mark.skip(reason="pending: F81 describe the plan")
 def test_f81_something_else_asked_for_is_reported(logged_in_client, fake_describer):
     """PRD N3: "5 dinners, vegetarian" → days 5, only Dinner ticked, and the message ends with
     "Some of it isn't supported yet and was left out." """
@@ -166,7 +161,6 @@ def test_f81_something_else_asked_for_is_reported(logged_in_client, fake_describ
     assert page(response).text("describe-status") == LEFT_OUT
 
 
-@pytest.mark.skip(reason="pending: F81 describe the plan")
 def test_f81_a_provider_error_leaves_the_form_alone(logged_in_client, fake_describer):
     """PRD N3: the provider returns an error → "Couldn't read the description. Set the plan up
     below.", and the form is as it was."""
@@ -179,7 +173,6 @@ def test_f81_a_provider_error_leaves_the_form_alone(logged_in_client, fake_descr
     assert page(response).text("describe-status") == FAILED
 
 
-@pytest.mark.skip(reason="pending: F81 describe the plan")
 def test_f81_without_a_provider_the_box_is_disabled(logged_in_client, fake_describer):
     """PRD N3: no provider linked → the box and button are disabled, and the hint is shown."""
     response = logged_in_client.get("/")
@@ -191,7 +184,6 @@ def test_f81_without_a_provider_the_box_is_disabled(logged_in_client, fake_descr
     assert fake_describer.calls == []
 
 
-@pytest.mark.skip(reason="pending: F81 describe the plan")
 def test_f81_the_description_is_at_most_500_characters(logged_in_client, fake_describer):
     """PRD N3: the description is at most 500 characters."""
     link_provider(logged_in_client)
@@ -202,7 +194,6 @@ def test_f81_the_description_is_at_most_500_characters(logged_in_client, fake_de
     assert fake_describer.calls[0].description == "a" * 500
 
 
-@pytest.mark.skip(reason="pending: F81 describe the plan")
 @pytest.mark.parametrize("fail", [False, True])
 def test_f81_the_description_is_never_stored_or_logged(
     app, logged_in_client, fake_describer, caplog, fail

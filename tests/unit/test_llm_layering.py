@@ -1,7 +1,12 @@
 from pathlib import Path
 
 from mealie_manager.clients.llm.anthropic import AnthropicUrlFinder
-from mealie_manager.clients.llm.base import LlmAdapter, RecipeClassifier, RecipeUrlFinder
+from mealie_manager.clients.llm.base import (
+    LlmAdapter,
+    PlanDescriber,
+    RecipeClassifier,
+    RecipeUrlFinder,
+)
 from mealie_manager.clients.llm.gemini import GeminiUrlFinder
 from mealie_manager.clients.llm.openai import OpenAiUrlFinder
 from tests.unit.test_import_direction import PACKAGE, SRC, imported_modules
@@ -45,3 +50,5 @@ def test_adapters_satisfy_the_classifier_port_and_the_registry_type() -> None:
     ]  # checked by mypy
     classifiers: list[RecipeClassifier] = list(adapters)
     assert len(classifiers) == 3
+    describers: list[PlanDescriber] = list(adapters)
+    assert all(callable(describer.describe_plan) for describer in describers)

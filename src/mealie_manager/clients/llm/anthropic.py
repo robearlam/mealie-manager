@@ -8,6 +8,7 @@ from anthropic.types import WebSearchTool20250305Param
 
 from mealie_manager.clients.llm.base import (
     ClassifierMixin,
+    DescriberMixin,
     FinderMixin,
     LlmAuthError,
     LlmModelNotFoundError,
@@ -27,7 +28,7 @@ CLASSIFY_MAX_TOKENS = 8192
 MAX_SEARCHES = 5
 
 
-class AnthropicUrlFinder(ClassifierMixin, FinderMixin):
+class AnthropicUrlFinder(ClassifierMixin, DescriberMixin, FinderMixin):
     """Finds recipe URLs through Claude's web search and classifies. Implements
     ``RecipeUrlFinder`` and ``RecipeClassifier``."""
 

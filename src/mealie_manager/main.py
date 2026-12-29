@@ -9,13 +9,17 @@ from fastapi.staticfiles import StaticFiles
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from starlette.middleware.sessions import SessionMiddleware
 
-from mealie_manager.clients.llm.registry import create_classifier, create_finder
+from mealie_manager.clients.llm.registry import (
+    create_classifier,
+    create_describer,
+    create_finder,
+)
 from mealie_manager.clock import Clock, SystemClock
 from mealie_manager.config import Settings, load_settings
 from mealie_manager.db.session import make_engine, make_session_factory, run_migrations
 from mealie_manager.security import session_secret
 from mealie_manager.services.plan_run import PlanRunRegistry, RunLauncher, launch_in_thread
-from mealie_manager.services.providers import ClassifierFactory, FinderFactory
+from mealie_manager.services.providers import ClassifierFactory, DescriberFactory, FinderFactory
 from mealie_manager.services.save_guard import SaveGuard
 from mealie_manager.version import get_version
 from mealie_manager.web.csrf import csrf_middleware
@@ -49,6 +53,7 @@ class Overrides:
     mealie_transport: httpx.BaseTransport | None = None
     finder_factory: FinderFactory | None = None
     classifier_factory: ClassifierFactory | None = None
+    describer_factory: DescriberFactory | None = None
     run_launcher: RunLauncher | None = None
     app_version: str | None = None
 
@@ -78,6 +83,9 @@ def create_app(settings: Settings | None = None, overrides: Overrides | None = N
         overrides.classifier_factory
         if overrides.classifier_factory is not None
         else create_classifier
+    )
+    app.state.describer_factory = (
+        overrides.describer_factory if overrides.describer_factory is not None else create_describer
     )
     app.state.save_guard = SaveGuard()
     app.state.runs = PlanRunRegistry()
