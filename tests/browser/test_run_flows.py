@@ -223,10 +223,11 @@ def test_new_plan_screen_matches_the_layout(
     assert _box(page.locator(tid("nav-logout")))["height"] == 44
     targets = [
         page.get_by_role("button", name="Make plan"),
+        page.get_by_role("button", name="Fill in"),
         *page.locator(f"{tid('plan-form')} fieldset label").all(),
-        *(page.locator(f"#plan-{name}") for name in ("start", "days", "people")),
+        *(page.locator(f"#plan-{name}") for name in ("description", "start", "days", "people")),
     ]
-    # button, 3 meals, 3 leftovers, 3 preferences, the reuse box, 3 fields
-    assert len(targets) == 14
+    # 2 buttons, 3 meals, 3 leftovers, 3 preferences, the reuse box, 4 fields
+    assert len(targets) == 16
     for target in targets:
         assert _box(target)["height"] >= 44, f"{target} is under 44px high"

@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -9,8 +10,112 @@ from mealie_manager.web.forms import (
     PlanForm,
     PlanningForm,
     SetupForm,
+    apply_description,
     field_errors,
 )
+
+_CURRENT: dict[str, Any] = {
+    "start": "2027-01-05",
+    "days": "4",
+    "people": "3",
+    "meals": ["dinner"],
+    "leftovers": "none",
+    "preferences": ["lower_cost"],
+    "seed": "",
+    "reuse_existing": True,
+}
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "applied"),
+    [
+        ("start", " 2026-12-28 ", "2026-12-28"),
+        ("days", 1, 1),
+        ("days", "14", 14),
+        ("people", 1, 1),
+        ("people", 12, 12),
+        ("leftovers", "same_meal", "same_meal"),
+    ],
+)
+def test_a_described_value_within_the_limits_is_applied(
+    key: str, value: object, applied: object
+) -> None:
+    assert apply_description(_CURRENT, {key: value}) == ({**_CURRENT, key: applied}, False)
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("start", "next week"),
+        ("start", "2026-13-01"),
+        ("days", 0),
+        ("days", 15),
+        ("days", True),
+        ("days", 2.5),
+        ("days", "9" * 5000),
+        ("people", 0),
+        ("people", 13),
+        ("meals", []),
+        ("meals", ["brunch"]),
+        ("meals", [{}]),
+        ("leftovers", "freeze them"),
+        ("lower_calorie", "yes"),
+        ("higher_protein", 1),
+    ],
+)
+def test_a_described_value_outside_the_limits_is_left_out(key: str, value: object) -> None:
+    assert apply_description(_CURRENT, {key: value}) == (_CURRENT, True)
+
+
+@pytest.mark.parametrize(
+    ("value", "meals", "left_out"),
+    [
+        ("lunch", ["lunch"], False),
+        (["dinner", "breakfast", "dinner"], ["breakfast", "dinner"], False),
+        (["lunch", "brunch"], ["lunch"], True),
+        (["lunch", {}], ["lunch"], True),
+    ],
+)
+def test_described_meals(value: object, meals: list[str], left_out: bool) -> None:
+    assert apply_description(_CURRENT, {"meals": value}) == (
+        {**_CURRENT, "meals": meals},
+        left_out,
+    )
+
+
+def test_described_preferences_tick_and_untick_in_form_order() -> None:
+    settings = {"higher_protein": True, "lower_calorie": True, "lower_cost": False}
+
+    form, left_out = apply_description(_CURRENT, settings)
+
+    assert form["preferences"] == ["lower_calorie", "higher_protein"]
+    assert left_out is False
+
+
+@pytest.mark.parametrize(
+    ("settings", "left_out"),
+    [
+        ({"meals": ["dinner"], "leftovers": "next_day_lunch"}, True),
+        ({"leftovers": "next_day_lunch"}, False),
+        ({"meals": ["dinner"]}, False),
+    ],
+)
+def test_next_day_lunch_without_lunch_becomes_none(
+    settings: dict[str, object], left_out: bool
+) -> None:
+    current = {**_CURRENT, "leftovers": "next_day_lunch"}
+
+    form, got = apply_description(current, settings)
+
+    assert (form["leftovers"], got) == ("none", left_out)
+
+
+def test_apply_description_does_not_change_its_input() -> None:
+    before = {**_CURRENT, "preferences": ["lower_cost"]}
+
+    apply_description(before, {"days": 2, "lower_cost": False})
+
+    assert before == _CURRENT
 
 
 def test_empty_password_is_rejected() -> None:

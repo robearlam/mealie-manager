@@ -10,6 +10,7 @@ from mealie_manager.clients.llm.registry import (
     PROVIDERS,
     UnknownProviderError,
     create_classifier,
+    create_describer,
     create_finder,
     provider_spec,
 )
@@ -63,6 +64,18 @@ def test_create_classifier_builds_the_same_adapter_with_the_model(
     classifier = create_classifier(name, "test-key", "custom-model")
     assert isinstance(classifier, cls)
     assert classifier.model == "custom-model"
+
+
+@pytest.mark.parametrize(
+    ("name", "cls"),
+    [("anthropic", AnthropicUrlFinder), ("openai", OpenAiUrlFinder), ("gemini", GeminiUrlFinder)],
+)
+def test_create_describer_builds_the_same_adapter_with_the_model(
+    name: str, cls: type[AnthropicUrlFinder | OpenAiUrlFinder | GeminiUrlFinder]
+) -> None:
+    describer = create_describer(name, "test-key", "custom-model")
+    assert isinstance(describer, cls)
+    assert describer.model == "custom-model"
 
 
 def test_create_classifier_rejects_an_unknown_provider() -> None:

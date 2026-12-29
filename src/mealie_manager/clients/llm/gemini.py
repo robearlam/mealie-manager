@@ -9,6 +9,7 @@ from google.genai import errors, types
 
 from mealie_manager.clients.llm.base import (
     ClassifierMixin,
+    DescriberMixin,
     FinderMixin,
     LlmAuthError,
     LlmModelNotFoundError,
@@ -30,7 +31,7 @@ _BAD_KEY_REASON = "API_KEY_INVALID"
 _TRANSPORT_ERRORS = (httpx.TransportError, httpx2.TransportError)
 
 
-class GeminiUrlFinder(ClassifierMixin, FinderMixin):
+class GeminiUrlFinder(ClassifierMixin, DescriberMixin, FinderMixin):
     """Finds recipe URLs through Gemini's Google Search tool and classifies. Implements
     ``RecipeUrlFinder`` and ``RecipeClassifier``."""
 

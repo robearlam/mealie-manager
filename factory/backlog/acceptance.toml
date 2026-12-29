@@ -751,7 +751,7 @@ task = "T092"
 path = "tests/acceptance/test_f81_describe_plan.py"
 milestone = "M18"
 increment = 14
-enabled = false
+enabled = true
 
 [[test]]
 id = "AT-083"

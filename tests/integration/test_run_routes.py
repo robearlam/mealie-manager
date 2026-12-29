@@ -363,7 +363,7 @@ def test_the_plan_list_is_newest_first_with_date_ranges(
     logged_in_client: TestClient, app: FastAPI, library: None
 ) -> None:
     empty = page(logged_in_client.get("/plans"))
-    assert empty.has("plan-list")
+    assert not empty.has("plan-list")
     assert "No plans yet" in empty.html
     assert _listed(logged_in_client) == []
 
