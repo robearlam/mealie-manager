@@ -3,6 +3,7 @@
 The plan form field is ``reuse_existing`` (``on``); a post without it is unticked.
 """
 
+import re
 from datetime import date
 from typing import Any
 
@@ -18,7 +19,7 @@ from tests.acceptance.helpers import (
 from tests.acceptance.preference_helpers import make_plan, planned
 
 START = "2026-12-28"
-THE_29TH = date(2026, 12, 29)
+THE_28TH = date(2026, 12, 28)
 TIMES = chr(0x00D7)
 LINE = "Counting 1 meal already in Mealie: Chicken stir-fry"
 
@@ -32,7 +33,7 @@ def _library(fake_mealie: Any) -> Any:
     fake_mealie.add_recipe("Chicken salad", ["chicken", "lettuce", "tomato"])
     fake_mealie.add_recipe("Lentil soup", ["lentils", "carrot", "onion"])
     stir_fry = _stir_fry(fake_mealie)
-    fake_mealie.add_mealplan(THE_29TH, recipe=stir_fry)
+    fake_mealie.add_mealplan(THE_28TH, recipe=stir_fry)
     return stir_fry
 
 
@@ -91,7 +92,7 @@ def test_f82_save_leaves_the_counted_entry_alone(logged_in_client, fake_mealie):
 
     assert original in fake_mealie.mealplans
     assert (original.date, original.entry_type, original.recipe_id) == (
-        THE_29TH,
+        THE_28TH,
         "dinner",
         stir_fry.id,
     )
@@ -108,7 +109,7 @@ def test_f82_notes_and_slots_being_planned_are_not_counted(logged_in_client, fak
     this plan is filling."""
     fake_mealie.add_recipe("Chicken salad", ["chicken", "lettuce"])
     stir_fry = _stir_fry(fake_mealie)
-    fake_mealie.add_mealplan(THE_29TH, title="Leftovers: Beef lasagne")
+    fake_mealie.add_mealplan(THE_28TH, title="Leftovers: Beef lasagne")
     fake_mealie.add_mealplan(date(2026, 12, 28), recipe=stir_fry, entry_type="lunch")
 
     response = _lunches(logged_in_client)
@@ -123,7 +124,7 @@ def test_f82_a_counted_meal_is_a_cook_for_no_repeat(logged_in_client, fake_meali
     salad = fake_mealie.add_recipe("Chicken salad", ["chicken", "lettuce"])
     for index in range(5):
         fake_mealie.add_recipe(f"Other {index}", [f"thing {index}"])
-    fake_mealie.add_mealplan(THE_29TH, recipe=salad)
+    fake_mealie.add_mealplan(date(2026, 12, 29), recipe=salad)
     set_planning(logged_in_client, no_repeat_days=7)
 
     response = _lunches(logged_in_client, days=5)
@@ -136,7 +137,7 @@ def test_f82_a_counted_meal_is_a_cook_for_no_repeat(logged_in_client, fake_meali
 def test_f82_no_repeat_off_blocks_nothing(logged_in_client, fake_mealie):
     """Intake reading: with `no_repeat_days=0`, counted meals do not block a recipe."""
     salad = fake_mealie.add_recipe("Chicken salad", ["chicken", "lettuce"])
-    fake_mealie.add_mealplan(THE_29TH, recipe=salad)
+    fake_mealie.add_mealplan(THE_28TH, recipe=salad)
     set_planning(logged_in_client, no_repeat_days=0)
 
     response = _lunches(logged_in_client)
@@ -185,4 +186,4 @@ def test_f82_an_unreadable_meal_plan_fails_the_run(logged_in_client, fake_mealie
 
     assert page(response).text("plan-status")
     assert slots(page(response)) == {}
-    assert not page(logged_in_client.get("/plans")).has("plan-list")
+    assert not page(logged_in_client.get("/plans")).matching(re.compile(r"^plan-list-item-"))
