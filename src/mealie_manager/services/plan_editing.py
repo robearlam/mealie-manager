@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from mealie_manager.clients.mealie import MealieClient
 from mealie_manager.db.models import Plan, PlanSlot
-from mealie_manager.db.repositories import PlanRepository, SettingsRepository
+from mealie_manager.db.repositories import PlanRepository, SettingsRepository, stored_counted
 from mealie_manager.domain.edits import (
     SlotState,
     apply_clear,
@@ -86,6 +86,10 @@ class PlanEditService:
         for row in self._plans.slots(plan.id):
             if row.id != slot.id and row.kind == SlotKind.RECIPE.value and row.mealie_recipe_id:
                 plan_cooks.setdefault(row.mealie_recipe_id, []).append(row.date)
+        # Only with a window: at 0, swap_options treats any cook as blocking (F82).
+        if no_repeat_days > 0:
+            for meal in stored_counted(plan):
+                plan_cooks.setdefault(meal.recipe_id, []).append(meal.date)
         labels = (
             self._classification.labels()
             if self._classification is not None
@@ -130,6 +134,7 @@ class PlanEditService:
             and row.kind == SlotKind.RECIPE.value
             and row.mealie_recipe_id in names
         ]
+        others.extend(names[m.recipe_id] for m in stored_counted(plan) if m.recipe_id in names)
         reuse = reuse_with_each(others, names, name_weights(names.values()))
         return {
             recipe.id: (preference_points(recipe.levels, preferences), reuse[recipe.id])

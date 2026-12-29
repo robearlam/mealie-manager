@@ -284,6 +284,17 @@ def test_place_fills_an_empty_slot_whatever_the_points() -> None:
     assert result == PlacementChoice(Placement.FILL, (D2, "dinner"))
 
 
+def test_place_scores_reuse_with_the_counted_meals() -> None:
+    fit = SuggestionFit(names("m", "n"), ALL)
+    slots = [recipe(D1, "c")]
+
+    without = place(fit, slots, RESOLVED, (), 0)
+    with_counted = place(fit, slots, RESOLVED, (), 0, counted=[names("m", "n")])
+
+    assert without.kind is Placement.NONE
+    assert with_counted == PlacementChoice(Placement.SWAP, (D1, "dinner"))
+
+
 def test_fill_fits_only_an_empty_slot() -> None:
     assert placement_fits(Placement.FILL, SlotKind.EMPTY)
     assert not placement_fits(Placement.FILL, SlotKind.RECIPE)

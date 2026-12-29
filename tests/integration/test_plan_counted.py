@@ -11,8 +11,25 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from mealie_manager.db.models import Plan, PlanSlot
-from tests.acceptance.helpers import Page, page, plan_id, set_planning, slots
-from tests.acceptance.preference_helpers import make_plan, plan_data, planned
+from tests.acceptance.helpers import (
+    Page,
+    add_page,
+    link_provider,
+    page,
+    plan_id,
+    set_planning,
+    slots,
+    suggestions,
+)
+from tests.acceptance.preference_helpers import (
+    LOWER_CALORIE,
+    make_plan,
+    plan_data,
+    planned,
+    swap_to,
+    swap_url,
+)
+from tests.fakes.fake_llm import FakeUrlFinder
 from tests.fakes.fake_mealie import FakeMealie, FakeRecipe
 
 HX = {"HX-Request": "true"}
@@ -54,6 +71,11 @@ def _reads(fake_mealie: FakeMealie) -> list[tuple[str, str]]:
         for request in fake_mealie.requests
         if request.method == "GET" and request.url.path == MEALPLANS
     ]
+
+
+def _options(doc: Page) -> list[str]:
+    """The recipe ids offered by the open swap chooser, in the order shown."""
+    return [e.testid.removeprefix("option-") for e in doc.elements if e.testid[:7] == "option-"]
 
 
 def _ticked(doc: Page) -> bool:
@@ -275,3 +297,65 @@ def test_saving_leaves_the_counted_entry_and_buys_only_the_planned_recipes(
     (shopping,) = fake_mealie.shopping_lists
     assert shopping.recipe_ids == [added[0].recipe_id]
     assert stir_fry.id not in shopping.recipe_ids
+
+
+def test_a_counted_date_blocks_the_recipe_as_a_swap_until_no_repeat_is_off(
+    logged_in_client: TestClient, app: FastAPI, fake_mealie: FakeMealie
+) -> None:
+    salad = fake_mealie.add_recipe("Chicken salad", ["chicken", "lettuce"])
+    for index in range(2):
+        fake_mealie.add_recipe(f"Other {index}", [f"thing {index}"])
+    fake_mealie.add_mealplan(NEXT, recipe=salad)
+    set_planning(logged_in_client, no_repeat_days=7)
+    made = _lunch(logged_in_client, days=2)
+    url = swap_url(made, DAY.isoformat(), "lunch")
+    rows = _slot_rows(app)
+
+    offered = _options(page(logged_in_client.get(url)))
+    swap_to(logged_in_client, made, salad, DAY.isoformat(), "lunch")
+
+    assert salad.id not in offered
+    assert _slot_rows(app) == rows
+    set_planning(logged_in_client, no_repeat_days=0)
+    assert salad.id in _options(page(logged_in_client.get(url)))
+
+
+def test_swap_options_of_a_preference_plan_rank_by_reuse_with_counted_meals(
+    logged_in_client: TestClient, fake_mealie: FakeMealie
+) -> None:
+    fake_mealie.add_recipe("Apple pie", ["apples"])
+    hash_ = fake_mealie.add_recipe("Yam hash", ["rice"])
+    bake = fake_mealie.add_recipe("Zucchini bake", ["peppers"])
+    stir_fry = fake_mealie.add_recipe("Chicken stir-fry", ["peppers", "rice"])
+    fake_mealie.add_mealplan(DAY, recipe=stir_fry)
+    made = _lunch(logged_in_client, preferences=[LOWER_CALORIE])
+    (current,) = planned(fake_mealie, made)
+    other = bake if current == hash_.name else hash_
+
+    offered = _options(page(logged_in_client.get(swap_url(made, DAY.isoformat(), "lunch"))))
+
+    assert offered[0] == other.id  # ahead of "Apple pie", which sorts first by name
+    assert len(offered) == 2
+
+
+def test_a_web_recipe_is_placed_and_highlighted_for_what_counted_meals_use(
+    logged_in_client: TestClient, fake_mealie: FakeMealie, fake_finder: FakeUrlFinder
+) -> None:
+    fake_mealie.add_recipe("Lentil soup", ["lentils", "carrot"])
+    stir_fry = fake_mealie.add_recipe("Stir-fry", ["peppers", "rice"])
+    fake_mealie.add_mealplan(DAY, recipe=stir_fry)
+    url = "https://recipes.example.org/pepper-rice"
+    add_page(fake_mealie, url, "Pepper rice", ["peppers", "rice"])
+    fake_finder.urls = [url]
+    link_provider(logged_in_client)
+    set_planning(logged_in_client, no_repeat_days=7)
+
+    made = _lunch(logged_in_client)
+    reads = _reads(fake_mealie)
+    shown = page(logged_in_client.get(f"/plans/{plan_id(made)}"))
+
+    assert planned(fake_mealie, made) == ["Lentil soup"]
+    (card,) = suggestions(shown)
+    assert card.get("data-placement") == f"{DAY.isoformat()}-lunch"
+    assert [e.text for e in shown.elements if "data-shared" in e.attrs] == ["peppers", "rice"]
+    assert _reads(fake_mealie) == reads

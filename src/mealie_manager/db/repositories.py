@@ -199,6 +199,14 @@ def _counted_rows(counted: Sequence[CountedMeal]) -> list[dict[str, str]]:
     ]
 
 
+def stored_counted(plan: Plan) -> tuple[CountedMeal, ...]:
+    """The meals already in Mealie that ``plan`` counted, in stored order (F82)."""
+    return tuple(
+        CountedMeal(dt.date.fromisoformat(row["date"]), row["meal"], row["recipe_id"], row["name"])
+        for row in plan.counted_meals
+    )
+
+
 class PlanRepository:
     """Access to ``plans`` and ``plan_slots``."""
 

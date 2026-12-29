@@ -94,6 +94,33 @@ def test_unknown_recipe_id_has_no_keys() -> None:
     assert result.to_buy == 0
 
 
+def test_counted_meals_raise_counts_but_never_what_to_buy() -> None:
+    slots = [_recipe_slot(0, "A")]
+
+    result = plan_insights(slots, KEYS, [], ["D", "D"])
+
+    assert result.to_buy == 4
+    assert result.shared_counts == (("peppers", 3), ("rice", 3), ("soy sauce", 3))
+
+
+def test_counted_meals_alone_share_nothing_and_staples_and_unknown_ids_add_nothing() -> None:
+    keys = {**KEYS, "C": {"kale", "salt"}, "S": {"salt", "chicken"}}
+    slots = [_recipe_slot(0, "A"), _recipe_slot(1, "missing")]
+
+    result = plan_insights(slots, keys, ["salt", "chicken"], ["C", "C", "S", "gone"])
+
+    assert result.shared_counts == ()
+    assert result.to_buy == 3
+
+
+def test_saving_ignores_counted_recipes_in_the_library() -> None:
+    keys = {**KEYS, "counted": {"noodles"}}
+    slots = [_recipe_slot(0, "A"), _plain(SlotKind.EMPTY, 1)]
+    target = (DAY + dt.timedelta(days=1), "dinner")
+
+    assert suggestion_saving(slots, keys, [], ["noodles"], Placement.FILL, target) == 1
+
+
 def test_fill_adds_only_new_keys() -> None:
     slots = [_recipe_slot(0, "A"), _plain(SlotKind.EMPTY, 1)]
     target = (DAY + dt.timedelta(days=1), "dinner")

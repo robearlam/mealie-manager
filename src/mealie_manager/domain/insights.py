@@ -38,7 +38,8 @@ class PreferenceFigure:
 
 @dataclass(frozen=True, slots=True)
 class PlanInsights:
-    """Derived plan figures; ``shared_counts`` is sorted by key, only keys used 2+ times."""
+    """Derived plan figures; ``shared_counts`` is sorted by key, only planned keys used 2+ times
+    across planned and counted meals."""
 
     to_buy: int = 0
     shared_counts: tuple[tuple[str, int], ...] = ()
@@ -49,7 +50,7 @@ class PlanInsights:
         return frozenset(key for key, _ in self.shared_counts)
 
     def count_for(self, key: str) -> int:
-        """How many cooked meals use ``key`` (0 when it is not shared)."""
+        """How many planned and counted meals use ``key`` (0 when it is not shared)."""
         return dict(self.shared_counts).get(key, 0)
 
 
@@ -57,10 +58,13 @@ def plan_insights(
     slots: Sequence[SlotState],
     recipe_keys: Mapping[str, Collection[str]],
     staples: Collection[str],
+    counted: Sequence[str] = (),
 ) -> PlanInsights:
-    """Count distinct, shared and leftover figures for a plan (F14, F15).
+    """Count distinct, shared and leftover figures for a plan (F14, F15, F82).
 
-    ``recipe_keys`` holds each recipe's resolved ingredient names (C5).
+    ``recipe_keys`` holds each recipe's resolved ingredient names (C5). ``counted`` is one recipe
+    id per meal already in Mealie, repeats kept: it adds uses of planned names only, never a name
+    to buy.
     """
     ignore = staple_set(staples)
     counts: Counter[str] = Counter()
@@ -70,6 +74,9 @@ def plan_insights(
             leftovers += 1
         elif slot.kind is SlotKind.RECIPE and slot.recipe_id is not None:
             counts.update(set(recipe_keys.get(slot.recipe_id, ())) - ignore)
+    for recipe_id in counted:
+        # Staples were never counted above, so the intersection drops them too.
+        counts.update(set(recipe_keys.get(recipe_id, ())) & counts.keys())
     shared = tuple(sorted((key, n) for key, n in counts.items() if n >= 2))
     return PlanInsights(len(counts), shared, leftovers)
 
