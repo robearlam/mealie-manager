@@ -1,16 +1,14 @@
 # Build Record — T091: Show counted meals in chips, swaps and the web search
 
 Task: T091
-Run: RUN-2026-12-29-T091-BUILD
+Run: RUN-2026-12-29-T091-BUILD-REV3
 Date: 2026-12-29
 
 ## Summary
 
-**Escalated: AT-083 cannot pass as written, so it is still skipped and `enabled = false`.** The
-planned behaviour is implemented and committed (`34cf33a`), and `factory/validate all` passes on
-that tree. T091 is not complete.
+T091 is implemented and AT-083 is enabled and passing. `factory/validate all` passes.
 
-Implemented (plan slices 1 to 3):
+The behaviour (plan slices 1 to 3) was committed earlier in `34cf33a`:
 
 - `plan_insights` takes the counted recipe ids: they raise `×N` for planned names only and leave
   "to buy" alone.
@@ -20,36 +18,18 @@ Implemented (plan slices 1 to 3):
 - The web search's ingredient list and the suggestion cards' highlighting include counted names.
 - `stored_counted(plan)` reads the stored list; no new Mealie read.
 
-### Why AT-083 cannot pass
-
-Both faults are in `tests/acceptance/test_f82_reuse_mealie_meals.py`, which Build may only change
-by removing skip markers.
-
-1. **Counted meal outside the plan (affects 8 test cases).** `START` is `2026-12-28`, `_lunches`
-   plans 1 day, and the stir-fry is on `THE_29TH` (`2026-12-29`), not a plan date, so ADR-032 does
-   not count it. The PRD N4 example is a **5-lunch** plan from `2026-12-28`. T090 QA flagged this
-   for T091 to settle; the T091 plan says "assertions unchanged" and does not settle it.
-2. **`plan-list` when there are no plans (line 178, 1 test case).** The test asserts
-   `not page(GET /plans).has("plan-list")`, but `plan_list.html` always renders
-   `<ul data-testid="plan-list">`, and `tests/integration/test_run_routes.py:366` asserts it is
-   there when empty. The run itself fails correctly and stores no plan
-   (`test_an_unreadable_meal_plan_stores_no_plan`).
-
-### What would unblock it
-
-An amendment to the acceptance file (not Build's to make):
-
-- Fault 1: set `THE_29TH = date(2026, 12, 28)`, so the entry is a dinner on the one plan date.
-  Tried temporarily and reverted: 14 of the 15 test cases then passed, the remaining one being
-  fault 2. The name `THE_29TH` should change with it.
-- Fault 2: assert there is no `plan-list-item-<id>` element instead of no `plan-list`.
-  `tests/acceptance/test_f81_describe_plan.py:97` has the same assertion and will hit the same
-  failure when its task enables it.
-
-The alternative for fault 2 is to stop rendering the empty list, which changes a template and the
-existing integration test above, outside this plan.
+That pass escalated because AT-083 could not pass as written. The test amendment was approved by
+the human and committed in `a293e0a`. This pass did plan slice 4: removed the ten skip markers and
+set AT-083 to `enabled = true`. No implementation change was needed.
 
 ## Files Changed
+
+This pass:
+
+- `tests/acceptance/test_f82_reuse_mealie_meals.py`: skip markers removed only
+- `factory/backlog/acceptance.toml`: AT-083 `enabled = true`
+
+Earlier in the task (`34cf33a`):
 
 - `src/mealie_manager/db/repositories.py`: `stored_counted`
 - `src/mealie_manager/domain/insights.py`: `counted` argument, docstrings
@@ -62,24 +42,22 @@ existing integration test above, outside this plan.
 
 ## Validation Evidence
 
-| Command | Tree | Result |
-|---|---|---|
-| `factory/validate all` | AT-083 enabled, first run | FAIL: lint (2 files unformatted), typecheck pass, tests 9 failed, 2361 passed, 38 skipped, 12 deselected |
-| `factory/validate all` | AT-083 enabled, after `ruff format` | FAIL: lint and typecheck pass, tests 9 failed, 2361 passed, 38 skipped, 12 deselected |
-| `factory/validate all` | committed tree, AT-083 skipped | PASS 3/3: 2355 passed, 53 skipped, 12 deselected |
+| Command | Result |
+|---|---|
+| `factory/validate all` | PASS 3/3: lint pass, typecheck pass (293 files), tests 2370 passed, 38 skipped, 12 deselected |
 
-All 9 failures were AT-083 cases. The contract tests skipped (`MEALIE_TEST_URL` not set).
+The contract tests skipped (`MEALIE_TEST_URL` not set).
 
 ## Acceptance Tests Enabled
 
-None. AT-083 keeps its ten skip markers and stays `enabled = false`, for the reasons above. The
-acceptance file and `acceptance.toml` are unchanged from the start of this pass.
+- AT-083 (`tests/acceptance/test_f82_reuse_mealie_meals.py`), `enabled = true`.
 
 ## Assumptions and Follow-ups
 
-- `git checkout --` on the two acceptance files was denied, so the temporary edits were undone with
-  the Edit tool; `git status` showed both files unmodified afterwards.
-- `factory/decisions.md` and `factory/work/T091/` were left uncommitted for the factory.
+- `tests/acceptance/test_f81_describe_plan.py:97` was noted in the earlier pass as asserting there
+  is no `plan-list` element when there are no plans, although the template renders the empty list.
+  The task that enables it should check this. Not changed here.
+- `factory/decisions.md` and `factory/work/T091/notes.md` were left for the factory.
 
 ## Standards Additions
 

@@ -33,5 +33,13 @@ only removes the ten skip markers and sets AT-083 to enabled.
 - Behaviour implemented and committed in 34cf33a; `factory/validate all` passed with AT-083
   skipped (per build.md; not re-run by the orchestrator). Not yet reviewed by QA.
 
+## Run BUILD-REV3 and QA
+- Rob's approved test amendment is a293e0a; Build (ce5c420) enabled AT-083. The escalation above is resolved.
+- Correctness pass: 0 findings. QA-REV3: Pass With Minor Issues (two Low, non-blocking).
+
 ## Follow-ups
-- `tests/acceptance/test_f81_describe_plan.py:97` has the same `plan-list` assertion (T092).
+- `tests/acceptance/test_f81_describe_plan.py:97` has the same `plan-list` assertion (T092). QA: it
+  will fail once enabled, so it needs a human-approved amendment before T092 or T092 will park.
+- Low: docstrings of `_shared` (`services/planning.py:404`) and `shared_ingredients`
+  (`domain/suggestions.py:61`) still describe planned meals only.
+- Low: the swap route test covers a slot before the counted date, not after.
