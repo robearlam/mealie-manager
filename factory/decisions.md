@@ -1328,3 +1328,18 @@
 
 - T090 (RUN-2026-12-29-T090-QA): Swap ignoring the counted meals until T091 is accepted for T090 — ADR-032 wants the date rule on swaps, but the T090 task puts it out of scope and T091 has it as an acceptance criterion; swaps behave as they did before T090
 - T090 (RUN-2026-12-29-T090-QA): Shared chips, counts and the shared figure leaving out counted meals until T091 is accepted for T090 — the T090 task puts insights out of scope and T091 covers them; the figures stay correct for planned recipes
+
+## T092 Plan (RUN-2026-12-29-T092-PLAN)
+
+- T092 (RUN-2026-12-29-T092-PLAN): The plan list omits its plan-list element when there are no plans, and the one assertion at tests/integration/test_run_routes.py line 366 is inverted — AT-082 requires no plan-list after Fill in, and the template always renders it today, so both cannot hold
+- T092 (RUN-2026-12-29-T092-PLAN): The plan form hx-trigger becomes change[target.name != 'description'], and the two assertions of the old value in tests/integration/test_plan_routes.py are updated — ADR-031 says the form trigger ignores the description box
+- T092 (RUN-2026-12-29-T092-PLAN): Fill in sets hx-sync to closest form:replace — a field edit's re-render still in flight would otherwise replace the form and lose the filled-in reply
+- T092 (RUN-2026-12-29-T092-PLAN): A blank description makes no AI request and re-renders the form with no status — the PRD is silent and an empty request would be billed for nothing
+- T092 (RUN-2026-12-29-T092-PLAN): A meals list holding an unknown name applies the known meals and adds the left-out sentence, and a preference value that is not true or false is left out — PlanForm would drop unknown names silently but the user should be told
+- T092 (RUN-2026-12-29-T092-PLAN): Line breaks in the description are normalised to one character before the 500-character cut, and a Make plan error page keeps the posted text in the box without storing it — matches the browser's maxlength count and keeps typed input
+- T092 (RUN-2026-12-29-T092-PLAN): The describe smoke test goes in a new file tests/smoke/test_llm_describe.py — test_smoke_layout.py fixes the existing smoke file at three tests
+- T092 (RUN-2026-12-29-T092-PLAN): SDK debug logging, which an operator can turn on with ANTHROPIC_LOG or OPENAI_LOG, is not suppressed for descriptions — it is off by default and the app itself never logs the text
+
+## T092 QA (RUN-2026-12-29-T092-QA)
+
+- T092 (RUN-2026-12-29-T092-QA): Keep the rule that an empty meals list from the AI is a failing value and adds the left-out sentence — the T092 plan says meals passes only with at least one known meal, the prompt already tells the AI to leave out what the description does not say, and no acceptance criterion is broken; a person may choose to treat an empty list as absent later
